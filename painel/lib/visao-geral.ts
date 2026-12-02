@@ -14,9 +14,10 @@ export function obraComMovimento(posicao: Pick<PosicaoObra, (typeof colunasComVa
 }
 
 export type EmpresaDaObra = { centroCustoId: string; empresaId: number | null };
-export type EmpresaCadastro = { idOrigem: number; nome: string; nomeFantasia: string | null };
+export type EmpresaCadastro = { id: string; idOrigem: number; nome: string; nomeFantasia: string | null };
 
-export type GrupoEmpresa<T> = { empresa: string | null; obras: T[] };
+// empresaId é o id do cadastro no painel, que liga a seção ao balanço da empresa.
+export type GrupoEmpresa<T> = { empresa: string | null; empresaId: string | null; obras: T[] };
 
 // Uma seção por empresa, na ordem do nome; obra sem empresa no cadastro, ou de empresa que o perfil não lê,
 // fica numa seção sem título no fim. O(obras + empresas) com dicionário; a ordem das obras de entrada vale
@@ -26,18 +27,18 @@ export function agruparPorEmpresa<T extends { centro_custo_id: string }>(
   vinculos: EmpresaDaObra[],
   empresas: EmpresaCadastro[],
 ): GrupoEmpresa<T>[] {
-  const nomePorEmpresa = new Map(empresas.map((empresa) => [empresa.idOrigem, empresa.nomeFantasia ?? empresa.nome]));
+  const cadastroPorEmpresa = new Map(empresas.map((empresa) => [empresa.idOrigem, empresa]));
   const empresaPorObra = new Map(vinculos.map((vinculo) => [vinculo.centroCustoId, vinculo.empresaId]));
-  const grupos = new Map<string | null, T[]>();
+  const grupos = new Map<string | null, GrupoEmpresa<T>>();
   for (const obra of obras) {
-    const empresaId = empresaPorObra.get(obra.centro_custo_id);
-    const nome = empresaId === null || empresaId === undefined ? null : (nomePorEmpresa.get(empresaId) ?? null);
-    const lista = grupos.get(nome) ?? [];
-    lista.push(obra);
-    grupos.set(nome, lista);
+    const idOrigem = empresaPorObra.get(obra.centro_custo_id);
+    const cadastro = idOrigem === null || idOrigem === undefined ? undefined : cadastroPorEmpresa.get(idOrigem);
+    const nome = cadastro ? (cadastro.nomeFantasia ?? cadastro.nome) : null;
+    const grupo = grupos.get(nome) ?? { empresa: nome, empresaId: cadastro?.id ?? null, obras: [] };
+    grupo.obras.push(obra);
+    grupos.set(nome, grupo);
   }
-  return [...grupos.entries()]
-    .map(([empresa, lista]) => ({ empresa, obras: lista }))
+  return [...grupos.values()]
     .sort((a, b) => {
       if (a.empresa === null) return 1;
       if (b.empresa === null) return -1;

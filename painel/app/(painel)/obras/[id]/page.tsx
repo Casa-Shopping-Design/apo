@@ -84,8 +84,8 @@ export default async function PaginaObra({ params, searchParams }: PageProps<"/o
         </div>
       </div>
 
-      <section aria-label="Resumo da obra" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="sm:col-span-2 xl:col-span-4">
+      <section aria-label="Resumo da obra" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="sm:col-span-2 xl:col-span-3">
           <IndicadorVgv valores={posicao} emCartao />
         </div>
         <IndicadoresObra posicao={posicao} emCartao />

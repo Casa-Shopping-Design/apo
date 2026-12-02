@@ -35,20 +35,20 @@ describe("agruparPorEmpresa", () => {
     { centroCustoId: "d", empresaId: 12 },
   ];
   const empresas = [
-    { idOrigem: 11, nome: "Aurora Empreendimento SPE Ltda", nomeFantasia: "Aurora SPE" },
-    { idOrigem: 13, nome: "Torre Sul Empreendimento SPE Ltda", nomeFantasia: null },
+    { id: "e11", idOrigem: 11, nome: "Aurora Empreendimento SPE Ltda", nomeFantasia: "Aurora SPE" },
+    { id: "e13", idOrigem: 13, nome: "Torre Sul Empreendimento SPE Ltda", nomeFantasia: null },
   ];
 
   it("uma seção por empresa, pelo nome de uso, com a obra sem empresa ou de empresa oculta no fim", () => {
     expect(agruparPorEmpresa(obras, vinculos, empresas)).toEqual([
-      { empresa: "Aurora SPE", obras: [obras[1]] },
-      { empresa: "Torre Sul Empreendimento SPE Ltda", obras: [obras[0]] },
-      { empresa: null, obras: [obras[2], obras[3]] },
+      { empresa: "Aurora SPE", empresaId: "e11", obras: [obras[1]] },
+      { empresa: "Torre Sul Empreendimento SPE Ltda", empresaId: "e13", obras: [obras[0]] },
+      { empresa: null, empresaId: null, obras: [obras[2], obras[3]] },
     ]);
   });
 
   it("sem empresas lidas, tudo fica numa seção só, sem título", () => {
-    expect(agruparPorEmpresa(obras, vinculos, [])).toEqual([{ empresa: null, obras }]);
+    expect(agruparPorEmpresa(obras, vinculos, [])).toEqual([{ empresa: null, empresaId: null, obras }]);
     expect(agruparPorEmpresa([], vinculos, empresas)).toEqual([]);
   });
 });

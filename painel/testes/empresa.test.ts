@@ -12,6 +12,7 @@ import {
   nomeExibido,
   perfilEditaMapa,
   perfilVeEmpresas,
+  recolherFilhaRepetida,
   separarIndicadoresCusto,
   situacaoIdentidade,
   type LinhaMensal,
@@ -149,6 +150,32 @@ describe("linhas visíveis", () => {
     [{ contas: 1, valor: 10 }, true],
   ])("%o aparece: %s", (linha, esperado) => {
     expect(linhaVisivel(linha)).toBe(esperado);
+  });
+});
+
+describe("recolherFilhaRepetida", () => {
+  const linha = (rotulo: string, tipo: string, nivel: number) => ({ rotulo, tipo, nivel });
+
+  it("tira a conta única que repete o nome do grupo", () => {
+    const linhas = [
+      linha("ATIVO CIRCULANTE", "total", 0),
+      linha("Caixa e Equivalentes de Caixa", "grupo", 1),
+      linha("caixa e equivalentes de caixa ", "conta", 2),
+      linha("Estoques", "grupo", 1),
+      linha("Estoques", "conta", 2),
+    ];
+    expect(recolherFilhaRepetida(linhas)).toEqual([linhas[0], linhas[1], linhas[3]]);
+  });
+
+  it("mantém a filha quando o grupo tem mais de uma conta ou o nome é outro", () => {
+    const linhas = [
+      linha("Imobilizado", "grupo", 1),
+      linha("Imobilizado", "conta", 2),
+      linha("Depreciação", "conta", 2),
+      linha("Outros Créditos", "grupo", 1),
+      linha("Outras Contas a Receber", "conta", 2),
+    ];
+    expect(recolherFilhaRepetida(linhas)).toEqual(linhas);
   });
 });
 

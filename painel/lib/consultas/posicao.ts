@@ -65,7 +65,7 @@ export async function listarEmpresasDasObras(): Promise<{ vinculos: EmpresaDaObr
   const supabase = await criarClienteServidor();
   const [centros, empresas] = await Promise.all([
     supabase.schema("app").from("centro_custo").select("id, empresa_id"),
-    supabase.schema("app").from("empresa").select("id_origem, nome, nome_fantasia"),
+    supabase.schema("app").from("empresa").select("id, id_origem, nome, nome_fantasia"),
   ]);
   if (centros.error) throw new ErroConsulta(centros.error.code);
   if (empresas.error) throw new ErroConsulta(empresas.error.code);
@@ -74,7 +74,8 @@ export async function listarEmpresasDasObras(): Promise<{ vinculos: EmpresaDaObr
       centroCustoId: linha.id,
       empresaId: linha.empresa_id,
     })),
-    empresas: (empresas.data as { id_origem: number; nome: string; nome_fantasia: string | null }[]).map((linha) => ({
+    empresas: (empresas.data as { id: string; id_origem: number; nome: string; nome_fantasia: string | null }[]).map((linha) => ({
+      id: linha.id,
       idOrigem: linha.id_origem,
       nome: linha.nome,
       nomeFantasia: linha.nome_fantasia,

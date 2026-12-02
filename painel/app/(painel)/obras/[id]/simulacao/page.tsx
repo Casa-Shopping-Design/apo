@@ -42,13 +42,13 @@ function Resumo({ resumo }: { resumo: ResumoSimulacao }) {
   return (
     <section aria-label="Resultado da simulação" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <CartaoValor
-        rotulo="Exposição máxima hoje"
+        rotulo="Maior déficit de caixa hoje"
         chave="exposicao_maxima"
         valor={formatarReal(resumo.exposicao_atual)}
         nota={mesOuNada(resumo.mes_exposicao_atual, "Pior mês:")}
       />
       <CartaoValor
-        rotulo="Exposição com as vendas"
+        rotulo="Déficit com as vendas"
         chave="exposicao_simulada"
         valor={formatarReal(resumo.exposicao_simulada)}
         nota={`${reducao > 0 ? `${formatarReal(reducao)} a menos de dinheiro próprio. ` : "Não muda o pior mês. "}${mesOuNada(resumo.mes_exposicao_simulada, "Pior mês:")}`}

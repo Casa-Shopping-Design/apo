@@ -20,6 +20,7 @@ import {
   linhaVisivel,
   montarGradeMensal,
   nomeExibido,
+  recolherFilhaRepetida,
   separarIndicadoresCusto,
   type ResumoEmpresa,
 } from "@/lib/empresa";
@@ -93,7 +94,9 @@ async function RelatorioMensal({ relatorio, empresaId, periodo }: { relatorio: R
   } catch {
     return <AvisoAba mensagem={mensagensEmpresa.relatorioIndisponivel} erro />;
   }
-  const grade = montarGradeMensal(linhas.filter((linha) => !ehLinhaIndicador(linha)), meses, periodo.acumulado);
+  const grade = recolherFilhaRepetida(
+    montarGradeMensal(linhas.filter((linha) => !ehLinhaIndicador(linha)), meses, periodo.acumulado),
+  );
   if (grade.length === 0) return <AvisoAba mensagem={mensagensEmpresa.relatorioVazio} />;
   return (
     <TabelaDemonstrativoMensal
@@ -116,7 +119,7 @@ async function RelatorioPeriodo({ relatorio, empresaId, periodo }: { relatorio: 
     return <AvisoAba mensagem={mensagensEmpresa.relatorioIndisponivel} erro />;
   }
   const { linhas: todas, indicadores } = separarIndicadoresCusto(linhas);
-  const linhasTabela = todas.filter(linhaVisivel);
+  const linhasTabela = recolherFilhaRepetida(todas.filter(linhaVisivel));
   if (linhasTabela.length === 0) return <AvisoAba mensagem={mensagensEmpresa.relatorioVazio} />;
   return (
     <>
