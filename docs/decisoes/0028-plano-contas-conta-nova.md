@@ -33,7 +33,6 @@ Catálogo. O catálogo de linhas continua fixo nesta rodada e o balancete por n�
 - O teste `supabase/tests/plano_conta_conta_nova.sql` usa a estrutura do plano da Verg com valores inventados. Ele cobre: contagem por nível, grupo 4 separado do 5, conta com 01/01 no ERP vista agora como nova, buraco no reduzido, conta herdada antes do controle fora da lista, segunda empresa sem reacender, conta sem saldo fora, recarga repetida preservando `vista_em`, baixa pelo mapa próprio, competência com leitura antes do fim do mês e com `competencia_fechada`, 1.1.1 como soma de três analíticas com uma credora, 5.1 mais 5.9 em zero, mês faltando na cobertura e o acesso por perfil e tenant.
 
 **Pendente.**
-- `accounts-balances` (item 25 do plano): a decisão de tirar a tarefa e apagar os registros, se o `accountNumber` for conta bancária, está com o João. Esta migration não mexe nesse endpoint.
 - O atraso normal do fechamento da Verg, para saber se `competencia_fechada` vai ser a regra ou a exceção. Em 25/11 o mês fechado era setembro.
 - O encaixe das sintéticas de nível 5 e 8 no catálogo. Se aparecer conta que não cabe no grupo da linha, `grupos_aceitos` entra numa migration nova, como coluna no fim de `marts.linha_relatorio`.
 - A tela para preencher `competencia_fechada`.

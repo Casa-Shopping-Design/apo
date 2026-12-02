@@ -95,7 +95,6 @@ CHAVES = {
     "units": Chave(("id",)),
     "indexers": Chave(("id", "lastValue.date")),
     "price-tables": Chave(("id", "version")),
-    "accounts-balances": Chave(("accountNumber", "balanceDate")),
     "sales": Chave(("id",)),
     "sales-contracts": Chave(("id",)),
     "income": Chave(("billId", "installmentId")),
@@ -124,7 +123,6 @@ PLANO_COMUM = (
     Tarefa("units", "cadastro", "units", completa=True),
     Tarefa("indexers", "cadastro", "indexers"),
     Tarefa("price-tables", "cadastro", "price-tables", completa=True),
-    Tarefa("accounts-balances", "saldos_do_dia", "accounts-balances"),
     Tarefa("sales-contracts", "contratos_alterados", "sales-contracts"),
     # Logo depois das obras: o acumulado custa uma chamada por empresa e não pode esperar o histórico de
     # títulos e parcelas, que com cota curta leva dias (decisão 0027). Sem companies a recarga descarta o balancete.
@@ -199,12 +197,6 @@ PARAMETROS_CADASTRO = {"units": {"additionalData": "ALL"}}
 
 def cadastro(ctx, tarefa, marca):
     for pagina in ctx.cliente.listar(tarefa.recurso, PARAMETROS_CADASTRO.get(tarefa.recurso, {})):
-        for registro in pagina:
-            yield tarefa.endpoint, registro
-
-
-def saldos_do_dia(ctx, tarefa, marca):
-    for pagina in ctx.cliente.listar(tarefa.recurso, {"balanceDate": ctx.hoje.isoformat()}):
         for registro in pagina:
             yield tarefa.endpoint, registro
 
@@ -700,7 +692,6 @@ def balancete_mensal(ctx, tarefa, marca):
 
 ESTRATEGIAS = {
     "cadastro": cadastro,
-    "saldos_do_dia": saldos_do_dia,
     "contratos_alterados": contratos_alterados,
     "vendas_por_obra": vendas_por_obra,
     "receber_alterados": receber_alterados,

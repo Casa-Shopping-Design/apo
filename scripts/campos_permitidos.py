@@ -132,10 +132,6 @@ CAMPOS_PERMITIDOS = {
     ],
     # Item de orçamento por planilha; obra e unidade construtiva vêm do caminho e o carregador acrescenta.
     "building-cost-estimations/items": ["buildingId", "buildingUnitId", "id", "wbsCode", "description", "totalPrice"],
-    # accountNumber é o código da conta da construtora no ERP, não conta de pessoa.
-    "accounts-balances": [
-        "amount", "reconciledAmount", "balanceDate", "accountNumber", "accountStatus", "companyId",
-    ],
     "building-cost-estimation-items": [
         "id", "buildingId", "buildingName", "buildingStatus", "versionNumber", "buildingUnitId",
         "wbsCode", "workItemId", "description", "unitOfMeasure", "quantity", "unitPrice", "totalPrice",

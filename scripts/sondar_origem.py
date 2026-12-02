@@ -127,7 +127,6 @@ def recursos(inicio, fim):
         ("sales-contracts", "sales-contracts", {"limit": 100, "offset": 0}),
         ("professions", "professions", {"limit": 100, "offset": 0}),
         ("accounts-statements", "accounts-statements", {**periodo, "limit": 100, "offset": 0}),
-        ("accounts-balances", "accounts-balances", {"balanceDate": fim}),
         ("bulk-income", "bulk:income", {**periodo, "selectionType": "D"}),
         ("bulk-outcome", "bulk:outcome", {**periodo, "selectionType": "D"}),
         ("bulk-bank-movement", "bulk:bank-movement", periodo),
@@ -251,7 +250,6 @@ def sondar_plano_carga(sondar, respostas, args, hoje):
     print(f"  empresa {empresa}, obra {obra}, indexador {indexador}")
     # sem filtro de obra: a obra das primeiras unidades pode não ter tabela, e o que se quer aqui é o formato
     sondar("price-tables", "price-tables", pagina)
-    sondar("accounts-balances", "accounts-balances", {**pagina, "balanceDate": hoje.isoformat()})
     sondar("sales-contracts", "sales-contracts", {**pagina, "enterpriseId": obra})
     sondar("real-estate-map", "real-estate-map", {"costCentersId": obra, "startDate": noventa, "endDate": hoje.isoformat()})
     sondar("progress-logs", "building-projects/progress-logs",
