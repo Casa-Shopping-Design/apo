@@ -18,9 +18,10 @@ export const explicacoes = {
   custo_orcado: "Soma dos itens do orçamento da obra.",
   custo_a_incorrer: "Parte do orçamento que ainda não virou título a pagar. Nunca fica negativo.",
   estouro_orcamento: "Quanto o custo lançado (pago mais a pagar) passou do orçamento. Zero quando está dentro.",
-  caixa_atual: "Tudo que já entrou, do comprador e do banco, menos tudo que já foi pago. Não conta o que está a receber ou a pagar.",
+  caixa_atual:
+    "Tudo que já entrou na obra, do comprador e do banco, menos tudo que já foi pago, desde o início. Negativo quer dizer que a obra consumiu mais do que gerou. Não é o saldo em banco: esse é o caixa e equivalentes da empresa, na contabilidade.",
   exposicao_maxima:
-    "Maior saldo negativo acumulado no fluxo da obra: o dinheiro próprio que ela exige no pior mês. Entrada vencida não conta; saída vencida conta.",
+    "Maior saldo negativo acumulado no fluxo da obra, somando o realizado e o previsto: o dinheiro próprio que ela exige no pior mês. Entrada vencida não conta; saída vencida conta.",
   resultado_contratado:
     "Tudo que entrou e vai entrar dos contratos, inclusive o vencido, menos o maior valor entre o orçamento e o custo lançado. Estoque não entra.",
   vgv_total:
@@ -29,7 +30,9 @@ export const explicacoes = {
   resultado_projetado:
     "O resultado contratado mais o estoque a preço de hoje, como se todas as unidades fossem vendidas pela tabela atual.",
   exposicao_carteira:
-    "Maior saldo negativo acumulado das obras somadas mês a mês. É menor que a soma das exposições de cada obra quando os piores meses não coincidem.",
+    "Maior saldo negativo acumulado das obras somadas mês a mês. É menor que a soma dos déficits de cada obra quando os piores meses não coincidem.",
+  caixa_empresa:
+    "Saldo da linha Caixa e Equivalentes de Caixa do balanço da empresa, no último mês da contabilidade carregada. É o dinheiro em banco e aplicação de liquidez imediata.",
   unidades_estoque: "Unidades disponíveis, reservadas e em proposta. Vendida e fora de venda não entram.",
   ritmo_vendas:
     "Média de vendas menos distratos por mês nos últimos seis meses, contando mês sem venda como zero.",

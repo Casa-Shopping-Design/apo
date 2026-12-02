@@ -98,6 +98,30 @@ export function linhaVisivel(linha: { contas: number; valor: number }): boolean 
   return linha.contas > 0 || linha.valor !== 0;
 }
 
+type LinhaComRotulo = { rotulo: string; tipo: string; nivel: number };
+
+function mesmoRotulo(a: string, b: string): boolean {
+  return a.trim().localeCompare(b.trim(), "pt-BR", { sensitivity: "base" }) === 0;
+}
+
+// O modelo do CPC tem grupo com uma conta só e o mesmo nome ("Caixa e Equivalentes de Caixa" duas vezes
+// seguidas). Nesse caso a filha repete o grupo e sai da tela; o valor é o mesmo. Uma passada, O(n), sobre as
+// linhas já na ordem do catálogo e já sem as invisíveis.
+export function recolherFilhaRepetida<T extends LinhaComRotulo>(linhas: T[]): T[] {
+  return linhas.filter((linha, indice) => {
+    const pai = linhas[indice - 1];
+    const seguinte = linhas[indice + 1];
+    return !(
+      pai !== undefined &&
+      pai.tipo === "grupo" &&
+      linha.tipo === "conta" &&
+      linha.nivel === pai.nivel + 1 &&
+      mesmoRotulo(linha.rotulo, pai.rotulo) &&
+      (seguinte === undefined || seguinte.nivel <= pai.nivel)
+    );
+  });
+}
+
 // O indicador da aba de custo chega da função do banco como linha própria, em fração.
 export const linhasIndicadorCusto = ["pct_levado_ao_resultado"] as const;
 export type IndicadoresCusto = { pctLevadoAoResultado: number | null };

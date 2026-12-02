@@ -5,7 +5,7 @@ import type { PosicaoCarteira } from "@/lib/consultas/carteira";
 import { formatarMes, formatarReal } from "@/lib/formatar";
 import { classeValorGrande } from "@/lib/valor-grande";
 
-// As somas vêm prontas de marts.posicao_carteira; a exposição é a das obras juntas, com o mês do pior saldo.
+// As somas vêm prontas de marts.posicao_carteira; o déficit é o das obras juntas, com o mês do pior saldo.
 export function FaixaCarteira({ carteira }: { carteira: PosicaoCarteira }) {
   return (
     <section aria-labelledby="titulo-carteira" className="flex flex-col gap-5 secao">
@@ -16,12 +16,12 @@ export function FaixaCarteira({ carteira }: { carteira: PosicaoCarteira }) {
         <p className="text-sm text-suave">{carteira.obras} obras somadas</p>
       </div>
       <IndicadorVgv valores={carteira} />
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
-        <CartaoIndicador rotulo="Caixa atual" chave="caixa_atual" valores={[{ valor: carteira.caixa_atual }]} />
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+        <CartaoIndicador rotulo="Geração de caixa" chave="caixa_atual" valores={[{ valor: carteira.caixa_atual }]} />
         <div className="@container flex min-w-0 flex-col gap-1.5">
           <p className="flex items-center gap-1.5 text-sm text-suave">
-            Exposição máxima da carteira
-            <ExplicacaoIndicador chave="exposicao_carteira" rotulo="Exposição máxima da carteira" />
+            Maior déficit de caixa da carteira
+            <ExplicacaoIndicador chave="exposicao_carteira" rotulo="Maior déficit de caixa da carteira" />
           </p>
           <p className={classeValorGrande}>{formatarReal(carteira.exposicao_maxima)}</p>
           <p className="text-sm text-suave">
@@ -29,11 +29,6 @@ export function FaixaCarteira({ carteira }: { carteira: PosicaoCarteira }) {
             Somando as obras uma a uma daria {formatarReal(carteira.soma_exposicao_obras)}.
           </p>
         </div>
-        <CartaoIndicador
-          rotulo="Resultado projetado"
-          chave="resultado_projetado"
-          valores={[{ valor: carteira.resultado_projetado }]}
-        />
         <CartaoIndicador
           rotulo="Vencido"
           chave="vencido"

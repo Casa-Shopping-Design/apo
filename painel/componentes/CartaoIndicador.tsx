@@ -42,22 +42,22 @@ export function CartaoIndicador({
   );
 }
 
-// Os quatro números que resumem uma obra, na visão geral e no cabeçalho da tela da obra.
+// Caixa e vencido da obra, na visão geral e no cabeçalho da tela da obra. O resultado fica na DRE de
+// viabilidade: o Braga pediu em 25/11 para não misturar caixa com resultado.
 export function IndicadoresObra({ posicao, emCartao = false }: { posicao: PosicaoObra; emCartao?: boolean }) {
   return (
     <>
-      <CartaoIndicador rotulo="Caixa atual" chave="caixa_atual" emCartao={emCartao} valores={[{ valor: Number(posicao.caixa_atual) }]} />
       <CartaoIndicador
-        rotulo="Exposição máxima"
+        rotulo="Geração de caixa"
+        chave="caixa_atual"
+        emCartao={emCartao}
+        valores={[{ valor: Number(posicao.caixa_atual) }]}
+      />
+      <CartaoIndicador
+        rotulo="Maior déficit de caixa"
         chave="exposicao_maxima"
         emCartao={emCartao}
         valores={[{ valor: Number(posicao.exposicao_maxima) }]}
-      />
-      <CartaoIndicador
-        rotulo="Resultado projetado"
-        chave="resultado_projetado"
-        emCartao={emCartao}
-        valores={[{ valor: Number(posicao.resultado_projetado) }]}
       />
       <CartaoIndicador
         rotulo="Vencido"

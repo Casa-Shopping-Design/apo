@@ -65,7 +65,7 @@ export const perguntasProntas = [
     sql: "select obra, exposicao_maxima from marts.posicao_financeira_obra order by exposicao_maxima desc",
     colunas: [
       { chave: "obra", rotulo: "Obra", formato: "texto" },
-      { chave: "exposicao_maxima", rotulo: "Exposição máxima", formato: "real" },
+      { chave: "exposicao_maxima", rotulo: "Maior déficit de caixa", formato: "real" },
     ],
     semResultado: "Nenhuma obra liberada para o seu perfil.",
   },
@@ -194,7 +194,7 @@ export const perguntasProntas = [
     sql: "select obras, exposicao_maxima, mes_exposicao_maxima, soma_exposicao_obras from marts.posicao_carteira",
     colunas: [
       { chave: "obras", rotulo: "Obras na carteira", formato: "inteiro" },
-      { chave: "exposicao_maxima", rotulo: "Exposição da carteira", formato: "real" },
+      { chave: "exposicao_maxima", rotulo: "Maior déficit da carteira", formato: "real" },
       { chave: "mes_exposicao_maxima", rotulo: "Pior mês", formato: "mes" },
       { chave: "soma_exposicao_obras", rotulo: "Soma das exposições de cada obra", formato: "real" },
     ],

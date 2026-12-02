@@ -27,8 +27,8 @@ const colunas: { chave: ColunaValor; rotulo: string }[] = [
   { chave: "custo_orcado", rotulo: "Custo orçado" },
   { chave: "custo_a_incorrer", rotulo: "Orçamento sem título" },
   { chave: "estouro_orcamento", rotulo: "Estouro do orçamento" },
-  { chave: "caixa_atual", rotulo: "Caixa atual" },
-  { chave: "exposicao_maxima", rotulo: "Exposição máxima" },
+  { chave: "caixa_atual", rotulo: "Geração de caixa" },
+  { chave: "exposicao_maxima", rotulo: "Maior déficit de caixa" },
   { chave: "resultado_contratado", rotulo: "Resultado contratado" },
   { chave: "resultado_projetado", rotulo: "Resultado projetado" },
 ];

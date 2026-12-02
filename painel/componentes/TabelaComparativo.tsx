@@ -57,13 +57,13 @@ const colunas: Coluna[] = [
     valor: (linha) => percentualOu(linha.margem_projetada, "sem VGV"),
   },
   {
-    rotulo: "Exposição máxima",
+    rotulo: "Maior déficit de caixa",
     explicacao: "exposicao_maxima",
     destaque: "exposicao_maxima",
     valor: (linha) => formatarReal(linha.exposicao_maxima),
   },
   {
-    rotulo: "Caixa atual",
+    rotulo: "Geração de caixa",
     explicacao: "caixa_atual",
     destaque: "caixa_atual",
     valor: (linha) => formatarReal(linha.caixa_atual),
