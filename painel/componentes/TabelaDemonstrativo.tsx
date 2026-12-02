@@ -2,7 +2,7 @@ import { linhaEmDestaque, type LinhaDemonstrativo } from "@/lib/empresa";
 import { formatarPercentual, formatarReal } from "@/lib/formatar";
 
 // Classes fixas porque o Tailwind só gera a classe que aparece escrita inteira no código.
-export const recuoPorNivel = ["pl-3", "pl-7", "pl-11"];
+export const recuoPorNivel = ["pl-3", "pl-7", "pl-11", "pl-15"];
 
 export function classeLinha(tipo: string): string {
   if (tipo === "total") return "bg-fundo font-semibold print:[print-color-adjust:exact]";
@@ -19,7 +19,7 @@ export function classeRotulo(nivel: number, tipo: string): string {
 
 export const classeCelulaValor = "px-3 py-2.5 text-right align-top whitespace-nowrap print:px-1 print:py-1";
 
-// Negativo sai com o sinal na frente e sem cor: na planilha todo uso de recurso já é negativo por convenção.
+// Negativo sai com o sinal na frente e sem cor: na DFC todo uso de recurso já é negativo por convenção.
 export function textoValor(valor: number | null): string {
   return valor === null ? "" : formatarReal(valor);
 }

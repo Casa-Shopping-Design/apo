@@ -1,11 +1,11 @@
 [
  {
   "conta": "1.1.1.01.0001",
-  "linha": "caixa"
+  "linha": "caixa_equivalentes"
  },
  {
   "conta": "1.1.1.02",
-  "linha": "bancos"
+  "linha": "caixa_equivalentes"
  },
  {
   "conta": "1.1.1.03",
@@ -13,23 +13,23 @@
  },
  {
   "conta": "1.1.2.01.0001",
-  "linha": "receber_incorporacao"
+  "linha": "contas_receber_clientes"
  },
  {
   "conta": "1.1.2.02.0001",
-  "linha": "receber_ajustes_pdd"
+  "linha": "ajustes_contas_receber"
  },
  {
   "conta": "1.1.3.01.0001",
-  "linha": "estoque_imoveis_construcao"
+  "linha": "estoques"
  },
  {
   "conta": "1.1.3.02.0001",
-  "linha": "estoque_almoxarifado"
+  "linha": "estoques"
  },
  {
   "conta": "1.1.4.01.0001",
-  "linha": "adiantamentos_terceiros"
+  "linha": "outras_contas_receber"
  },
  {
   "conta": "1.1.4.02.0001",
@@ -45,11 +45,11 @@
  },
  {
   "conta": "1.1.4.04.0002",
-  "linha": "corretagem_apropriada"
+  "linha": "corretagem_apropriar"
  },
  {
   "conta": "1.1.4.05.0001",
-  "linha": "seguro_apropriar"
+  "linha": "despesas_diferidas"
  },
  {
   "conta": "1.2.1.01.0001",
@@ -69,19 +69,19 @@
  },
  {
   "conta": "2.1.2.01.0001",
-  "linha": "salarios_pagar"
+  "linha": "salarios_encargos_pagar"
  },
  {
   "conta": "2.1.3",
-  "linha": "impostos_pagar"
+  "linha": "impostos_taxas_pagar"
  },
  {
   "conta": "2.1.4.01.0001",
-  "linha": "taxa_administracao_pagar"
+  "linha": "outras_contas_pagar"
  },
  {
   "conta": "2.1.5.01.0001",
-  "linha": "obrigacoes_terreno"
+  "linha": "saldo_pagar_terreno"
  },
  {
   "conta": "2.1.6.01.0001",
@@ -93,7 +93,7 @@
  },
  {
   "conta": "2.1.8.01.0001",
-  "linha": "dividendos_pagar"
+  "linha": "dividendos_pagar_ostensivos"
  },
  {
   "conta": "2.1.8.02.0001",
@@ -109,7 +109,7 @@
  },
  {
   "conta": "2.2.2.01.0001",
-  "linha": "mutuo_pagar"
+  "linha": "emprestimos_pagar_partes_relacionadas"
  },
  {
   "conta": "2.2.3.01.0001",
@@ -121,7 +121,7 @@
  },
  {
   "conta": "2.3.1.02.0001",
-  "linha": "capital_especial"
+  "linha": "aporte_capital"
  },
  {
   "conta": "2.3.2.01.0001",
@@ -137,19 +137,19 @@
  },
  {
   "conta": "3.1.1.01.0001",
-  "linha": "receita_vendas_incorporacao"
+  "linha": "vendas"
  },
  {
   "conta": "3.1.1.02.0001",
-  "linha": "juros_tabela_price"
+  "linha": "vendas"
  },
  {
   "conta": "3.1.2.01.0001",
-  "linha": "ganho_distrato"
+  "linha": "vendas_canceladas"
  },
  {
   "conta": "3.1.2.02.0001",
-  "linha": "receita_servicos"
+  "linha": "outras_receitas"
  },
  {
   "conta": "3.1.2.03.0001",
@@ -157,23 +157,23 @@
  },
  {
   "conta": "3.2.1.01.0001",
-  "linha": "impostos_vendas"
+  "linha": "impostos_faturamento"
  },
  {
   "conta": "3.2.1.02.0001",
-  "linha": "vendas_canceladas_abatimentos"
+  "linha": "vendas_canceladas"
  },
  {
   "conta": "3.2.1.03.0001",
-  "linha": "perdas_vendas_canceladas"
+  "linha": "vendas_canceladas"
  },
  {
   "conta": "3.3.1.01.0001",
-  "linha": "receitas_financeiras"
+  "linha": "receita_financeira"
  },
  {
   "conta": "3.3.2.01.0001",
-  "linha": "despesas_financeiras"
+  "linha": "despesa_financeira"
  },
  {
   "conta": "4.1.1.01.0001",
@@ -209,15 +209,15 @@
  },
  {
   "conta": "4.3.1.02.0001",
-  "linha": "sentencas"
+  "linha": "despesas_administrativas"
  },
  {
   "conta": "4.3.1.03.0001",
-  "linha": "servicos_terceiros_despesa"
+  "linha": "despesas_administrativas"
  },
  {
   "conta": "4.3.1.04.0001",
-  "linha": "despesas_tributarias"
+  "linha": "impostos_taxas"
  },
  {
   "conta": "4.3.1.05.0001",
@@ -225,7 +225,7 @@
  },
  {
   "conta": "4.3.1.06.0001",
-  "linha": "depreciacao"
+  "linha": "depreciacao_amortizacao"
  },
  {
   "conta": "4.4.1.01.0001",
@@ -245,38 +245,38 @@
  },
  {
   "conta": "5.2.1.01.0001",
-  "linha": "materiais_aplicados"
+  "linha": "custo_materiais"
  },
  {
   "conta": "5.2.1.02.0001",
-  "linha": "salarios_proventos"
+  "linha": "custo_mao_obra"
  },
  {
   "conta": "5.2.1.03.0001",
-  "linha": "encargos_sociais"
+  "linha": "custo_mao_obra"
  },
  {
   "conta": "5.2.1.04.0001",
-  "linha": "encargos_complementares"
+  "linha": "custo_mao_obra"
  },
  {
   "conta": "5.2.1.05.0001",
-  "linha": "servicos_terceiros_obra"
+  "linha": "custo_servicos_terceiros"
  },
  {
   "conta": "5.2.1.06.0001",
-  "linha": "gastos_gerais_obra"
+  "linha": "custos_gerais_obra"
  },
  {
   "conta": "5.9.2.01.0001",
-  "linha": "transferencia_custo_estoque"
+  "linha": "transitorio"
  },
  {
   "conta": "6.1.1.01.0001",
-  "linha": "apuracao_resultado"
+  "linha": "transitorio_apuracao"
  },
  {
   "conta": "6.1.2.01.0001",
-  "linha": "saldo_abertura"
+  "linha": "transitorio_apuracao"
  }
 ]

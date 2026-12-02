@@ -64,7 +64,7 @@ where e.tenant_id in ('0e000000-0000-4000-8000-0000000000a1', '0e000000-0000-400
 insert into app.mapa_conta_linha (tenant_id, conta, linha, origem)
 select t.id, c.conta, c.linha, 'demo'
 from app.tenant t
-cross join (values ('1.1.1.01.0001', 'bancos'), ('2.3.1.01.0001', 'aporte_capital')) as c (conta, linha)
+cross join (values ('1.1.1.01.0001', 'caixa_equivalentes'), ('2.3.1.01.0001', 'aporte_capital')) as c (conta, linha)
 where t.id in ('0e000000-0000-4000-8000-0000000000a1', '0e000000-0000-4000-8000-0000000000a2');
 
 -- Estrutura
@@ -108,13 +108,13 @@ select is(
   0,
   'a holding aparece sem obra'
 );
-select is((select count(*) from marts.controle_fontes_usos), 3::bigint, 'diretor vê o controle das três');
+select is((select count(*) from marts.controle_dfc), 3::bigint, 'diretor vê o controle das três');
 select is((select count(*) from marts.mapa_contas), 2::bigint, 'diretor vê o plano do tenant, uma linha por conta');
 select is(
-  (select valor from marts.fontes_usos('0f000000-0000-4000-8000-0000000000a3', '2025-06-01', '2025-06-01', true)
-   where linha = 'caixa_equivalentes'),
+  (select valor from marts.dfc('0f000000-0000-4000-8000-0000000000a3', '2025-06-01', '2025-06-01', true)
+   where linha = 'dfc_caixa'),
   100::numeric,
-  'diretor lê o F&U da holding'
+  'diretor lê a DFC da holding'
 );
 
 -- Financeiro
@@ -138,9 +138,9 @@ select is((select count(*) from staging.plano_conta), 0::bigint, 'diretor em aal
 select is((select count(*) from app.mapa_conta_linha), 0::bigint, 'diretor em aal1 não lê o mapa');
 select is((select count(*) from marts.empresa_resumo), 0::bigint, 'diretor em aal1 não vê o resumo');
 select is(
-  (select count(*) from marts.fontes_usos('0f000000-0000-4000-8000-0000000000a1', '2025-06-01', '2025-06-01', true)),
+  (select count(*) from marts.dfc('0f000000-0000-4000-8000-0000000000a1', '2025-06-01', '2025-06-01', true)),
   0::bigint,
-  'diretor em aal1 não recebe linha do F&U'
+  'diretor em aal1 não recebe linha da DFC'
 );
 
 -- Gerente da obra A1
@@ -155,9 +155,9 @@ select is((select count(*) from staging.saldo_contabil_empresa_mensal), 0::bigin
 select is((select count(*) from app.mapa_conta_linha), 0::bigint, 'gerente de obra não lê o mapa');
 select is((select count(*) from marts.empresa_resumo), 0::bigint, 'gerente de obra não vê o resumo');
 select is(
-  (select count(*) from marts.fontes_usos('0f000000-0000-4000-8000-0000000000a1', '2025-06-01', '2025-06-01', true)),
+  (select count(*) from marts.dfc('0f000000-0000-4000-8000-0000000000a1', '2025-06-01', '2025-06-01', true)),
   0::bigint,
-  'gerente de obra não recebe linha do F&U'
+  'gerente de obra não recebe linha da DFC'
 );
 
 -- Leitura com as duas obras da Alfa
@@ -173,19 +173,19 @@ select results_eq(
 );
 select is((select count(*) from marts.empresa_resumo), 1::bigint, 'leitura vê uma empresa no resumo');
 select is(
-  (select valor from marts.fontes_usos('0f000000-0000-4000-8000-0000000000a1', '2025-06-01', '2025-06-01', true)
-   where linha = 'caixa_equivalentes'),
+  (select valor from marts.dfc('0f000000-0000-4000-8000-0000000000a1', '2025-06-01', '2025-06-01', true)
+   where linha = 'dfc_caixa'),
   100::numeric,
-  'leitura lê o F&U da Alfa com o mapa resolvido'
+  'leitura lê a DFC da Alfa com o mapa resolvido'
 );
 select is(
-  (select count(*) from marts.fontes_usos('0f000000-0000-4000-8000-0000000000a3', '2025-06-01', '2025-06-01', true)),
+  (select count(*) from marts.dfc('0f000000-0000-4000-8000-0000000000a3', '2025-06-01', '2025-06-01', true)),
   0::bigint,
-  'leitura não recebe linha do F&U da holding'
+  'leitura não recebe linha da DFC da holding'
 );
-select is((select count(*) from marts.fontes_usos_mensal where empresa_id <> '0f000000-0000-4000-8000-0000000000a1'), 0::bigint,
+select is((select count(*) from marts.dfc_mensal where empresa_id <> '0f000000-0000-4000-8000-0000000000a1'), 0::bigint,
   'a view mensal só traz a Alfa para o leitura');
-select is((select count(*) from marts.controle_fontes_usos), 0::bigint, 'leitura não vê o controle');
+select is((select count(*) from marts.controle_dfc), 0::bigint, 'leitura não vê o controle');
 select is((select count(*) from marts.conta_sem_mapa), 0::bigint, 'leitura não vê as contas sem mapa');
 select is((select count(*) from marts.mapa_contas), 0::bigint, 'leitura não vê a tela de mapeamento');
 select is((select count(*) from staging.plano_conta), 0::bigint, 'leitura não lê o plano de contas');

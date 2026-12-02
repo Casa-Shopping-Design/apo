@@ -1,4 +1,4 @@
-// Regras puras das telas de empresa (Fontes e Usos, DRE societária, custo incorrido e conferência).
+// Regras puras das telas de empresa (balanço, DRE, DFC, custo incorrido e conferência).
 // Nenhuma conta de negócio: os valores chegam prontos do banco e aqui só são lidos, ordenados e transpostos.
 
 import { numeroOuNulo, numeroOuZero, perfilVeConferencia } from "./consultas/resumo-origem";
@@ -28,14 +28,14 @@ export type ResumoEmpresa = {
   primeiraCompetencia: string | null;
   ultimaCompetencia: string | null;
   caixaEquivalentes: number | null;
-  fluxoOperacional: number | null;
+  patrimonioLiquido: number | null;
   lucroLiquido: number | null;
   diferencaIdentidade: number | null;
   contasSemMapa: number;
 };
 
 export const colunasResumoEmpresa =
-  "empresa_id, nome, nome_fantasia, obras, primeira_competencia, ultima_competencia, caixa_equivalentes, fluxo_operacional, lucro_liquido, diferenca_identidade, contas_sem_mapa";
+  "empresa_id, nome, nome_fantasia, obras, primeira_competencia, ultima_competencia, caixa_equivalentes, patrimonio_liquido, lucro_liquido, diferenca_identidade, contas_sem_mapa";
 
 function textoOuNulo(valor: unknown): string | null {
   return valor === null || valor === undefined || valor === "" ? null : String(valor);
@@ -50,7 +50,7 @@ export function lerResumoEmpresa(linha: Record<string, unknown>): ResumoEmpresa 
     primeiraCompetencia: textoOuNulo(linha.primeira_competencia),
     ultimaCompetencia: textoOuNulo(linha.ultima_competencia),
     caixaEquivalentes: numeroOuNulo(linha.caixa_equivalentes),
-    fluxoOperacional: numeroOuNulo(linha.fluxo_operacional),
+    patrimonioLiquido: numeroOuNulo(linha.patrimonio_liquido),
     lucroLiquido: numeroOuNulo(linha.lucro_liquido),
     diferencaIdentidade: numeroOuNulo(linha.diferenca_identidade),
     contasSemMapa: numeroOuZero(linha.contas_sem_mapa),
@@ -71,6 +71,7 @@ export type LinhaDemonstrativo = {
   tipo: string;
   nivel: number;
   valor: number;
+  contas: number;
   percentual: number | null;
 };
 
@@ -82,6 +83,7 @@ export function lerLinhaDemonstrativo(linha: Record<string, unknown>, campoPerce
     tipo: String(linha.tipo ?? "conta"),
     nivel: numeroOuZero(linha.nivel),
     valor: numeroOuZero(linha.valor),
+    contas: numeroOuZero(linha.contas),
     percentual: campoPercentual ? numeroOuNulo(linha[campoPercentual]) : null,
   };
 }
@@ -90,9 +92,15 @@ export function linhaEmDestaque(tipo: string): boolean {
   return tipo === "total" || tipo === "grupo";
 }
 
-// Os dois indicadores da aba de custo chegam da função do banco como linhas próprias, em fração.
-export const linhasIndicadorCusto = ["pct_levado_ao_resultado", "taxa_encargos"] as const;
-export type IndicadoresCusto = { pctLevadoAoResultado: number | null; taxaEncargos: number | null };
+// O catálogo leva todas as linhas do CPC, mesmo as que nenhuma conta usa hoje (Goodwill, IFRS 16). A tela só
+// mostra a linha que tem conta mapeada ou valor; o banco devolve as duas coisas e aqui só se decide.
+export function linhaVisivel(linha: { contas: number; valor: number }): boolean {
+  return linha.contas > 0 || linha.valor !== 0;
+}
+
+// O indicador da aba de custo chega da função do banco como linha própria, em fração.
+export const linhasIndicadorCusto = ["pct_levado_ao_resultado"] as const;
+export type IndicadoresCusto = { pctLevadoAoResultado: number | null };
 
 export function ehLinhaIndicador(linha: { tipo: string; linha: string }): boolean {
   return linha.tipo === "indicador" || (linhasIndicadorCusto as readonly string[]).includes(linha.linha);
@@ -107,7 +115,6 @@ export function separarIndicadoresCusto(linhas: LinhaDemonstrativo[]): {
     linhas: linhas.filter((linha) => !ehLinhaIndicador(linha)),
     indicadores: {
       pctLevadoAoResultado: porLinha.get("pct_levado_ao_resultado") ?? null,
-      taxaEncargos: porLinha.get("taxa_encargos") ?? null,
     },
   };
 }
@@ -121,9 +128,10 @@ export type LinhaMensal = {
   competencia: string;
   valorMes: number;
   valorAcumulado: number;
+  contas: number;
 };
 
-export const colunasMensal = "linha, rotulo, ordem, tipo, nivel, competencia, valor_mes, valor_acumulado";
+export const colunasMensal = "linha, rotulo, ordem, tipo, nivel, competencia, valor_mes, valor_acumulado, contas";
 
 export function lerLinhaMensal(linha: Record<string, unknown>): LinhaMensal {
   return {
@@ -135,18 +143,21 @@ export function lerLinhaMensal(linha: Record<string, unknown>): LinhaMensal {
     competencia: String(linha.competencia).slice(0, 7),
     valorMes: numeroOuZero(linha.valor_mes),
     valorAcumulado: numeroOuZero(linha.valor_acumulado),
+    contas: numeroOuZero(linha.contas),
   };
 }
 
 export type LinhaGrade = { linha: string; rotulo: string; tipo: string; nivel: number; valores: (number | null)[] };
 
 // Transpõe a view mensal (uma linha por linha do relatório e mês) em uma linha por linha do relatório, com uma
-// coluna por mês. O(n) sobre as linhas com dicionário, mais a ordenação das ~60 linhas do relatório.
-// Mês sem valor fica nulo, e a tela mostra vazio em vez de zero inventado.
+// coluna por mês. O(n) sobre as linhas com dicionário, mais a ordenação das ~110 linhas do maior relatório.
+// Mês sem valor fica nulo, e a tela mostra vazio em vez de zero inventado. Linha sem conta e sem valor em
+// nenhum mês da grade sai, como na tabela do período.
 export function montarGradeMensal(linhas: LinhaMensal[], meses: string[], acumulado: boolean): LinhaGrade[] {
   const posicaoMes = new Map(meses.map((mes, indice) => [mes, indice]));
   const porLinha = new Map<string, LinhaGrade>();
   const ordemDaLinha = new Map<string, number>();
+  const visiveis = new Set<string>();
   for (const linha of linhas) {
     const indice = posicaoMes.get(linha.competencia);
     if (indice === undefined) continue;
@@ -156,16 +167,23 @@ export function montarGradeMensal(linhas: LinhaMensal[], meses: string[], acumul
       porLinha.set(linha.linha, destino);
       ordemDaLinha.set(linha.linha, linha.ordem);
     }
-    destino.valores[indice] = acumulado ? linha.valorAcumulado : linha.valorMes;
+    const valor = acumulado ? linha.valorAcumulado : linha.valorMes;
+    destino.valores[indice] = valor;
+    if (linhaVisivel({ contas: linha.contas, valor })) visiveis.add(linha.linha);
   }
-  return [...porLinha.values()].sort((a, b) => (ordemDaLinha.get(a.linha) ?? 0) - (ordemDaLinha.get(b.linha) ?? 0));
+  return [...porLinha.values()]
+    .filter((linha) => visiveis.has(linha.linha))
+    .sort((a, b) => (ordemDaLinha.get(a.linha) ?? 0) - (ordemDaLinha.get(b.linha) ?? 0));
 }
 
 export type ControleEmpresa = {
   competencia: string;
-  saldoLiquidoAcumulado: number;
+  caixaApuradoAcumulado: number;
   caixaEquivalentesAcumulado: number;
   diferencaIdentidade: number;
+  totalAtivo: number;
+  totalPassivoPl: number;
+  diferencaBalanco: number;
   lucrosAcumulados: number;
   lucroLiquidoDre: number;
   ajusteExerciciosAnteriores: number;
@@ -174,14 +192,17 @@ export type ControleEmpresa = {
 };
 
 export const colunasControle =
-  "competencia, saldo_liquido_acumulado, caixa_equivalentes_acumulado, diferenca_identidade, lucros_acumulados, lucro_liquido_dre, ajuste_exercicios_anteriores, contas_sem_mapa, movimento_sem_mapa";
+  "competencia, caixa_apurado_acumulado, caixa_equivalentes_acumulado, diferenca_identidade, total_ativo, total_passivo_pl, diferenca_balanco, lucros_acumulados, lucro_liquido_dre, ajuste_exercicios_anteriores, contas_sem_mapa, movimento_sem_mapa";
 
 export function lerControle(linha: Record<string, unknown>): ControleEmpresa {
   return {
     competencia: String(linha.competencia),
-    saldoLiquidoAcumulado: numeroOuZero(linha.saldo_liquido_acumulado),
+    caixaApuradoAcumulado: numeroOuZero(linha.caixa_apurado_acumulado),
     caixaEquivalentesAcumulado: numeroOuZero(linha.caixa_equivalentes_acumulado),
     diferencaIdentidade: numeroOuZero(linha.diferenca_identidade),
+    totalAtivo: numeroOuZero(linha.total_ativo),
+    totalPassivoPl: numeroOuZero(linha.total_passivo_pl),
+    diferencaBalanco: numeroOuZero(linha.diferenca_balanco),
     lucrosAcumulados: numeroOuZero(linha.lucros_acumulados),
     lucroLiquidoDre: numeroOuZero(linha.lucro_liquido_dre),
     ajusteExerciciosAnteriores: numeroOuZero(linha.ajuste_exercicios_anteriores),

@@ -111,8 +111,8 @@ export default async function PaginaMapaContas({ searchParams }: PageProps<"/emp
         </Link>
         <h1 className="font-serif text-[28px] font-semibold">{tela}</h1>
         <p className="max-w-3xl text-suave">
-          Em que linha das Fontes e Usos, da DRE ou do custo incorrido cada conta contábil entra. O mapa vale para todas
-          as empresas da construtora. Conta analítica com linha própria vence; sem ela, vale a linha da conta sintética
+          Em que linha do balanço, da DRE ou do custo incorrido cada conta contábil entra; a DFC usa as linhas do
+          balanço. O mapa vale para todas as empresas da construtora. Conta analítica com linha própria vence; sem ela, vale a linha da conta sintética
           mais próxima. Cada gravação cria uma versão nova e a anterior fica guardada.
         </p>
       </header>

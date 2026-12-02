@@ -13,13 +13,13 @@ const limites = { primeira: "2025-01-01", ultima: "2026-09-01" };
 const idEmpresa = "7a1c3e5f-2b4d-4c6e-8f0a-1b2c3d4e5f60";
 
 describe("lerPeriodo", () => {
-  it("sem nada na URL é acumulado até a última competência, aba Fontes e Usos, sem mês a mês", () => {
+  it("sem nada na URL é acumulado até a última competência, aba Balanço, sem mês a mês", () => {
     expect(lerPeriodo({}, limites)).toEqual({
       inicio: "2026-01",
       fim: "2026-09",
       acumulado: true,
       mensal: false,
-      aba: "fontes-usos",
+      aba: "balanco",
     });
   });
 
@@ -46,8 +46,9 @@ describe("lerPeriodo", () => {
     expect(lerPeriodo({}, { primeira: "2026-04-01", ultima: "2026-09-01" }).inicio).toBe("2026-04");
   });
 
-  it("aba desconhecida volta para Fontes e Usos e valor repetido usa o primeiro", () => {
-    expect(lerPeriodo({ aba: "balanco" }, limites).aba).toBe("fontes-usos");
+  it("aba desconhecida volta para o Balanço e valor repetido usa o primeiro", () => {
+    expect(lerPeriodo({ aba: "fontes-usos" }, limites).aba).toBe("balanco");
+    expect(lerPeriodo({ aba: "dfc" }, limites).aba).toBe("dfc");
     expect(lerPeriodo({ aba: ["custo", "dre"] }, limites).aba).toBe("custo");
   });
 });

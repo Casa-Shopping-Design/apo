@@ -20,24 +20,27 @@ import {
   type LinhaMensal,
   type ResumoEmpresa,
 } from "@/lib/empresa";
-import { parametrosDemonstrativo, type PeriodoEmpresa } from "@/lib/empresa-periodo";
+import { blocosDeMeses, parametrosDemonstrativo, type PeriodoEmpresa } from "@/lib/empresa-periodo";
 
-export type Demonstrativo = "fontes_usos" | "dre_societaria" | "custo_incorrido";
+export type Demonstrativo = "balanco" | "dfc" | "dre_societaria" | "custo_incorrido";
 
 const campoPercentual: Record<Demonstrativo, string | undefined> = {
-  fontes_usos: undefined,
+  balanco: undefined,
+  dfc: undefined,
   dre_societaria: "pct_receita_liquida",
   custo_incorrido: "pct_custo_incorrido",
 };
 
 const viewMensal: Record<Demonstrativo, string> = {
-  fontes_usos: "fontes_usos_mensal",
+  balanco: "balanco_mensal",
+  dfc: "dfc_mensal",
   dre_societaria: "dre_societaria_mensal",
   custo_incorrido: "custo_incorrido_mensal",
 };
 
-// Teto da grade: ~60 linhas do maior relatório vezes 12 meses, abaixo do limite de linhas do PostgREST.
+// Teto de linhas do PostgREST (max_rows do config.toml).
 const limiteLinhasGrade = 1000;
+const mesesPorConsulta = 6;
 const limiteContasSemMapa = 200;
 
 export type AcessoEmpresas = { ver: boolean; editarMapa: boolean };
@@ -72,7 +75,7 @@ export async function buscarEmpresa(empresaId: string): Promise<ResumoEmpresa | 
   return data ? lerResumoEmpresa(data) : null;
 }
 
-// Uma chamada à função do banco, que já devolve totais e grupos compostos pelo catálogo, na ordem da planilha.
+// Uma chamada à função do banco, que já devolve totais e grupos compostos pelo catálogo, na ordem do modelo.
 export async function listarDemonstrativo(
   demonstrativo: Demonstrativo,
   empresaId: string,
@@ -87,7 +90,8 @@ export async function listarDemonstrativo(
   return ((data ?? []) as Record<string, unknown>[]).map((linha) => lerLinhaDemonstrativo(linha, campoPercentual[demonstrativo]));
 }
 
-// Uma consulta para os até doze meses da grade, filtrada por empresa e competência (as duas com índice no banco).
+// Duas consultas de até seis meses, em paralelo, filtradas por empresa e competência (as duas com índice no banco).
+// Seis meses do maior relatório (~110 linhas) cabem no teto de linhas do PostgREST; doze não cabem.
 export async function listarDemonstrativoMensal(
   demonstrativo: Demonstrativo,
   empresaId: string,
@@ -95,25 +99,34 @@ export async function listarDemonstrativoMensal(
 ): Promise<LinhaMensal[]> {
   if (meses.length === 0) return [];
   const supabase = await criarClienteServidor();
-  const { data, error } = await supabase
-    .schema("marts")
-    .from(viewMensal[demonstrativo])
-    .select(colunasMensal)
-    .eq("empresa_id", empresaId)
-    .gte("competencia", `${meses[0]}-01`)
-    .lte("competencia", `${meses[meses.length - 1]}-01`)
-    .order("ordem")
-    .order("competencia")
-    .limit(limiteLinhasGrade);
-  if (error) throw new ErroConsulta(error.code);
-  return (data as Record<string, unknown>[]).map(lerLinhaMensal);
+  const blocos = blocosDeMeses(meses, mesesPorConsulta);
+  const respostas = await Promise.all(
+    blocos.map((bloco) =>
+      supabase
+        .schema("marts")
+        .from(viewMensal[demonstrativo])
+        .select(colunasMensal)
+        .eq("empresa_id", empresaId)
+        .gte("competencia", `${bloco[0]}-01`)
+        .lte("competencia", `${bloco[bloco.length - 1]}-01`)
+        .order("ordem")
+        .order("competencia")
+        .limit(limiteLinhasGrade),
+    ),
+  );
+  const linhas: LinhaMensal[] = [];
+  for (const { data, error } of respostas) {
+    if (error) throw new ErroConsulta(error.code);
+    linhas.push(...(data as Record<string, unknown>[]).map(lerLinhaMensal));
+  }
+  return linhas;
 }
 
 export async function buscarControle(empresaId: string, mes: string): Promise<ControleEmpresa | null> {
   const supabase = await criarClienteServidor();
   const { data, error } = await supabase
     .schema("marts")
-    .from("controle_fontes_usos")
+    .from("controle_dfc")
     .select(colunasControle)
     .eq("empresa_id", empresaId)
     .eq("competencia", `${mes}-01`)

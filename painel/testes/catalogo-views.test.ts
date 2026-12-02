@@ -114,25 +114,27 @@ describe("catalogoDoPerfil", () => {
     expect(catalogoDoPerfil("gerente_obra").map((view) => view.nome)).toEqual(
       expect.arrayContaining(["marts.repasse_banco", "marts.leads_origem"]),
     );
-    // Onze views restritas: conferência com o ERP, DRE de viabilidade, os resumos dela por obra e da carteira,
-    // a tendência mensal, a gestão de imposto e as cinco da visão por empresa.
-    expect(catalogoDoPerfil(null)).toHaveLength(catalogoViews.length - 11);
+    // Doze views restritas: conferência com o ERP, DRE de viabilidade, os resumos dela por obra e da carteira,
+    // a tendência mensal, a gestão de imposto e as seis da visão por empresa.
+    expect(catalogoDoPerfil(null)).toHaveLength(catalogoViews.length - 12);
   });
 });
 
-const viewsEmpresa = [
-  "marts.fontes_usos_mensal",
+const viewsMensais = [
+  "marts.balanco_mensal",
+  "marts.dfc_mensal",
   "marts.dre_societaria_mensal",
   "marts.custo_incorrido_mensal",
-  "marts.empresa_resumo",
 ];
-const colunasMensais = ["empresa_id", "empresa", "competencia", "linha", "rotulo", "ordem", "tipo", "nivel", "valor_mes", "valor_acumulado"];
+const viewsEmpresa = [...viewsMensais, "marts.empresa_resumo"];
+const colunasMensais = [
+  "empresa_id", "empresa", "competencia", "linha", "rotulo", "ordem", "tipo", "nivel", "valor_mes", "valor_acumulado", "contas",
+];
 
-// As views da visão por empresa saem das migrations 0036 a 0038, escritas em paralelo; enquanto não existem,
-// o teste de colunas contra o SQL fica pulado e o contrato abaixo segura os nomes.
+// A definição que vale é a da última migration que cria ou troca a view.
 function migrationDaView(nome: string): string | null {
-  const arquivos = readdirSync(migrations).filter((arquivo) => /^003[6-9]_.*\.sql$/.test(arquivo));
-  return arquivos.find((arquivo) => readFileSync(join(migrations, arquivo), "utf8").includes(`view ${nome} `)) ?? null;
+  const arquivos = readdirSync(migrations).filter((arquivo) => /^\d{4}_.*\.sql$/.test(arquivo)).sort();
+  return arquivos.findLast((arquivo) => readFileSync(join(migrations, arquivo), "utf8").includes(`view ${nome} `)) ?? null;
 }
 
 describe("catálogo da visão por empresa", () => {
@@ -149,40 +151,48 @@ describe("catálogo da visão por empresa", () => {
     }
   });
 
-  it("deixa o controle das Fontes e Usos só para diretor e financeiro", () => {
-    expect(nomesDe("diretor")).toContain("marts.controle_fontes_usos");
-    expect(nomesDe("financeiro")).toContain("marts.controle_fontes_usos");
-    expect(nomesDe("leitura")).not.toContain("marts.controle_fontes_usos");
-    expect(nomesDe("gerente_obra")).not.toContain("marts.controle_fontes_usos");
-    expect(validarSql("select * from marts.controle_fontes_usos", "leitura").ok).toBe(false);
-    expect(validarSql("select * from marts.controle_fontes_usos", "financeiro").ok).toBe(true);
+  it("deixa o controle do balanço e da DFC só para diretor e financeiro", () => {
+    expect(nomesDe("diretor")).toContain("marts.controle_dfc");
+    expect(nomesDe("financeiro")).toContain("marts.controle_dfc");
+    expect(nomesDe("leitura")).not.toContain("marts.controle_dfc");
+    expect(nomesDe("gerente_obra")).not.toContain("marts.controle_dfc");
+    expect(validarSql("select * from marts.controle_dfc", "leitura").ok).toBe(false);
+    expect(validarSql("select * from marts.controle_dfc", "financeiro").ok).toBe(true);
   });
 
-  it("descreve as três views mensais com as colunas do contrato", () => {
-    for (const nome of viewsEmpresa.slice(0, 3)) {
+  it("não oferece mais as views do Fontes e Usos", () => {
+    const nomes = catalogoViews.map((view) => view.nome);
+    expect(nomes).not.toContain("marts.fontes_usos_mensal");
+    expect(nomes).not.toContain("marts.controle_fontes_usos");
+    expect(validarSql("select * from marts.fontes_usos_mensal", "diretor").ok).toBe(false);
+  });
+
+  it("descreve as quatro views mensais com as colunas do contrato", () => {
+    for (const nome of viewsMensais) {
       expect(catalogoViews.find((view) => view.nome === nome)!.colunas).toEqual(colunasMensais);
     }
   });
 
   it("avisa nas views mensais para filtrar por linha e não somar total com linha, e diz o sinal", () => {
-    for (const nome of viewsEmpresa.slice(0, 3)) {
+    for (const nome of viewsMensais) {
       const descricao = catalogoViews.find((view) => view.nome === nome)!.descricao;
       expect(descricao).toContain("filtre sempre por linha");
       expect(descricao).toContain("nunca some a coluna inteira");
       expect(descricao).toMatch(/Sinal:/);
     }
-    expect(catalogoViews.find((view) => view.nome === "marts.fontes_usos_mensal")!.descricao).toContain(
-      "valor positivo e fonte",
+    expect(catalogoViews.find((view) => view.nome === "marts.dfc_mensal")!.descricao).toContain(
+      "fonte de recurso positiva e uso negativo",
     );
   });
 
   it("não cita o ERP de origem pelo nome", () => {
-    const textos = catalogoViews.filter((view) => [...viewsEmpresa, "marts.controle_fontes_usos"].includes(view.nome));
+    const textos = catalogoViews.filter((view) => [...viewsEmpresa, "marts.controle_dfc"].includes(view.nome));
     for (const view of textos) expect(JSON.stringify(view)).not.toMatch(/sienge/i);
   });
 
-  it.each([...viewsEmpresa, "marts.controle_fontes_usos"])("%s só descreve colunas que existem na migration, quando ela já existe", (nome) => {
+  it.each([...viewsEmpresa, "marts.controle_dfc"])("%s só descreve colunas que existem na migration", (nome) => {
     const arquivo = migrationDaView(nome);
+    expect(arquivo).not.toBeNull();
     if (arquivo === null) return;
     const definicao = definicaoView(arquivo, nome);
     for (const coluna of catalogoViews.find((view) => view.nome === nome)!.colunas) {

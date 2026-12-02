@@ -48,7 +48,8 @@ export function lerLinhaCatalogo(linha: Record<string, unknown>): LinhaCatalogo 
 }
 
 const rotulosDemonstrativo: Record<string, string> = {
-  fontes_usos: "Fontes e Usos",
+  balanco: "Balanço",
+  dfc: "DFC",
   dre: "DRE",
   custo_incorrido: "Custo incorrido",
   fora: "Fora dos relatórios",
@@ -67,8 +68,9 @@ export function grupoContaDe(conta: string): string {
   return /\d/.test(primeiro) ? primeiro : "";
 }
 
-// Uma lista de opções por grupo. A mesma linha aparece em mais de um demonstrativo (estoque e CMV entram também
-// no custo incorrido), mas o mapa guarda só o id, então a opção sai uma vez, com os demonstrativos no rótulo.
+// Uma lista de opções por grupo. A mesma linha aparece em mais de um demonstrativo (toda linha do balanço está na
+// DFC; estoques e CMV entram também no custo incorrido), mas o mapa guarda só o id, então a opção sai uma vez, com
+// os demonstrativos no rótulo.
 // O(n) sobre o catálogo, com dicionário.
 export function opcoesPorGrupo(catalogo: LinhaCatalogo[]): Map<string, OpcaoLinha[]> {
   const porLinha = new Map<string, { rotulo: string; grupoConta: string; demonstrativos: string[] }>();
