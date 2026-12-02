@@ -59,7 +59,7 @@ Respostas aceitas pelo João em 01/12/2026.
 2. Geração de caixa é recebido menos pago, com sinal, e o maior déficit aparece com o mês. Falta perguntar ao Braga se o "produzi 10, recebi 5" compara custo incorrido ou pago.
 3. As colunas são renomeadas numa migration só, agora a 0067, aplicada junto com o deploy nos dois bancos.
 4. Sai o cartão Resultado projetado da visão geral; entram a margem do estudo e a margem na tendência.
-5. O distrato fica na receita líquida da DRE societária, como no modelo da Moradas, e fora das linhas da DRE de viabilidade, numa conferência com o valor. Falta o Braga confirmar o custo apropriado repartido por natureza na proporção do incorrido e dizer se os 800 mil eram distratos.
+5. O distrato fica na receita líquida da DRE societária, como no modelo da Moradas, e fora das linhas da DRE de viabilidade, numa conferência com o valor. Falta o Braga confirmar o custo apropriado repartido por natureza na proporção do incorrido e dizer se as devoluções do balancete eram distratos.
 6. Obra e incorporação do mesmo empreendimento não se fundem. O vínculo contábil da 0063 resolve.
 7. A visão geral fica agrupada por empresa nesta rodada.
 8. As leituras nos bancos hospedados estão autorizadas, só leitura, e quem faz é a sessão principal.
