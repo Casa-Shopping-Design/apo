@@ -9,6 +9,7 @@ import {
   percentualComSinal,
   percentualOuSemBase,
   perfilVeDre,
+  linhaDreComValor,
   prepararLinhasDre,
   rotuloLinha,
   situacaoDesvioMargem,
@@ -131,6 +132,15 @@ describe("linhas da tabela", () => {
       expect(semRealizado).toBe(entrada[indice].fonteRealizado === "sem_fonte");
       expect(situacao).toBe(entrada[indice].desvioFavoravel === false ? "desfavoravel" : "neutro");
     });
+  });
+
+  it("esconde a linha zerada que o estudo não previu, mas nunca a de total", () => {
+    const base = linhasDaView.map(linhaDre)[0];
+    const zerada = { ...base, linhaDeTotal: false, viabilidade: 0, apropriado: 0, aApropriar: 0, aContratar: 0, tendencia: 0 };
+    expect(linhaDreComValor(zerada)).toBe(false);
+    expect(linhaDreComValor({ ...zerada, linhaDeTotal: true })).toBe(true);
+    expect(linhaDreComValor({ ...zerada, aContratar: 10 })).toBe(true);
+    expect(linhaDreComValor({ ...zerada, viabilidade: -5 })).toBe(true);
   });
 
   it("lê numeric em texto e mantém nulo onde a view devolve nulo", () => {

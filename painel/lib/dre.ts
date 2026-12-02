@@ -270,6 +270,15 @@ function situacaoDesvio(favoravel: boolean | null): SituacaoDesvio {
   return favoravel ? "favoravel" : "desfavoravel";
 }
 
+// Linha que o estudo não previu e que não tem realizado nem nada a realizar (o estoque, na maioria das obras)
+// só ocupa espaço. Linha de total fica sempre, para a soma continuar legível.
+export function linhaDreComValor(linha: LinhaDre): boolean {
+  return (
+    linha.linhaDeTotal ||
+    [linha.viabilidade, linha.apropriado, linha.aApropriar, linha.aContratar, linha.tendencia].some((valor) => valor !== 0)
+  );
+}
+
 // Acrescenta só rótulo e marcas de leitura; a ordem é a da consulta e nenhum número muda.
 export function prepararLinhasDre(linhas: LinhaDre[]): LinhaTabelaDre[] {
   return linhas.map((linha) => ({

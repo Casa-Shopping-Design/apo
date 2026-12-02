@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   enderecoMapa,
   grupoContaDe,
+  lerContaAClassificar,
   lerContaMapa,
   lerFiltroMapa,
   lerFormularioMapa,
@@ -12,6 +13,7 @@ import {
   mudancasMapa,
   opcoesPorGrupo,
   resultadoErroMapa,
+  textoSituacaoConta,
   validarItensMapa,
 } from "../lib/mapa-contas";
 import { mensagensMapa } from "../lib/mensagens-empresa";
@@ -181,5 +183,26 @@ describe("filtro do mapa", () => {
         linha: null, linha_efetiva: "caixa_equivalentes", demonstrativos: "balanco, dfc",
       }),
     ).toMatchObject({ linha: null, linhaEfetiva: "caixa_equivalentes", analitica: true });
+  });
+});
+
+describe("contas a classificar", () => {
+  it("lê a linha da view com nulos e numeric em texto", () => {
+    expect(
+      lerContaAClassificar({
+        empresa_id: "e1", conta: "1.1.4.09.0001", conta_reduzida: "1034", nome: "Adiantamentos", situacao: "sem_linha",
+        linha_herdada: null, vista_em: "2026-12-02T21:46:10Z", saldo_final: "24770.00",
+      }),
+    ).toEqual({
+      empresaId: "e1", conta: "1.1.4.09.0001", contaReduzida: 1034, nome: "Adiantamentos", situacao: "sem_linha",
+      linhaHerdada: null, vistaEm: "2026-12-02T21:46:10Z", saldoFinal: 24770,
+    });
+  });
+
+  it("diz o que fazer em cada situação, com o rótulo da linha herdada", () => {
+    expect(textoSituacaoConta({ situacao: "sem_linha", linhaHerdada: null }, {})).toBe("Sem linha: o valor fica fora dos relatórios");
+    expect(textoSituacaoConta({ situacao: "herdou_confira", linhaHerdada: "estoques" }, { estoques: "Estoques" })).toBe(
+      "Entrou em Estoques pela sintética: confira",
+    );
   });
 });

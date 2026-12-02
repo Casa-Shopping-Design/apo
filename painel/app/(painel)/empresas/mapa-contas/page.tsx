@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AvisoTelaEmpresa } from "@/componentes/CabecalhoEmpresa";
+import { ContasAClassificar } from "@/componentes/ContasAClassificar";
 import { FormularioMapaContas, type ContaFormulario } from "@/componentes/FormularioMapaContas";
-import { lerAcessoEmpresas } from "@/lib/consultas/empresas";
-import { listarLinhasConta, listarMapaContas } from "@/lib/consultas/mapa-contas";
+import { lerAcessoEmpresas, listarEmpresas } from "@/lib/consultas/empresas";
+import { listarContasAClassificar, listarLinhasConta, listarMapaContas } from "@/lib/consultas/mapa-contas";
+import { nomeExibido } from "@/lib/empresa";
 import {
   contasPorPagina,
   enderecoMapa,
@@ -22,11 +24,17 @@ const tela = "Mapa de contas";
 const classeCampo =
   "min-h-11 rounded-lg border border-borda bg-superficie px-3 text-[15px] text-texto focus-visible:border-texto";
 
-// Duas leituras em paralelo: a página do plano de contas e o catálogo de linhas do tipo conta.
+// Quatro leituras em paralelo: a página do plano de contas, o catálogo de linhas do tipo conta, as contas a
+// classificar e os nomes das empresas. A lista de contas a classificar falha sozinha, sem derrubar o mapa.
 async function carregar(filtro: FiltroMapa) {
   try {
-    const [pagina, catalogo] = await Promise.all([listarMapaContas(filtro), listarLinhasConta()]);
-    return { pagina, catalogo };
+    const [pagina, catalogo, aClassificar, empresas] = await Promise.all([
+      listarMapaContas(filtro),
+      listarLinhasConta(),
+      listarContasAClassificar().catch(() => []),
+      listarEmpresas().catch(() => []),
+    ]);
+    return { pagina, catalogo, aClassificar, empresas };
   } catch {
     return null;
   }
@@ -116,6 +124,13 @@ export default async function PaginaMapaContas({ searchParams }: PageProps<"/emp
           mais próxima. Cada gravação cria uma versão nova e a anterior fica guardada.
         </p>
       </header>
+      {dados && (
+        <ContasAClassificar
+          contas={dados.aClassificar}
+          nomesEmpresa={Object.fromEntries(dados.empresas.map((empresa) => [empresa.empresaId, nomeExibido(empresa)]))}
+          rotulosLinha={rotulosLinha}
+        />
+      )}
       <FiltroContas filtro={filtro} />
       {dados === null && (
         <p role="alert" className="text-alerta">
