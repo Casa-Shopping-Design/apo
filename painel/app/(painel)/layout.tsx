@@ -34,10 +34,11 @@ export default async function LayoutPainel({ children }: LayoutProps<"/">) {
         clientes={identidade.clientes}
       />
       <div className="flex min-w-0 flex-1 flex-col">
-        <main className="flex flex-1 flex-col gap-10 px-4 py-6 md:px-12 md:py-9 print:p-0">{children}</main>
-        <footer className="border-t border-borda px-4 py-4 md:px-12 print:px-0">
+        {/* A data da carga fica no topo, como o "Atualizado em" do portal do cliente: quem lê o número vê de quando ele é. */}
+        <div className="border-b border-borda px-4 py-3 md:px-12 print:px-0">
           <CarimboCarga />
-        </footer>
+        </div>
+        <main className="flex flex-1 flex-col gap-10 px-4 py-6 md:px-12 md:py-9 print:p-0">{children}</main>
       </div>
     </div>
   );

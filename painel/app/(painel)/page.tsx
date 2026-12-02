@@ -11,35 +11,90 @@ import type { AlertaObra } from "@/lib/alertas";
 import { lerAcessoCarga } from "@/lib/consultas/carga-pedido";
 import { buscarCarteira, listarAlertas, type PosicaoCarteira } from "@/lib/consultas/carteira";
 import { buscarResumoCarteira } from "@/lib/consultas/dre";
-import { listarPosicaoObras, type PosicaoObra } from "@/lib/consultas/posicao";
+import { listarEmpresasDasObras, listarPosicaoObras, type PosicaoObra } from "@/lib/consultas/posicao";
 import type { ResumoCarteiraDre } from "@/lib/dre";
 import { mensagens } from "@/lib/mensagens";
+import { agruparPorEmpresa, obraComMovimento, type EmpresaCadastro, type EmpresaDaObra } from "@/lib/visao-geral";
 
 export const metadata: Metadata = { title: "Visão geral" };
 
-// Cada bloco falha sozinho: sem alertas, sem carteira ou sem resultado, as obras continuam na tela.
+// Cada bloco falha sozinho: sem alertas, sem carteira, sem resultado ou sem empresas, as obras continuam na tela.
 async function carregarVisaoGeral(): Promise<{
   obras: PosicaoObra[] | null;
   carteira: PosicaoCarteira | null;
   alertas: AlertaObra[] | null;
   resultado: ResumoCarteiraDre | null;
+  empresas: { vinculos: EmpresaDaObra[]; empresas: EmpresaCadastro[] } | null;
 }> {
-  const [obras, carteira, alertas, resultado] = await Promise.all([
+  const [obras, carteira, alertas, resultado, empresas] = await Promise.all([
     listarPosicaoObras().catch(() => null),
     buscarCarteira().catch(() => null),
     listarAlertas().catch(() => null),
     buscarResumoCarteira().catch(() => null),
+    listarEmpresasDasObras().catch(() => null),
   ]);
-  return { obras, carteira, alertas, resultado };
+  return { obras, carteira, alertas, resultado, empresas };
 }
 
-// Quatro consultas em paralelo, todas em views somadas no banco; o fluxo mensal fica para a tela de cada obra.
+function CartaoObra({ obra, nivelTitulo }: { obra: PosicaoObra; nivelTitulo: "h2" | "h3" }) {
+  const Titulo = nivelTitulo;
+  return (
+    <article aria-labelledby={`obra-${obra.centro_custo_id}`} className="flex h-full flex-col gap-5 secao">
+      <Titulo id={`obra-${obra.centro_custo_id}`} className="font-serif text-xl font-semibold">
+        <Link href={`/obras/${obra.centro_custo_id}`} className="underline underline-offset-4 hover:text-menu">
+          {obra.obra}
+        </Link>
+      </Titulo>
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+        <div className="sm:col-span-2">
+          <IndicadorVgv valores={obra} />
+        </div>
+        <IndicadoresObra posicao={obra} />
+      </div>
+    </article>
+  );
+}
+
+const gradeObras = "grid grid-cols-1 gap-x-10 gap-y-10 xl:grid-cols-2 2xl:grid-cols-3";
+
+// Centros de custo do ERP sem nenhum valor no painel ficam numa lista recolhida, com link, para não esconder
+// nada de quem procura um deles.
+function CentrosSemMovimento({ centros }: { centros: PosicaoObra[] }) {
+  if (centros.length === 0) return null;
+  return (
+    <details className="flex flex-col gap-3 text-sm">
+      <summary className="w-fit cursor-pointer font-semibold">
+        {centros.length === 1
+          ? "1 centro de custo sem valor no painel"
+          : `${centros.length} centros de custo sem valor no painel`}
+      </summary>
+      <p className="mt-3 max-w-3xl text-suave">{mensagens.posicao.semMovimento}</p>
+      <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {centros.map((centro) => (
+          <li key={centro.centro_custo_id}>
+            <Link href={`/obras/${centro.centro_custo_id}`} className="underline underline-offset-4 hover:text-menu">
+              {centro.obra}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+// Cinco consultas em paralelo, todas em views somadas no banco ou tabelas pequenas; o fluxo mensal fica para a
+// tela de cada obra. As obras saem agrupadas pela empresa do cadastro do ERP, como o Braga separa: empresa (SPE
+// ou incorporadora) e, embaixo, os empreendimentos.
 // A faixa de resultado só aparece para quem o RLS deixa ler a DRE (diretor e financeiro com segundo fator, e
 // leitura).
 export default async function PaginaVisaoGeral() {
   // O operador da plataforma não lê dado de negócio: a tela dele é a de carga.
   if ((await lerAcessoCarga()).operador) redirect("/carga");
-  const { obras, carteira, alertas, resultado } = await carregarVisaoGeral();
+  const { obras, carteira, alertas, resultado, empresas } = await carregarVisaoGeral();
+  const comMovimento = obras?.filter(obraComMovimento) ?? [];
+  const semMovimento = obras?.filter((obra) => !obraComMovimento(obra)) ?? [];
+  const grupos = agruparPorEmpresa(comMovimento, empresas?.vinculos ?? [], empresas?.empresas ?? []);
+  const comSecoes = grupos.some((grupo) => grupo.empresa !== null);
 
   return (
     <>
@@ -53,31 +108,42 @@ export default async function PaginaVisaoGeral() {
       {obras?.length === 0 && <p>{mensagens.posicao.semObras}</p>}
       {obras && obras.length > 0 && (
         <>
-          {carteira && carteira.obras > 1 && <FaixaCarteira carteira={carteira} />}
-          <SecaoAlertas alertas={alertas} mostrarObra={obras.length > 1} />
-          <ul aria-label="Obras" className="grid grid-cols-1 gap-x-10 gap-y-10 xl:grid-cols-2 2xl:grid-cols-3">
-            {obras.map((obra) => (
-              <li key={obra.centro_custo_id}>
-                <article
-                  aria-labelledby={`obra-${obra.centro_custo_id}`}
-                  className="flex h-full flex-col gap-5 secao"
+          {/* Centro de custo zerado não muda soma nenhuma, mas não conta como obra somada. */}
+          {carteira && comMovimento.length > 1 && (
+            <FaixaCarteira carteira={{ ...carteira, obras: comMovimento.length }} />
+          )}
+          <SecaoAlertas alertas={alertas} mostrarObra={comMovimento.length > 1} />
+          {comMovimento.length === 0 && <p>{mensagens.posicao.semObrasComValor}</p>}
+          {comSecoes
+            ? grupos.map((grupo) => (
+                <section
+                  key={grupo.empresa ?? "sem-empresa"}
+                  aria-label={grupo.empresa ?? "Obras sem empresa no cadastro"}
+                  className="flex flex-col gap-6"
                 >
-                  <h2 id={`obra-${obra.centro_custo_id}`} className="font-serif text-xl font-semibold">
-                    <Link href={`/obras/${obra.centro_custo_id}`} className="underline underline-offset-4 hover:text-menu">
-                      {obra.obra}
-                    </Link>
+                  <h2 className="border-b border-borda pb-2 font-serif text-2xl font-semibold">
+                    {grupo.empresa ?? "Sem empresa no cadastro"}
                   </h2>
-                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                    <div className="sm:col-span-2">
-                      <IndicadorVgv valores={obra} />
-                    </div>
-                    <IndicadoresObra posicao={obra} />
-                  </div>
-                </article>
-              </li>
-            ))}
-          </ul>
-          <TabelaObras obras={obras} />
+                  <ul aria-label={`Obras de ${grupo.empresa ?? "empresa não identificada"}`} className={gradeObras}>
+                    {grupo.obras.map((obra) => (
+                      <li key={obra.centro_custo_id}>
+                        <CartaoObra obra={obra} nivelTitulo="h3" />
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))
+            : comMovimento.length > 0 && (
+                <ul aria-label="Obras" className={gradeObras}>
+                  {comMovimento.map((obra) => (
+                    <li key={obra.centro_custo_id}>
+                      <CartaoObra obra={obra} nivelTitulo="h2" />
+                    </li>
+                  ))}
+                </ul>
+              )}
+          {comMovimento.length > 0 && <TabelaObras obras={comMovimento} />}
+          <CentrosSemMovimento centros={semMovimento} />
         </>
       )}
     </>

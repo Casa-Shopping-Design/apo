@@ -15,7 +15,7 @@ const modos = [
 export function SeletorPeriodoEmpresa({ periodo, meses }: { periodo: PeriodoEmpresa; meses: string[] }) {
   return (
     <form method="get" className="flex flex-col gap-4 secao print:hidden">
-      {periodo.aba !== "fontes-usos" && <input type="hidden" name="aba" value={periodo.aba} />}
+      {periodo.aba !== "balanco" && <input type="hidden" name="aba" value={periodo.aba} />}
       <div className="flex flex-wrap items-end gap-4">
         <div className="flex flex-col gap-1.5">
           <label htmlFor="periodo-de" className="text-sm font-medium">

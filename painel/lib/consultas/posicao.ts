@@ -1,5 +1,6 @@
 import "server-only";
 import { criarClienteServidor } from "@/lib/supabase/servidor";
+import type { EmpresaCadastro, EmpresaDaObra } from "@/lib/visao-geral";
 
 // Colunas de marts.posicao_financeira_obra (migrations 0005 e 0007). Tipo escrito à mão até a geração automática.
 export type PosicaoObra = {
@@ -55,4 +56,28 @@ export async function buscarPosicaoObra(centroCustoId: string): Promise<PosicaoO
     .maybeSingle<PosicaoObra>();
   if (error) throw new ErroConsulta(error.code);
   return data;
+}
+
+// Empresa de cada obra pelo cadastro do ERP (cost-centers.idCompany) e o nome das empresas que o perfil lê.
+// Duas consultas pequenas em paralelo; o RLS esconde a empresa de quem não vê todas as obras dela, e a obra
+// fica sem seção de empresa na tela.
+export async function listarEmpresasDasObras(): Promise<{ vinculos: EmpresaDaObra[]; empresas: EmpresaCadastro[] }> {
+  const supabase = await criarClienteServidor();
+  const [centros, empresas] = await Promise.all([
+    supabase.schema("app").from("centro_custo").select("id, empresa_id"),
+    supabase.schema("app").from("empresa").select("id_origem, nome, nome_fantasia"),
+  ]);
+  if (centros.error) throw new ErroConsulta(centros.error.code);
+  if (empresas.error) throw new ErroConsulta(empresas.error.code);
+  return {
+    vinculos: (centros.data as { id: string; empresa_id: number | null }[]).map((linha) => ({
+      centroCustoId: linha.id,
+      empresaId: linha.empresa_id,
+    })),
+    empresas: (empresas.data as { id_origem: number; nome: string; nome_fantasia: string | null }[]).map((linha) => ({
+      idOrigem: linha.id_origem,
+      nome: linha.nome,
+      nomeFantasia: linha.nome_fantasia,
+    })),
+  };
 }

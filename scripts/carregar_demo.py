@@ -11,7 +11,7 @@ da DRE do mes corrente e, so na demo, os onze meses anteriores a partir dos fato
 historico_demo.
 A pasta dados/contabil (empresas e balancete mensal das SPEs) tambem e opcional: quando existe, as
 duas listas entram em raw, o staging contabil e recarregado e o de-para conta para linha da demo
-vai para app.mapa_conta_linha, mas so no tenant que ainda nao tem mapa.
+vai para app.mapa_conta_linha, mas so no tenant sem mapa editado no painel ou importado.
 """
 
 import hashlib
@@ -178,23 +178,35 @@ def ler_mapa_demo(caminho=ARQUIVO_MAPA_CONTAS):
     return [(item["conta"], item["linha"]) for item in json.loads(caminho.read_text(encoding="utf-8"))]
 
 
-# Uma consulta de existencia e um insert em lote; o mapa so cresce por versoes, entao quem ja tem mapa fica como esta.
+# Uma consulta de existencia e um insert em lote, O(itens) com o indice da vigente por conta. Mapa editado no
+# painel ou importado fica como esta; o da demo, e o traduzido na troca de catalogo, ganha versao so onde mudou.
 def gravar_mapa_demo(conexao, tenant, itens):
-    """Grava o de-para da demo so no tenant sem nenhuma versao de mapa, para a carga nao sobrescrever edicao do painel."""
+    """Grava o de-para da demo no tenant sem mapa feito por pessoa, para a carga nao sobrescrever edicao do painel."""
     if not itens:
         return 0
+    contas, linhas = map(list, zip(*itens))
     with conexao.cursor() as cur:
-        cur.execute("select exists (select 1 from app.mapa_conta_linha where tenant_id = %s)", (tenant,))
-        if cur.fetchone()[0]:
-            print("mapa de contas: o tenant ja tem mapa, nada gravado")
-            return 0
-        cur.executemany(
-            "insert into app.mapa_conta_linha (tenant_id, conta, linha, origem) values (%s, %s, %s, %s)",
-            [(tenant, conta, linha, ORIGEM_MAPA_DEMO) for conta, linha in itens],
+        cur.execute(
+            "select exists (select 1 from app.mapa_conta_linha "
+            "where tenant_id = %s and origem in ('painel', 'importacao'))",
+            (tenant,),
         )
+        if cur.fetchone()[0]:
+            print("mapa de contas: o tenant tem mapa editado, nada gravado")
+            return 0
+        cur.execute(
+            "insert into app.mapa_conta_linha (tenant_id, conta, linha, origem) "
+            "select %s, i.conta, i.linha, %s "
+            "from unnest(%s::text[], %s::text[]) with ordinality as i (conta, linha, posicao) "
+            "where i.linha is distinct from (select m.linha from app.mapa_conta_linha m "
+            "  where m.tenant_id = %s and m.conta = i.conta order by m.id desc limit 1) "
+            "order by i.posicao",
+            (tenant, ORIGEM_MAPA_DEMO, contas, linhas, tenant),
+        )
+        gravados = cur.rowcount
     conexao.commit()
-    print(f"mapa de contas: {len(itens)} itens gravados")
-    return len(itens)
+    print(f"mapa de contas: {gravados} itens gravados")
+    return gravados
 
 
 def ler_estudos(caminho=ARQUIVO_VIABILIDADE):

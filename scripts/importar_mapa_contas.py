@@ -1,10 +1,11 @@
 """Importa o de-para conta contábil para linha de relatório a partir da planilha do cliente.
 
-Lê a aba "Plano de Contas" (coluna B: conta com máscara; coluna F: "Linha Dasboard"), casa o
-rótulo e o grupo da conta (primeiro dígito) com marts.linha_relatorio e grava em
-app.mapa_conta_linha, com origem 'importacao', só as contas cujo mapa vigente mudou. Tudo numa
-transação. A planilha é do cliente e não entra no repositório; o relatório não mostra nome de
-conta, que pode ter nome de pessoa.
+Aceita dois layouts. O da Moradas tem a aba "TOTALIZADOR" (coluna A: conta com máscara; coluna D:
+"Linha Dashboard"); o do Spot, a aba "Plano de Contas" (coluna B: conta; coluna F: "Linha Dasboard").
+Vale a primeira aba que existir, nessa ordem. Casa o rótulo e o grupo da conta (primeiro dígito) com
+marts.linha_relatorio e grava em app.mapa_conta_linha, com origem 'importacao', só as contas cujo mapa
+vigente mudou. Tudo numa transação. A planilha é do cliente e não entra no repositório; o relatório não
+mostra nome de conta, que pode ter nome de pessoa.
 
 Uso:
     python scripts/importar_mapa_contas.py --arquivo <planilha.xlsx> --tenant <uuid> --simular
@@ -20,31 +21,34 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
-ABA = "Plano de Contas"
-COLUNA_CONTA = 1
-COLUNA_LINHA = 5
+# (aba, coluna da conta, coluna da linha), contando a partir de zero.
+LAYOUTS = (("TOTALIZADOR", 0, 3), ("Plano de Contas", 1, 5))
 CONTA_COM_MASCARA = re.compile(r"^\d+(\.\d+)*$")
 CODIGOS_POR_ROTULO = 5
+# A planilha da Moradas marca subitem com ponto na frente do rótulo (". Dividendos a Pagar Sócios Participantes").
+SUBITEM = re.compile(r"^[.\s]+")
 
 
 def normalizar(rotulo):
-    return " ".join(str(rotulo).split()).casefold()
+    return " ".join(SUBITEM.sub("", str(rotulo)).split()).casefold()
 
 
 def ler_planilha(caminho):
-    """Pares (conta, rótulo) das linhas com conta válida e rótulo preenchido. Cabeçalho e linha em
-    branco caem fora pela máscara da conta. Só as colunas B e F são lidas."""
+    """Pares (conta, rótulo) das linhas com conta válida e rótulo preenchido. Cabeçalho, linha em
+    branco e sintética sem linha caem fora. Só as duas colunas do layout são lidas."""
     from openpyxl import load_workbook
 
     pasta = load_workbook(caminho, read_only=True, data_only=True)
     try:
-        if ABA not in pasta.sheetnames:
-            raise ValueError(f'a planilha não tem a aba "{ABA}"')
+        layout = next((item for item in LAYOUTS if item[0] in pasta.sheetnames), None)
+        if layout is None:
+            raise ValueError("a planilha não tem a aba " + " nem a aba ".join(f'"{aba}"' for aba, _, _ in LAYOUTS))
+        aba, coluna_conta, coluna_linha = layout
         pares = []
-        for linha in pasta[ABA].iter_rows(values_only=True):
-            if len(linha) <= COLUNA_LINHA:
+        for linha in pasta[aba].iter_rows(values_only=True):
+            if len(linha) <= coluna_linha:
                 continue
-            conta, rotulo = linha[COLUNA_CONTA], linha[COLUNA_LINHA]
+            conta, rotulo = linha[coluna_conta], linha[coluna_linha]
             conta = str(conta).strip() if conta is not None else ""
             if not CONTA_COM_MASCARA.match(conta) or rotulo is None or not str(rotulo).strip():
                 continue

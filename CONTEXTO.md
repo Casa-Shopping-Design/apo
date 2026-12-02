@@ -82,6 +82,7 @@ O cliente piloto acompanha cada SPE numa planilha de Fontes e Usos (F&U, DRE soc
 - De-para em `app.mapa_conta_linha`, editável por diretor e financeiro em `/empresas/mapa-contas` ou importado da planilha do cliente com `scripts/importar_mapa_contas.py` (o arquivo do cliente nunca entra no git).
 - Telas: `/empresas` e `/empresas/[id]` com as abas Fontes e Usos, DRE, Custo incorrido e Conferência (esta só diretor e financeiro), modo acumulado (como na planilha) ou movimento do período e visão mês a mês.
 - Demo: três SPEs fictícias (11 Aurora, 12 Parque, 13 Torre) e a holding 1; o balancete sintético sai de `scripts/gerar_dados_contabeis.py` e fica fora do git, como `income.json`.
+- Desde 01/12/2026 o catálogo segue o modelo da Moradas (ADR 0031, migration 0065): abas Balanço, DRE nos subtotais do CPC 51, DFC em cinco blocos, Custo incorrido e Conferência. O F&U saiu. O importador lê a aba TOTALIZADOR da planilha nova e ainda aceita a aba Plano de Contas.
 - Antes da carga real: sondar `trial-balance` no Mac (`python scripts/sondar_origem.py --so trial-balance --mes aaaa-mm --empresa N`) para confirmar paginação, permissão do usuário de API e que a passagem sem zeramento acumula desde o início.
 
 ## Links

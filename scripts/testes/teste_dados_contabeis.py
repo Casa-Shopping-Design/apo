@@ -29,37 +29,39 @@ TORRE = 13
 MESES = [f"{ano}-{mes:02d}-01" for ano, mes in [(2025, m) for m in range(1, 13)] + [(2026, m) for m in range(1, 11)]]
 
 # Catálogo de linhas do contrato (ids), por demonstrativo. Só o que o teste precisa: pertencimento.
-CAIXA = {"bancos", "aplicacoes_financeiras", "caixa"}
-FONTES_USOS = {
-    "lucros_acumulados", "reserva_legal", "dividendos_pagar_participantes", "dividendos_pagar_ostensivos",
-    "dividendos_pagar", "provisao_assistencia_tecnica", "resultado_diferido", "adiantamento_clientes",
-    "emprestimos_bancarios", "fornecedores", "impostos_pagar", "obrigacoes_terreno", "salarios_pagar",
-    "taxa_administracao_pagar", "receber_incorporacao", "receber_ajustes_pdd", "receber_cartao",
-    "receber_outras_atividades", "taxa_administracao_receber", "estoque_imoveis_construcao",
-    "estoque_almoxarifado", "estoque_projetos", "adiantamentos_terceiros", "impostos_recuperar",
-    "depositos_judiciais", "corretagem_apropriada", "corretagem_apropriar", "marketing_institucional",
-    "despesas_diferidas", "seguro_apropriar", "aporte_capital", "capital_especial", "mutuo_pagar",
-    "saldo_pagar_terreno", "dividendos_receber", "mutuo_receber", "equivalencia_patrimonial", "participacoes_spe",
-    "aplicacoes_longo_prazo", "depreciacao_acumulada", "imobilizado",
+CAIXA = {"caixa_equivalentes", "aplicacoes_financeiras"}
+# Linhas de conta do balanço fora do caixa: a DFC leva todas elas, então o caixa apurado é o negativo da soma.
+BALANCO_SEM_CAIXA = {
+    "contas_receber_clientes", "ajustes_contas_receber", "outras_contas_receber", "estoques", "depositos_judiciais",
+    "emprestimos_mutuos_receber", "despesas_diferidas", "salarios_apropriar", "salarios_apropriar_custo",
+    "salarios_apropriados", "salarios_apropriados_custo", "impostos_recuperar", "consorcios", "pcld",
+    "ajuste_valor_presente", "corretagem_apropriar", "participacoes_outras_empresas", "dividendos_receber",
+    "imobilizado", "depreciacao_acumulada",
+    "fornecedores", "saldo_pagar_terreno", "salarios_encargos_pagar", "impostos_taxas_pagar", "adiantamento_clientes",
+    "outras_contas_pagar", "emprestimos_bancarios", "emprestimos_pagar_partes_relacionadas",
+    "consorcios_contemplados_pagar", "receita_diferida", "provisao_assistencia_tecnica", "aporte_capital",
+    "reserva_legal", "dividendos_pagar_ostensivos", "dividendos_pagar_participantes", "dividendos_pagos_participantes",
+    "lucros_acumulados", "lucro_exercicio_corrente",
 }
-GRUPO_LUCROS_ACUMULADOS = {
+# Bloco 1 da DFC.
+LUCROS_ACUMULADOS = {
     "lucros_acumulados", "reserva_legal", "dividendos_pagar_participantes", "dividendos_pagar_ostensivos",
-    "dividendos_pagar",
+    "lucro_exercicio_corrente",
 }
 DRE = {
-    "receita_vendas_incorporacao", "juros_tabela_price", "ganho_distrato", "receita_servicos", "outras_receitas",
-    "impostos_vendas", "perdas_vendas_canceladas", "vendas_canceladas_abatimentos", "custo_unidades_vendidas",
-    "custo_assistencia_tecnica", "outros_custos", "juros_financiamento_obra", "custo_venda_terreno", "corretagem",
-    "publicidade", "despesas_administrativas", "sentencas", "servicos_terceiros_despesa", "despesas_tributarias",
-    "taxa_administracao_central", "depreciacao", "outras_despesas", "despesas_financeiras", "receitas_financeiras",
-    "receita_equivalencia", "receita_participacao", "irpj_csll",
+    "vendas", "impostos_faturamento", "vendas_canceladas", "custo_unidades_vendidas", "outros_custos",
+    "custo_assistencia_tecnica", "juros_financiamento_obra", "depreciacao_custo", "corretagem", "publicidade",
+    "despesas_administrativas", "taxa_administracao_central", "impostos_taxas", "depreciacao_amortizacao",
+    "outras_receitas", "outras_despesas", "recuperacao_despesas", "receita_equivalencia", "despesa_equivalencia",
+    "receita_participacao", "perda_participacao", "receita_financeira", "despesa_financeira",
+    "juros_passivos_financiamento", "irpj_csll",
 }
 CUSTO_INCORRIDO = {
-    "custo_terreno", "custo_projetos", "custo_legalizacao", "materiais_aplicados", "salarios_proventos",
-    "encargos_sociais", "encargos_complementares", "servicos_terceiros_obra", "gastos_gerais_obra",
+    "custo_terreno", "custo_projetos", "custo_legalizacao", "custo_materiais", "custo_servicos_terceiros",
+    "custo_mao_obra", "custos_gerais_obra",
 }
-FORA = {"apropriacao_mao_obra", "transferencia_custo_estoque", "apuracao_resultado", "saldo_abertura"}
-CATALOGO = CAIXA | FONTES_USOS | DRE | CUSTO_INCORRIDO | FORA
+FORA = {"transitorio", "transitorio_apuracao"}
+CATALOGO = CAIXA | BALANCO_SEM_CAIXA | DRE | CUSTO_INCORRIDO | FORA
 AJUSTE_TORRE = 3_675_000
 
 
@@ -269,17 +271,17 @@ class TestePassagens(unittest.TestCase):
 
 
 class TesteIdentidades(unittest.TestCase):
-    def test_caixa_no_fim_do_mes_e_fontes_menos_usos(self):
+    def test_caixa_no_fim_do_mes_e_o_caixa_apurado_pela_dfc(self):
         for empresa in EMPRESAS_SPE:
             for mes in MESES:
                 caixa = BALANCETE.soma_por_linha(empresa, mes, False, CAIXA)
-                fontes_menos_usos = -BALANCETE.soma_por_linha(empresa, mes, False, FONTES_USOS)
+                caixa_apurado = -BALANCETE.soma_por_linha(empresa, mes, False, BALANCO_SEM_CAIXA)
                 sem_mapa = sum(saldo_com_sinal(r["balances"]["current"])
                                for r in BALANCETE.sem_mapa(empresa, mes, False).values())
                 # Conta de balanço sem linha fica de fora dos dois lados e aparece como diferença.
-                self.assertEqual(fontes_menos_usos - caixa, sem_mapa, (empresa, mes))
+                self.assertEqual(caixa_apurado - caixa, sem_mapa, (empresa, mes))
                 if empresa != PARQUE:
-                    self.assertEqual(fontes_menos_usos, caixa, (empresa, mes))
+                    self.assertEqual(caixa_apurado, caixa, (empresa, mes))
 
     def test_caixa_nunca_fica_negativo(self):
         for empresa in EMPRESAS_SPE:
@@ -290,7 +292,8 @@ class TesteIdentidades(unittest.TestCase):
         for empresa in EMPRESAS_SPE:
             for mes in MESES:
                 custo = BALANCETE.soma_por_linha(empresa, mes, True, CUSTO_INCORRIDO)
-                estoque = BALANCETE.soma_por_linha(empresa, mes, False, {"estoque_imoveis_construcao"})
+                # Só os imóveis em construção: a linha de estoques do catálogo também leva o almoxarifado.
+                estoque = saldo_com_sinal(BALANCETE.por_chave[(empresa, mes, False)][gerador.ESTOQUE]["balances"]["current"])
                 cmv = BALANCETE.soma_por_linha(empresa, mes, True, {"custo_unidades_vendidas"})
                 self.assertEqual(custo, estoque + cmv, (empresa, mes))
 
@@ -304,7 +307,7 @@ class TesteIdentidades(unittest.TestCase):
         for empresa in EMPRESAS_SPE:
             for mes in MESES:
                 lucro_dre = -BALANCETE.soma_por_linha(empresa, mes, True, DRE)
-                lucros_acumulados = -BALANCETE.soma_por_linha(empresa, mes, False, GRUPO_LUCROS_ACUMULADOS)
+                lucros_acumulados = -BALANCETE.soma_por_linha(empresa, mes, False, LUCROS_ACUMULADOS)
                 ajuste = lucros_acumulados - lucro_dre
                 esperado = AJUSTE_TORRE if empresa == TORRE and mes >= "2026-03-01" else 0
                 self.assertEqual(ajuste, esperado, (empresa, mes))
@@ -342,20 +345,24 @@ class TesteMapa(unittest.TestCase):
     def test_herdeira_de_prefixo_e_a_conta_propria_vence(self):
         mapa = BALANCETE.mapa
         self.assertNotIn(gerador.BANCO_VINCULADO, mapa)
-        self.assertEqual(linha_da_conta(gerador.BANCO_VINCULADO, mapa), "bancos")
+        self.assertEqual(linha_da_conta(gerador.BANCO_VINCULADO, mapa), "caixa_equivalentes")
         self.assertEqual(linha_da_conta(gerador.SEGUROS, mapa), "despesas_administrativas")
         self.assertEqual(linha_da_conta(gerador.OUTRAS_DESPESAS, mapa), "outras_despesas")
-        self.assertEqual(linha_da_conta(gerador.SENTENCAS, mapa), "sentencas")
+        self.assertEqual(linha_da_conta(gerador.SENTENCAS, mapa), "despesas_administrativas")
+        self.assertEqual(linha_da_conta(gerador.DESPESA_PDD, mapa), "outras_despesas")
 
     def test_cada_linha_de_conta_do_catalogo_usada_tem_conta_na_demo(self):
         usadas = {linha_da_conta(r["account"], BALANCETE.mapa) for r in BALANCETE.registros if r["accountType"] == "ANALYTICAL"}
-        sem_conta_na_demo = (FONTES_USOS | DRE | CUSTO_INCORRIDO) - usadas
-        # Linhas que só fazem sentido em holding ou em outro tipo de empresa ficam de fora de propósito.
+        sem_conta_na_demo = CATALOGO - usadas
+        # Linhas que só fazem sentido em holding, em consórcio ou no lucro do exercício separado (a demo leva o
+        # resultado direto a lucros acumulados) ficam de fora de propósito.
         esperado_fora = {
-            "resultado_diferido", "receber_cartao", "receber_outras_atividades", "taxa_administracao_receber",
-            "estoque_projetos", "marketing_institucional", "despesas_diferidas", "dividendos_receber",
-            "mutuo_receber", "equivalencia_patrimonial", "participacoes_spe", "aplicacoes_longo_prazo",
-            "custo_venda_terreno", "receita_equivalencia", "receita_participacao",
+            "salarios_apropriar", "salarios_apropriar_custo", "salarios_apropriados",
+            "salarios_apropriados_custo", "consorcios", "pcld", "ajuste_valor_presente", "participacoes_outras_empresas",
+            "dividendos_receber", "emprestimos_mutuos_receber", "consorcios_contemplados_pagar", "receita_diferida",
+            "dividendos_pagos_participantes", "lucro_exercicio_corrente", "depreciacao_custo", "recuperacao_despesas",
+            "receita_equivalencia", "despesa_equivalencia", "receita_participacao", "perda_participacao",
+            "juros_passivos_financiamento",
         }
         self.assertEqual(sem_conta_na_demo, esperado_fora)
 
@@ -452,17 +459,22 @@ class TesteCarregadorDemo(unittest.TestCase):
         itens = self.carregar_demo.ler_mapa_demo()
         self.assertEqual(dict(itens), BALANCETE.mapa)
 
-    def test_mapa_so_e_gravado_no_tenant_sem_mapa(self):
-        itens = [("1.1.1.02", "bancos"), ("1.1.1.01.0001", "caixa")]
-        for ja_tem_mapa, esperado in ((False, 2), (True, 0)):
-            conexao = ConexaoFalsa(ja_tem_mapa)
+    def test_mapa_editado_por_pessoa_nao_e_sobrescrito(self):
+        itens = [("1.1.1.02", "caixa_equivalentes"), ("1.1.1.01.0001", "caixa_equivalentes")]
+        for editado, esperado in ((False, 2), (True, 0)):
+            conexao = ConexaoFalsa(editado)
             with contextlib.redirect_stdout(io.StringIO()):
                 gravados = self.carregar_demo.gravar_mapa_demo(conexao, "tenant-teste", itens)
             self.assertEqual(gravados, esperado)
-            self.assertEqual(len(conexao.insercoes), esperado)
+            self.assertIn("'painel', 'importacao'", conexao.consultas[0][0])
             self.assertEqual(conexao.confirmacoes, 1 if esperado else 0)
             if esperado:
-                self.assertEqual(conexao.insercoes[0], ("tenant-teste", "1.1.1.02", "bancos", "demo"))
+                sql, parametros = conexao.consultas[1]
+                self.assertIn("is distinct from", sql)
+                self.assertEqual(parametros, ("tenant-teste", "demo", ["1.1.1.02", "1.1.1.01.0001"],
+                                              ["caixa_equivalentes", "caixa_equivalentes"], "tenant-teste"))
+            else:
+                self.assertEqual(len(conexao.consultas), 1)
 
     def test_sem_itens_nao_consulta_o_banco(self):
         conexao = ConexaoFalsa(False)
@@ -473,7 +485,7 @@ class TesteCarregadorDemo(unittest.TestCase):
 class ConexaoFalsa:
     def __init__(self, ja_tem_mapa):
         self.ja_tem_mapa = ja_tem_mapa
-        self.consultas, self.insercoes, self.confirmacoes = [], [], 0
+        self.consultas, self.confirmacoes, self.rowcount = [], 0, 0
 
     def cursor(self):
         return self
@@ -485,13 +497,12 @@ class ConexaoFalsa:
         return False
 
     def execute(self, sql, parametros=None):
-        self.consultas.append(sql)
+        self.consultas.append((sql, parametros))
+        if sql.startswith("insert"):
+            self.rowcount = len(parametros[2])
 
     def fetchone(self):
         return (self.ja_tem_mapa,)
-
-    def executemany(self, sql, linhas):
-        self.insercoes.extend(linhas)
 
     def commit(self):
         self.confirmacoes += 1

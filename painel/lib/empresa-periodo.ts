@@ -2,8 +2,9 @@
 // carregado; valor estranho cai no padrão em vez de virar erro.
 
 export const abasEmpresa = [
-  { id: "fontes-usos", rotulo: "Fontes e Usos" },
+  { id: "balanco", rotulo: "Balanço" },
   { id: "dre", rotulo: "DRE" },
+  { id: "dfc", rotulo: "DFC" },
   { id: "custo", rotulo: "Custo incorrido" },
   { id: "conferencia", rotulo: "Conferência" },
 ] as const;
@@ -40,7 +41,7 @@ function mesValido(valor: string | undefined, minimo: string, maximo: string): s
 }
 
 function abaValida(valor: string | undefined): AbaEmpresa {
-  return abasEmpresa.find((aba) => aba.id === valor)?.id ?? "fontes-usos";
+  return abasEmpresa.find((aba) => aba.id === valor)?.id ?? "balanco";
 }
 
 // Padrão: acumulado até a última competência carregada, como a planilha. O mês inicial só pesa no movimento
@@ -85,6 +86,13 @@ export function mesesDaGrade(periodo: Pick<PeriodoEmpresa, "inicio" | "fim">): s
   return meses.reverse();
 }
 
+// Meses em blocos consecutivos de no máximo `tamanho`, na mesma ordem.
+export function blocosDeMeses(meses: string[], tamanho: number): string[][] {
+  const blocos: string[][] = [];
+  for (let inicio = 0; inicio < meses.length; inicio += tamanho) blocos.push(meses.slice(inicio, inicio + tamanho));
+  return blocos;
+}
+
 // Todos os meses carregados, do mais recente ao mais antigo, para os seletores.
 export function mesesDisponiveis(limites: { primeira: string; ultima: string }): string[] {
   const primeira = mesDe(limites.primeira);
@@ -97,7 +105,7 @@ export function mesesDisponiveis(limites: { primeira: string; ultima: string }):
 export function enderecoEmpresa(id: string, periodo: PeriodoEmpresa, mudancas: Partial<PeriodoEmpresa> = {}): string {
   const alvo = { ...periodo, ...mudancas };
   const busca = new URLSearchParams();
-  if (alvo.aba !== "fontes-usos") busca.set("aba", alvo.aba);
+  if (alvo.aba !== "balanco") busca.set("aba", alvo.aba);
   busca.set("de", alvo.inicio);
   busca.set("ate", alvo.fim);
   if (!alvo.acumulado) busca.set("modo", "periodo");

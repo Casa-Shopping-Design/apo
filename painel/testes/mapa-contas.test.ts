@@ -108,21 +108,25 @@ describe("mensagens do mapa", () => {
 
 describe("opções de linha por grupo", () => {
   const catalogo = [
-    { linha: "bancos", rotulo: "Bancos c/movimento", grupo_conta: "1", demonstrativo: "fontes_usos" },
-    { linha: "estoque_imoveis_construcao", rotulo: "Estoque - Incorporação Imov. Em Construção", grupo_conta: "1", demonstrativo: "fontes_usos" },
-    { linha: "estoque_imoveis_construcao", rotulo: "Estoque - Incorporação Imov. Em Construção", grupo_conta: "1", demonstrativo: "custo_incorrido" },
-    { linha: "fornecedores", rotulo: "Fornecedores e Credores Diversos", grupo_conta: "2", demonstrativo: "fontes_usos" },
-    { linha: "apuracao_resultado", rotulo: "Lucro do Exercício", grupo_conta: "6", demonstrativo: "fora" },
+    { linha: "caixa_equivalentes", rotulo: "Caixa e Equivalentes de Caixa", grupo_conta: "1", demonstrativo: "balanco" },
+    { linha: "estoques", rotulo: "Estoques", grupo_conta: "1", demonstrativo: "balanco" },
+    { linha: "estoques", rotulo: "Estoques", grupo_conta: "1", demonstrativo: "custo_incorrido" },
+    { linha: "caixa_equivalentes", rotulo: "Caixa e Equivalentes de Caixa", grupo_conta: "1", demonstrativo: "dfc" },
+    { linha: "estoques", rotulo: "Estoques", grupo_conta: "1", demonstrativo: "dfc" },
+    { linha: "fornecedores", rotulo: "Fornecedores", grupo_conta: "2", demonstrativo: "balanco" },
+    { linha: "salarios_apropriar_custo", rotulo: "Salários e Encargos a Apropriar", grupo_conta: "5", demonstrativo: "balanco" },
+    { linha: "transitorio_apuracao", rotulo: "Transitório", grupo_conta: "6", demonstrativo: "fora" },
   ].map(lerLinhaCatalogo);
 
   it("agrupa pelo primeiro dígito e mostra uma vez a linha que está em dois demonstrativos", () => {
     const grupos = opcoesPorGrupo(catalogo);
     expect(grupos.get("1")).toEqual([
-      { linha: "bancos", rotulo: "Bancos c/movimento (Fontes e Usos)" },
-      { linha: "estoque_imoveis_construcao", rotulo: "Estoque - Incorporação Imov. Em Construção (Fontes e Usos, Custo incorrido)" },
+      { linha: "caixa_equivalentes", rotulo: "Caixa e Equivalentes de Caixa (Balanço, DFC)" },
+      { linha: "estoques", rotulo: "Estoques (Balanço, Custo incorrido, DFC)" },
     ]);
     expect(grupos.get("2")?.map((opcao) => opcao.linha)).toEqual(["fornecedores"]);
-    expect(grupos.get("6")?.[0].rotulo).toBe("Lucro do Exercício (Fora dos relatórios)");
+    expect(grupos.get("5")).toEqual([{ linha: "salarios_apropriar_custo", rotulo: "Salários e Encargos a Apropriar (Balanço)" }]);
+    expect(grupos.get("6")?.[0].rotulo).toBe("Transitório (Fora dos relatórios)");
     expect(grupos.get("3")).toBeUndefined();
   });
 
@@ -174,8 +178,8 @@ describe("filtro do mapa", () => {
     expect(
       lerContaMapa({
         conta: "1.1.1.02.0001", conta_reduzida: 12, nome: "Banco conta movimento", grupo: "ativo", analitica: true,
-        linha: null, linha_efetiva: "bancos", demonstrativos: "fontes_usos",
+        linha: null, linha_efetiva: "caixa_equivalentes", demonstrativos: "balanco, dfc",
       }),
-    ).toMatchObject({ linha: null, linhaEfetiva: "bancos", analitica: true });
+    ).toMatchObject({ linha: null, linhaEfetiva: "caixa_equivalentes", analitica: true });
   });
 });

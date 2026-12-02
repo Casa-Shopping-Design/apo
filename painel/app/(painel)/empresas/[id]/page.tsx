@@ -17,6 +17,7 @@ import {
 import {
   ehLinhaIndicador,
   idEmpresaValido,
+  linhaVisivel,
   montarGradeMensal,
   nomeExibido,
   separarIndicadoresCusto,
@@ -46,16 +47,21 @@ type Relatorio = {
 };
 
 const relatorios: Record<Exclude<PeriodoEmpresa["aba"], "conferencia">, Relatorio> = {
-  "fontes-usos": {
-    demonstrativo: "fontes_usos",
-    titulo: "Fontes e Usos",
-    legenda: "Fontes e usos de recursos da empresa, na ordem e com os rótulos da planilha. Valor positivo é fonte.",
+  balanco: {
+    demonstrativo: "balanco",
+    titulo: "Balanço",
+    legenda: "Balanço patrimonial da empresa nas linhas do CPC, com ativo de um lado e passivo mais patrimônio líquido do outro.",
   },
   dre: {
     demonstrativo: "dre_societaria",
     titulo: "DRE",
-    legenda: "Demonstração de resultado da empresa, com o percentual de cada linha sobre a receita líquida.",
+    legenda: "Demonstração de resultado da empresa nos subtotais do CPC 51, com o percentual de cada linha sobre a receita líquida.",
     rotuloPercentual: "% sobre a receita líquida",
+  },
+  dfc: {
+    demonstrativo: "dfc",
+    titulo: "DFC",
+    legenda: "Fluxo de caixa da empresa em cinco blocos que fecham no caixa. Fonte de recurso é positiva e uso é negativo.",
   },
   custo: {
     demonstrativo: "custo_incorrido",
@@ -78,7 +84,7 @@ function textoObras(obras: number): string {
   return obras === 1 ? "1 obra no painel" : `${obras} obras no painel`;
 }
 
-// Uma consulta à view mensal para os até doze meses. O banco devolve cada valor pronto; aqui só se transpõe.
+// Duas consultas à view mensal para os até doze meses. O banco devolve cada valor pronto; aqui só se transpõe.
 async function RelatorioMensal({ relatorio, empresaId, periodo }: { relatorio: Relatorio; empresaId: string; periodo: PeriodoEmpresa }) {
   const meses = mesesDaGrade(periodo);
   let linhas;
@@ -100,7 +106,8 @@ async function RelatorioMensal({ relatorio, empresaId, periodo }: { relatorio: R
   );
 }
 
-// Uma chamada à função do banco, que devolve as linhas da planilha com totais e percentuais já calculados.
+// Uma chamada à função do banco, que devolve as linhas do catálogo com totais e percentuais já calculados. Linha
+// sem conta mapeada e sem valor (as do CPC que a empresa não usa) não aparece.
 async function RelatorioPeriodo({ relatorio, empresaId, periodo }: { relatorio: Relatorio; empresaId: string; periodo: PeriodoEmpresa }) {
   let linhas;
   try {
@@ -108,7 +115,8 @@ async function RelatorioPeriodo({ relatorio, empresaId, periodo }: { relatorio: 
   } catch {
     return <AvisoAba mensagem={mensagensEmpresa.relatorioIndisponivel} erro />;
   }
-  const { linhas: linhasTabela, indicadores } = separarIndicadoresCusto(linhas);
+  const { linhas: todas, indicadores } = separarIndicadoresCusto(linhas);
+  const linhasTabela = todas.filter(linhaVisivel);
   if (linhasTabela.length === 0) return <AvisoAba mensagem={mensagensEmpresa.relatorioVazio} />;
   return (
     <>
@@ -118,11 +126,6 @@ async function RelatorioPeriodo({ relatorio, empresaId, periodo }: { relatorio: 
             rotulo="Percentual levado ao resultado"
             valor={indicadores.pctLevadoAoResultado === null ? "sem base" : formatarPercentual(indicadores.pctLevadoAoResultado)}
             nota="Custo das unidades vendidas sobre o custo incorrido. Não é o POC."
-          />
-          <CartaoValor
-            rotulo="Taxa de encargos"
-            valor={indicadores.taxaEncargos === null ? "sem base" : formatarPercentual(indicadores.taxaEncargos)}
-            nota="Encargos sociais e complementares sobre salários e proventos."
           />
         </div>
       )}
@@ -137,7 +140,7 @@ async function RelatorioPeriodo({ relatorio, empresaId, periodo }: { relatorio: 
   );
 }
 
-// O controle é sempre a posição acumulada no fim do mês final, que é o que a planilha confere.
+// O controle é sempre a posição acumulada no fim do mês final, que é o que o modelo confere.
 async function Conferencia({ empresaId, periodo, podeMapear }: { empresaId: string; periodo: PeriodoEmpresa; podeMapear: boolean }) {
   const [controle, contas] = await Promise.all([
     buscarControle(empresaId, periodo.fim).catch(() => undefined),
@@ -185,7 +188,7 @@ export default async function PaginaEmpresa({ params, searchParams }: PageProps<
 
   const limites = { primeira: empresa.primeiraCompetencia, ultima: empresa.ultimaCompetencia };
   const lido = lerPeriodo(await searchParams, limites);
-  const periodo = lido.aba === "conferencia" && !acesso.editarMapa ? { ...lido, aba: "fontes-usos" as const } : lido;
+  const periodo = lido.aba === "conferencia" && !acesso.editarMapa ? { ...lido, aba: "balanco" as const } : lido;
   const relatorio = periodo.aba === "conferencia" ? null : relatorios[periodo.aba];
 
   return (

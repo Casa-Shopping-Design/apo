@@ -471,11 +471,12 @@ class TesteAmbienteEStaging(unittest.TestCase):
 
 
 CATALOGO = [
-    ("bancos", "Bancos c/movimento", "1"),
-    ("fornecedores", "Fornecedores e Credores Diversos", "2"),
-    ("servicos_terceiros_despesa", "Serviços de Terceiros", "4"),
-    ("servicos_terceiros_obra", "Serviços de Terceiros", "5"),
+    ("caixa_equivalentes", "Caixa e Equivalentes de Caixa", "1"),
+    ("fornecedores", "Fornecedores", "2"),
+    ("salarios_apropriar", "Salários e Encargos a Apropriar", "1"),
+    ("salarios_apropriar_custo", "Salários e Encargos a Apropriar", "5"),
     ("custo_unidades_vendidas", "Custo das Unidades Vendidas", "4"),
+    ("dividendos_pagar_participantes", "Dividendos a Pagar Sócios Participantes", "2"),
 ]
 NOME_PESSOA = "Mutuo Socio Exemplo"
 
@@ -501,49 +502,66 @@ class BancoMapaFalso:
         self.gravados.extend(itens)
 
 
+# (reduzido, conta, nome, rótulo da linha) com rótulos no formato da Moradas; o ponto na frente marca subitem.
+CONTAS_PLANILHA = [
+    (1, "1.1.1.02.0001", "Banco A", "  caixa e EQUIVALENTES de caixa "),
+    (2, "2.1.1.01.0001", "Fornecedores", "Fornecedores"),
+    (3, "1.2.2.01.0003", "Salarios", "Salários e Encargos a Apropriar"),
+    (4, "5.1.2.01.0003", "Salarios", "salários  e encargos a apropriar"),
+    (5, "4.1.1.01.0001", "CMV", "Custo das Unidades Vendidas"),
+    (6, "2.2.1.01.0009", NOME_PESSOA, "Mútuo de Sócio Inexistente"),
+    (7, "2.2.1.01.0010", NOME_PESSOA, "Mútuo de Sócio Inexistente"),
+    (8, "2.2.2.01.0001", "Dividendos", ". Dividendos a Pagar Sócios Participantes"),
+    (9, "3.1.1.01.0001", "Sem linha", None),
+]
+
+
 class TesteImportarMapaContas(unittest.TestCase):
     def setUp(self):
         from openpyxl import Workbook
 
         self.pasta = tempfile.TemporaryDirectory()
-        self.arquivo = Path(self.pasta.name) / "plano.xlsx"
+        self.moradas = Path(self.pasta.name) / "totalizador.xlsx"
         livro = Workbook()
         livro.active.title = "Outra"
+        aba = livro.create_sheet("TOTALIZADOR")
+        aba.append([None, "nome da conta", "Cód. Red.", "Linha Dashboard", "Grupo", "Nível"])
+        aba.append([1, "ATIVO", 1, None, "1", 1])
+        for reduzido, conta, nome, rotulo in CONTAS_PLANILHA:
+            aba.append([conta, nome, reduzido, rotulo, conta[0], 5])
+        aba.append([])
+        livro.save(self.moradas)
+
+        self.spot = Path(self.pasta.name) / "plano.xlsx"
+        livro = Workbook()
         aba = livro.create_sheet("Plano de Contas")
         aba.append(["Reduzido", "Conta", "Nome", "Tipo", "Natureza", "Linha Dasboard"])
-        linhas = [
-            (1, "1.1.1.02.0001", "Banco A", "  bancos C/MOVIMENTO "),
-            (2, "2.1.1.01.0001", "Fornecedores", "Fornecedores e Credores Diversos"),
-            (3, "4.2.1.01.0003", "Servicos", "Serviços de Terceiros"),
-            (4, "5.1.1.01.0003", "Servicos", "serviços  de terceiros"),
-            (5, "4.1.1.01.0001", "CMV", "Custo das Unidades Vendidas"),
-            (6, "2.2.1.01.0009", NOME_PESSOA, "Mútuo de Sócio Inexistente"),
-            (7, "2.2.1.01.0010", NOME_PESSOA, "Mútuo de Sócio Inexistente"),
-            (8, "3.1.1.01.0001", "Sem linha", None),
-        ]
-        for reduzido, conta, nome, rotulo in linhas:
+        for reduzido, conta, nome, rotulo in CONTAS_PLANILHA:
             aba.append([reduzido, conta, nome, "A", "D", rotulo])
-        aba.append([])
-        livro.save(self.arquivo)
+        livro.save(self.spot)
 
     def tearDown(self):
         self.pasta.cleanup()
 
-    def test_leitura_ignora_cabecalho_linha_vazia_e_sem_rotulo(self):
-        pares = ler_planilha(self.arquivo)
-        self.assertEqual(len(pares), 7)
-        self.assertEqual(pares[0], ("1.1.1.02.0001", "bancos C/MOVIMENTO"))
+    def test_leitura_do_totalizador_ignora_cabecalho_sintetica_sem_linha_e_linha_vazia(self):
+        pares = ler_planilha(self.moradas)
+        self.assertEqual(len(pares), 8)
+        self.assertEqual(pares[0], ("1.1.1.02.0001", "caixa e EQUIVALENTES de caixa"))
+
+    def test_layout_do_plano_de_contas_continua_aceito(self):
+        self.assertEqual(ler_planilha(self.spot), ler_planilha(self.moradas))
 
     def test_casa_rotulo_e_grupo_e_grava_so_o_que_mudou(self):
         banco = BancoMapaFalso(vigente={"2.1.1.01.0001": "fornecedores", "4.1.1.01.0001": "outros_custos"})
-        plano, ambiguos = importar(banco, TENANT, ler_planilha(self.arquivo), simular=False)
+        plano, ambiguos = importar(banco, TENANT, ler_planilha(self.moradas), simular=False)
         self.assertEqual(banco.transacoes, 1)
         self.assertEqual(ambiguos, set())
         self.assertEqual(banco.gravados, [
-            ("1.1.1.02.0001", "bancos"),
+            ("1.1.1.02.0001", "caixa_equivalentes"),
+            ("1.2.2.01.0003", "salarios_apropriar"),
+            ("2.2.2.01.0001", "dividendos_pagar_participantes"),
             ("4.1.1.01.0001", "custo_unidades_vendidas"),
-            ("4.2.1.01.0003", "servicos_terceiros_despesa"),
-            ("5.1.1.01.0003", "servicos_terceiros_obra"),
+            ("5.1.2.01.0003", "salarios_apropriar_custo"),
         ])
         self.assertEqual(plano.iguais, 1)
         self.assertEqual(plano.sem_correspondencia,
@@ -551,29 +569,29 @@ class TesteImportarMapaContas(unittest.TestCase):
 
     def test_simular_nao_grava_e_relatorio_sem_nome_de_conta(self):
         banco = BancoMapaFalso()
-        plano, ambiguos = importar(banco, TENANT, ler_planilha(self.arquivo), simular=True)
+        plano, ambiguos = importar(banco, TENANT, ler_planilha(self.moradas), simular=True)
         self.assertEqual(banco.gravados, [])
         texto = texto_relatorio(plano, ambiguos, simular=True)
-        self.assertIn("contas mapeadas (seriam gravadas): 5", texto)
+        self.assertIn("contas mapeadas (seriam gravadas): 6", texto)
         self.assertIn("contas já iguais ao mapa vigente: 0", texto)
         self.assertIn("Mútuo de Sócio Inexistente (grupo 2): 2 contas: 2.2.1.01.0009, 2.2.1.01.0010", texto)
         for nome in (NOME_PESSOA, "Banco A", "CMV"):
             self.assertNotIn(nome, texto)
 
     def test_conta_repetida_com_linhas_diferentes_nao_grava(self):
-        pares = [("4.2.1.01.0003", "Serviços de Terceiros"), ("4.2.1.01.0003", "Custo das Unidades Vendidas"),
-                 ("1.1.1.02.0001", "Bancos c/movimento")]
+        pares = [("1.2.2.01.0003", "Salários e Encargos a Apropriar"), ("1.2.2.01.0003", "Caixa e Equivalentes de Caixa"),
+                 ("1.1.1.02.0001", "Caixa e Equivalentes de Caixa")]
         banco = BancoMapaFalso()
         plano, _ = importar(banco, TENANT, pares, simular=False)
-        self.assertEqual(plano.conflitos, ["4.2.1.01.0003"])
-        self.assertEqual(banco.gravados, [("1.1.1.02.0001", "bancos")])
+        self.assertEqual(plano.conflitos, ["1.2.2.01.0003"])
+        self.assertEqual(banco.gravados, [("1.1.1.02.0001", "caixa_equivalentes")])
 
     def test_aba_ausente_diz_o_que_falta(self):
         from openpyxl import Workbook
 
         outro = Path(self.pasta.name) / "sem_aba.xlsx"
         Workbook().save(outro)
-        with self.assertRaisesRegex(ValueError, "Plano de Contas"):
+        with self.assertRaisesRegex(ValueError, "TOTALIZADOR.*Plano de Contas"):
             ler_planilha(outro)
 
 

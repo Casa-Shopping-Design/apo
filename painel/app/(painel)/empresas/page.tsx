@@ -67,8 +67,8 @@ function CartaoEmpresa({ empresa }: { empresa: ResumoEmpresa }) {
               <dd className="text-lg font-semibold tabular-nums">{valorOuTraco(empresa.caixaEquivalentes)}</dd>
             </div>
             <div className="flex flex-col gap-1">
-              <dt className="text-sm text-suave">Fluxo operacional</dt>
-              <dd className="text-lg font-semibold tabular-nums">{valorOuTraco(empresa.fluxoOperacional)}</dd>
+              <dt className="text-sm text-suave">Patrimônio líquido</dt>
+              <dd className="text-lg font-semibold tabular-nums">{valorOuTraco(empresa.patrimonioLiquido)}</dd>
             </div>
             <div className="flex flex-col gap-1">
               <dt className="text-sm text-suave">Lucro líquido</dt>
@@ -103,8 +103,8 @@ export default async function PaginaEmpresas() {
       <header className="flex flex-col gap-2">
         <h1 className="font-serif text-[28px] font-semibold">{titulo}</h1>
         <p className="max-w-3xl text-suave">
-          Fontes e Usos, DRE e custo incorrido de cada empresa, montados a partir do balancete do ERP, com as mesmas
-          linhas da planilha. Os valores são acumulados até o último mês carregado.
+          Balanço, DRE, DFC e custo incorrido de cada empresa, montados a partir do balancete do ERP nas linhas do CPC.
+          Os valores são acumulados até o último mês carregado.
         </p>
         {acesso.editarMapa && (
           <Link href="/empresas/mapa-contas" className="w-fit text-sm font-semibold underline underline-offset-4 hover:text-menu">

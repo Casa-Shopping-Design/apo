@@ -296,12 +296,12 @@ export const perguntasProntas = [
   {
     id: "caixa-lucro-empresas",
     pergunta: "Quanto cada empresa tem em caixa e quanto lucrou até o último mês carregado?",
-    sql: "select nome, ultima_competencia, caixa_equivalentes, fluxo_operacional, lucro_liquido from marts.empresa_resumo where ultima_competencia is not null order by nome",
+    sql: "select nome, ultima_competencia, caixa_equivalentes, patrimonio_liquido, lucro_liquido from marts.empresa_resumo where ultima_competencia is not null order by nome",
     colunas: [
       { chave: "nome", rotulo: "Empresa", formato: "texto" },
       { chave: "ultima_competencia", rotulo: "Mês", formato: "mes" },
       { chave: "caixa_equivalentes", rotulo: "Caixa e equivalentes", formato: "real" },
-      { chave: "fluxo_operacional", rotulo: "Fluxo operacional acumulado", formato: "real" },
+      { chave: "patrimonio_liquido", rotulo: "Patrimônio líquido", formato: "real" },
       { chave: "lucro_liquido", rotulo: "Lucro líquido acumulado", formato: "real" },
     ],
     semResultado: semEmpresa,
@@ -321,7 +321,7 @@ export const perguntasProntas = [
   },
   {
     id: "empresas-sem-fechamento",
-    pergunta: "Alguma empresa não fecha as Fontes e Usos com o caixa ou tem conta sem mapa?",
+    pergunta: "Alguma empresa não fecha a DFC com o caixa ou tem conta sem mapa?",
     sql: "select nome, ultima_competencia, diferenca_identidade, contas_sem_mapa from marts.empresa_resumo where diferenca_identidade <> 0 or contas_sem_mapa > 0 order by nome",
     colunas: [
       { chave: "nome", rotulo: "Empresa", formato: "texto" },

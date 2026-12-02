@@ -65,13 +65,13 @@ select set_config('request.jwt.claims',
 set local role authenticated;
 
 select is(
-  app.gravar_mapa_conta_linha('[{"conta": "1.1.1.01.0001", "linha": "bancos"}, {"conta": "2.3.2", "linha": "lucros_acumulados"}]'),
+  app.gravar_mapa_conta_linha('[{"conta": "1.1.1.01.0001", "linha": "caixa_equivalentes"}, {"conta": "2.3.2", "linha": "lucros_acumulados"}]'),
   2,
   'financeiro em aal2 grava dois itens'
 );
 select results_eq(
   $$select conta, linha, linha_efetiva, atualizado_por from marts.mapa_contas order by conta$$,
-  $$values ('1.1.1.01.0001', 'bancos', 'bancos', '0a000000-0000-4000-8000-00000000f0e1'::uuid),
+  $$values ('1.1.1.01.0001', 'caixa_equivalentes', 'caixa_equivalentes', '0a000000-0000-4000-8000-00000000f0e1'::uuid),
            ('2.3.2', 'lucros_acumulados', 'lucros_acumulados', '0a000000-0000-4000-8000-00000000f0e1'::uuid),
            ('2.3.2.01.0001', null, 'lucros_acumulados', null),
            ('2.3.2.02.0001', null, 'lucros_acumulados', null)$$,
@@ -119,7 +119,7 @@ select is(
 );
 select is(app.gravar_mapa_conta_linha('[]'), 0, 'lista vazia grava zero e não falha');
 select throws_ok(
-  $$select app.gravar_mapa_conta_linha('[{"conta": "1.1.1.01.0001", "linha": "receita_vendas_incorporacao"}]')$$,
+  $$select app.gravar_mapa_conta_linha('[{"conta": "1.1.1.01.0001", "linha": "vendas"}]')$$,
   '22023', null, 'conta de ativo não aceita linha de receita'
 );
 select is(
@@ -138,7 +138,7 @@ select throws_ok(
   '22023', null, 'linha inexistente recebe 22023'
 );
 select throws_ok(
-  $$select app.gravar_mapa_conta_linha('[{"conta": "1.1.1.01.0001", "linha": "saldo_liquido"}]')$$,
+  $$select app.gravar_mapa_conta_linha('[{"conta": "1.1.1.01.0001", "linha": "dfc_caixa_apurado"}]')$$,
   '22023', null, 'linha de total recebe 22023'
 );
 select throws_ok(
@@ -146,15 +146,15 @@ select throws_ok(
   '22023', null, 'linha de grupo recebe 22023'
 );
 select throws_ok(
-  $$select app.gravar_mapa_conta_linha('[{"conta": "9.9.9.99.9999", "linha": "bancos"}]')$$,
+  $$select app.gravar_mapa_conta_linha('[{"conta": "9.9.9.99.9999", "linha": "caixa_equivalentes"}]')$$,
   '22023', null, 'conta fora do plano recebe 22023'
 );
 select throws_ok(
-  $$select app.gravar_mapa_conta_linha('{"conta": "1.1.1.01.0001", "linha": "bancos"}')$$,
+  $$select app.gravar_mapa_conta_linha('{"conta": "1.1.1.01.0001", "linha": "caixa_equivalentes"}')$$,
   '22023', null, 'objeto no lugar da lista recebe 22023'
 );
 select throws_ok(
-  $$select app.gravar_mapa_conta_linha('[{"linha": "bancos"}]')$$,
+  $$select app.gravar_mapa_conta_linha('[{"linha": "caixa_equivalentes"}]')$$,
   '22023', null, 'item sem conta recebe 22023'
 );
 select throws_ok(
@@ -163,7 +163,7 @@ select throws_ok(
 );
 select throws_ok(
   $$select app.gravar_mapa_conta_linha(
-      (select jsonb_agg(jsonb_build_object('conta', '1.1.1.01.0001', 'linha', 'bancos')) from generate_series(1, 501)))$$,
+      (select jsonb_agg(jsonb_build_object('conta', '1.1.1.01.0001', 'linha', 'caixa_equivalentes')) from generate_series(1, 501)))$$,
   '22023', null, 'mais de 500 itens recebe 22023'
 );
 select is(
@@ -179,7 +179,7 @@ select set_config('request.jwt.claims',
   '{"sub": "0a000000-0000-4000-8000-00000000d0e1", "role": "authenticated", "aal": "aal2"}', true);
 set local role authenticated;
 select is(
-  app.gravar_mapa_conta_linha('[{"conta": "1.1.1.01.0001", "linha": "bancos"}]'),
+  app.gravar_mapa_conta_linha('[{"conta": "1.1.1.01.0001", "linha": "caixa_equivalentes"}]'),
   1,
   'diretor em aal2 grava'
 );
@@ -189,7 +189,7 @@ select set_config('request.jwt.claims',
   '{"sub": "0a000000-0000-4000-8000-00000000d0e1", "role": "authenticated", "aal": "aal1"}', true);
 set local role authenticated;
 select throws_ok(
-  $$select app.gravar_mapa_conta_linha('[{"conta": "1.1.1.01.0001", "linha": "bancos"}]')$$,
+  $$select app.gravar_mapa_conta_linha('[{"conta": "1.1.1.01.0001", "linha": "caixa_equivalentes"}]')$$,
   '42501', null, 'diretor em aal1 recebe 42501'
 );
 
@@ -198,11 +198,11 @@ select set_config('request.jwt.claims',
   '{"sub": "0a000000-0000-4000-8000-00000000f0e1", "role": "authenticated", "aal": "aal1"}', true);
 set local role authenticated;
 select throws_ok(
-  $$select app.gravar_mapa_conta_linha('[{"conta": "1.1.1.01.0001", "linha": "bancos"}]')$$,
+  $$select app.gravar_mapa_conta_linha('[{"conta": "1.1.1.01.0001", "linha": "caixa_equivalentes"}]')$$,
   '42501', null, 'financeiro em aal1 recebe 42501'
 );
 select throws_ok(
-  $$select app.gravar_mapa_conta_linha('[{"conta": "9.9.9.99.9999", "linha": "saldo_liquido"}]')$$,
+  $$select app.gravar_mapa_conta_linha('[{"conta": "9.9.9.99.9999", "linha": "dfc_caixa_apurado"}]')$$,
   '42501', null, 'sem o segundo fator o erro é de permissão mesmo com conteúdo inválido'
 );
 
@@ -213,7 +213,7 @@ select set_config('request.jwt.claims',
   '{"sub": "0a000000-0000-4000-8000-00000000c0e1", "role": "authenticated", "aal": "aal1"}', true);
 set local role authenticated;
 select throws_ok(
-  $$select app.gravar_mapa_conta_linha('[{"conta": "1.1.1.01.0001", "linha": "bancos"}]')$$,
+  $$select app.gravar_mapa_conta_linha('[{"conta": "1.1.1.01.0001", "linha": "caixa_equivalentes"}]')$$,
   '42501', null, 'gerente de obra recebe 42501'
 );
 select is((select count(*) from app.mapa_conta_linha), 0::bigint, 'gerente de obra não lê o mapa');
@@ -223,11 +223,11 @@ select set_config('request.jwt.claims',
   '{"sub": "0a000000-0000-4000-8000-00000000b0e1", "role": "authenticated", "aal": "aal1"}', true);
 set local role authenticated;
 select throws_ok(
-  $$select app.gravar_mapa_conta_linha('[{"conta": "1.1.1.01.0001", "linha": "bancos"}]')$$,
+  $$select app.gravar_mapa_conta_linha('[{"conta": "1.1.1.01.0001", "linha": "caixa_equivalentes"}]')$$,
   '42501', null, 'perfil leitura recebe 42501'
 );
 select is((select count(*) from marts.mapa_contas), 0::bigint, 'perfil leitura não vê a tela de mapeamento');
-select is((select count(*) from app.mapa_conta_linha), 7::bigint, 'perfil leitura resolve o mapa do tenant para o F&U');
+select is((select count(*) from app.mapa_conta_linha), 7::bigint, 'perfil leitura resolve o mapa do tenant para os demonstrativos');
 
 -- Vizinho
 

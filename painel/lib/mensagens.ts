@@ -32,6 +32,10 @@ export const mensagens = {
   posicao: {
     indisponivel: "Não foi possível carregar as obras agora. Recarregue a página em alguns minutos.",
     semObras: "Nenhuma obra liberada para o seu perfil. Peça acesso ao administrador da construtora.",
+    semObrasComValor:
+      "Nenhuma obra tem venda, título ou orçamento carregado ainda. Os números aparecem depois da próxima carga.",
+    semMovimento:
+      "Centros de custo do ERP sem venda, título nem orçamento no painel, como os administrativos, terrenos parados e cadastros repetidos do mesmo empreendimento. Ficam fora dos cartões e da tabela; o link abre a tela de cada um.",
   },
   obra: {
     naoEncontrada: "Obra não encontrada ou sem permissão.",

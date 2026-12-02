@@ -25,7 +25,7 @@ export const consultasEmpresa = {
       await supabase
         .schema("marts")
         .from("empresa_resumo")
-        .select("nome, ultima_competencia, caixa_equivalentes, fluxo_operacional, lucro_liquido")
+        .select("nome, ultima_competencia, caixa_equivalentes, patrimonio_liquido, lucro_liquido")
         .not("ultima_competencia", "is", null)
         .order("nome")
         .limit(limiteLinhasConsulta),

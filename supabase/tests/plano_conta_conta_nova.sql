@@ -197,11 +197,11 @@ update staging.plano_conta set vista_em = '-infinity' where tenant_id = '0e00000
 insert into app.mapa_conta_linha (tenant_id, conta, linha, origem, criado_em)
 select '0e000000-0000-4000-8000-0000000000a1', conta, linha, 'importacao', now() - interval '30 days'
 from (values
-  ('1.1.1', 'caixa'), ('1.1.2', 'receber_incorporacao'), ('1.1.3', 'estoque_imoveis_construcao'),
-  ('2.1.1', 'fornecedores'), ('2.2.3', 'lucros_acumulados'), ('3.1.1.01', 'receita_vendas_incorporacao'),
+  ('1.1.1', 'caixa_equivalentes'), ('1.1.2', 'contas_receber_clientes'), ('1.1.3', 'estoques'),
+  ('2.1.1', 'fornecedores'), ('2.2.3', 'lucros_acumulados'), ('3.1.1.01', 'vendas'),
   ('4.1', 'custo_unidades_vendidas'), ('4.2', 'despesas_administrativas'),
-  ('5.1.1.01.0001', 'custo_terreno'), ('5.1.1.01.0002', 'materiais_aplicados'),
-  ('5.9', 'transferencia_custo_estoque'), ('6', 'apuracao_resultado')
+  ('5.1.1.01.0001', 'custo_terreno'), ('5.1.1.01.0002', 'custo_materiais'),
+  ('5.9', 'transitorio'), ('6', 'transitorio_apuracao')
 ) as m (conta, linha);
 
 select results_eq(
@@ -240,7 +240,7 @@ select is(
 select results_eq(
   $$select conta, conta_reduzida, situacao, conta_herdada, linha_herdada, vista_em = now(), competencia, saldo_final
     from marts.contas_a_classificar where empresa_id = current_setting('teste.e2')::uuid order by conta$$,
-  $$values ('1.1.1.02.0003', 15, 'herdou_confira', '1.1.1', 'caixa', true, '2026-10-31'::date, 10::numeric),
+  $$values ('1.1.1.02.0003', 15, 'herdou_confira', '1.1.1', 'caixa_equivalentes', true, '2026-10-31'::date, 10::numeric),
            ('3.1.1.03.0001', 46, 'sem_linha', null, null, null, '2026-10-31'::date, 40::numeric),
            ('4.3.1.01.0001', 113, 'sem_linha', null, null, true, '2026-10-31'::date, 5::numeric)$$,
   'reduzido 15 abaixo do maior (84) é novo e herda da sintética classificada antes; conta sem linha também entra'
@@ -379,7 +379,7 @@ select is(
   'o financeiro vê as três contas a classificar'
 );
 select is(
-  app.gravar_mapa_conta_linha('[{"conta": "1.1.1.02.0003", "linha": "caixa"}, {"conta": "4.3.1.01.0001", "linha": "outras_despesas"}]'),
+  app.gravar_mapa_conta_linha('[{"conta": "1.1.1.02.0003", "linha": "caixa_equivalentes"}, {"conta": "4.3.1.01.0001", "linha": "outras_despesas"}]'),
   2,
   'mapa próprio na analítica, mesmo com a linha que ela já herdava, vira versão nova'
 );
