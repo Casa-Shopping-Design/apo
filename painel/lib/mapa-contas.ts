@@ -17,6 +17,43 @@ export type ContaMapa = {
 
 export const colunasMapaContas = "conta, conta_reduzida, nome, grupo, analitica, linha, linha_efetiva, demonstrativos";
 
+// Conta analítica com saldo que o mapa não cobre (sem_linha) ou que caiu numa sintética já classificada antes
+// de a conta aparecer no balancete (herdou_confira). A data de cadastro do ERP não serve, porque a equipe
+// preenche 01/01 do ano; vale a primeira carga em que a conta apareceu.
+export type SituacaoConta = "sem_linha" | "herdou_confira";
+
+export type ContaAClassificar = {
+  empresaId: string;
+  conta: string;
+  contaReduzida: number | null;
+  nome: string;
+  situacao: SituacaoConta;
+  linhaHerdada: string | null;
+  vistaEm: string | null;
+  saldoFinal: number | null;
+};
+
+export const colunasContasAClassificar = "empresa_id, conta, conta_reduzida, nome, situacao, linha_herdada, vista_em, saldo_final";
+
+export function lerContaAClassificar(linha: Record<string, unknown>): ContaAClassificar {
+  return {
+    empresaId: String(linha.empresa_id),
+    conta: String(linha.conta),
+    contaReduzida: numeroOuNulo(linha.conta_reduzida),
+    nome: String(linha.nome ?? ""),
+    situacao: linha.situacao === "herdou_confira" ? "herdou_confira" : "sem_linha",
+    linhaHerdada: textoOuNulo(linha.linha_herdada),
+    vistaEm: textoOuNulo(linha.vista_em),
+    saldoFinal: numeroOuNulo(linha.saldo_final),
+  };
+}
+
+export function textoSituacaoConta(conta: Pick<ContaAClassificar, "situacao" | "linhaHerdada">, rotulos: Record<string, string>): string {
+  if (conta.situacao === "sem_linha") return "Sem linha: o valor fica fora dos relatórios";
+  const linha = conta.linhaHerdada ? (rotulos[conta.linhaHerdada] ?? conta.linhaHerdada) : "a linha da sintética";
+  return `Entrou em ${linha} pela sintética: confira`;
+}
+
 function textoOuNulo(valor: unknown): string | null {
   return valor === null || valor === undefined || valor === "" ? null : String(valor);
 }

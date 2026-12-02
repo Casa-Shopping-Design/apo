@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AvisoTelaEmpresa } from "@/componentes/CabecalhoEmpresa";
 import { lerAcessoEmpresas, listarEmpresas } from "@/lib/consultas/empresas";
+import { listarContasAClassificar } from "@/lib/consultas/mapa-contas";
 import { nomeExibido, situacaoIdentidade, type ResumoEmpresa } from "@/lib/empresa";
 import { mesDe, rotuloMes } from "@/lib/empresa-periodo";
 import { formatarReal } from "@/lib/formatar";
@@ -96,7 +97,10 @@ export default async function PaginaEmpresas() {
   const acesso = await lerAcessoEmpresas();
   if (!acesso.ver) return <AvisoTelaEmpresa tela={titulo} mensagem={mensagensEmpresa.restrita} />;
 
-  const empresas = await carregar();
+  const [empresas, aClassificar] = await Promise.all([
+    carregar(),
+    acesso.editarMapa ? listarContasAClassificar().catch(() => []) : Promise.resolve([]),
+  ]);
 
   return (
     <>
@@ -107,9 +111,16 @@ export default async function PaginaEmpresas() {
           Os valores são acumulados até o último mês carregado.
         </p>
         {acesso.editarMapa && (
-          <Link href="/empresas/mapa-contas" className="w-fit text-sm font-semibold underline underline-offset-4 hover:text-menu">
-            Mapa de contas
-          </Link>
+          <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+            <Link href="/empresas/mapa-contas" className="w-fit font-semibold underline underline-offset-4 hover:text-menu">
+              Mapa de contas
+            </Link>
+            {aClassificar.length > 0 && (
+              <span className="font-semibold text-atencao">
+                {aClassificar.length === 1 ? "1 conta a classificar" : `${aClassificar.length} contas a classificar`}
+              </span>
+            )}
+          </p>
         )}
       </header>
       {empresas === null && (

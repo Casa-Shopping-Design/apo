@@ -2,11 +2,14 @@ import "server-only";
 import { criarClienteServidor } from "@/lib/supabase/servidor";
 import { ErroConsulta } from "@/lib/consultas/posicao";
 import {
+  colunasContasAClassificar,
   colunasLinhaCatalogo,
   colunasMapaContas,
   contasPorPagina,
+  lerContaAClassificar,
   lerContaMapa,
   lerLinhaCatalogo,
+  type ContaAClassificar,
   type ContaMapa,
   type FiltroMapa,
   type LinhaCatalogo,
@@ -39,4 +42,21 @@ export async function listarLinhasConta(): Promise<LinhaCatalogo[]> {
     .order("ordem");
   if (error) throw new ErroConsulta(error.code);
   return (data as Record<string, unknown>[]).map(lerLinhaCatalogo);
+}
+
+const limiteContasAClassificar = 200;
+
+// O RLS e a própria view deixam só diretor e financeiro lerem; as mais novas primeiro, porque o aviso existe
+// para a conta que acabou de aparecer.
+export async function listarContasAClassificar(): Promise<ContaAClassificar[]> {
+  const supabase = await criarClienteServidor();
+  const { data, error } = await supabase
+    .schema("marts")
+    .from("contas_a_classificar")
+    .select(colunasContasAClassificar)
+    .order("vista_em", { ascending: false, nullsFirst: false })
+    .order("conta")
+    .limit(limiteContasAClassificar);
+  if (error) throw new ErroConsulta(error.code);
+  return (data as Record<string, unknown>[]).map(lerContaAClassificar);
 }

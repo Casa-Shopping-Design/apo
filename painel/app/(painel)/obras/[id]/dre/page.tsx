@@ -8,7 +8,7 @@ import { podeVerConferencia } from "@/lib/consultas/conferencia";
 import { listarDreObra, listarTendenciaMensal, podeVerDre } from "@/lib/consultas/dre";
 import { mensagensOrigem } from "@/lib/consultas/resumo-origem";
 import { buscarObra, idObraValido } from "@/lib/consultas/unidades";
-import { notaDre, prepararLinhasDre } from "@/lib/dre";
+import { linhaDreComValor, notaDre, prepararLinhasDre } from "@/lib/dre";
 import { mensagens } from "@/lib/mensagens";
 
 export const metadata: Metadata = { title: "DRE de viabilidade" };
@@ -80,7 +80,7 @@ export default async function PaginaDreObra({ params }: PageProps<"/obras/[id]/d
               <GraficoTendencia pontos={dados.serie} />
             )}
           </section>
-          <TabelaDre linhas={prepararLinhasDre(dados.dre.linhas)} />
+          <TabelaDre linhas={prepararLinhasDre(dados.dre.linhas.filter(linhaDreComValor))} />
         </>
       ) : (
         <p>{mensagens.dre.semEstudo}</p>
