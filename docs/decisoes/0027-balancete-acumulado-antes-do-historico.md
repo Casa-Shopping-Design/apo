@@ -51,4 +51,4 @@ No banco, a carga faz uma leitura por execução das contas por empresa no mensa
 - O painel passa a ter o acumulado desde a primeira execução, mesmo com o histórico mensal no meio do ciclo. O P3 lê o endpoint em `staging.saldo_contabil_empresa_acumulado` e tira dele `marts.competencia_contabil`.
 - Base sem a 0062 pede sempre o mês anterior. Para o cliente que fecha com atraso, o dono do banco preenche `competencia_fechada` até existir tela para isso.
 - Os testes da carga dependem de `mascarar_nome_conta`, que vem do P1. Sem ele o módulo não importa.
-- `accounts-balances` segue carregado como antes. Se o `accountNumber` for número de conta bancária, a tarefa sai e os registros são apagados (item 25 do plano). A decisão é do João e está pendente.
+- `accounts-balances` saiu da carga em 01/12/2026, com os registros apagados pela 0068 (ver decisão 0026).

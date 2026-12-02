@@ -30,7 +30,6 @@ AMOSTRAS = {
     "units": ("/units", "units"),
     "indexers": ("/indexers", "indexers"),
     "price-tables": ("/price-tables", "price-tables"),
-    "accounts-balances": ("/accounts-balances", "accounts-balances"),
     "sales-contracts": ("/sales-contracts", "sales-contracts"),
     "real-estate-map": ("/real-estate-map", "real-estate-map"),
     "progress-logs": ("/building-projects/progress-logs", None),

@@ -19,7 +19,7 @@ Hash. O `update` em raw não recalcula o hash. A carga seguinte calcula o hash d
 - Dígitos fora de 0 a 9 (largura cheia, por exemplo).
 - O efeito colateral: nome que não é bancário e tem três dígitos seguidos (código de imposto, ano) também perde os dígitos. A conta continua identificada pelo código contábil e pelo reduzido.
 
-**`accounts-balances`, pendente.** A carga lê esse endpoint em toda execução e guarda `accountNumber` e saldo em raw; nenhuma migration lê. Se `accountNumber` for número de conta bancária, a tarefa sai do carregador, o campo sai de `scripts/campos_permitidos.py` e uma migration apaga os registros. A decisão é do João (item 25 do plano) e depende de olhar uma amostra. Esta decisão não muda nada nesse endpoint.
+**`accounts-balances`, resolvido em 01/12/2026.** A amostra lida no banco de produção mostrou que `accountNumber` é número de conta corrente, com dígito verificador (`99999-9`, `999999-9`, `99999999-9`), e o João decidiu tirar o endpoint (item 25 do plano). A tarefa saiu do carregador, da sondagem e de `scripts/campos_permitidos.py`, e a 0068 apaga os registros de raw e a marca da carga incremental. Nenhuma view lia esse endpoint, então nada no painel muda. O pedido de permissão ao cliente também deixa de listá-lo. Cópias de segurança anteriores à 0068 guardam os registros até expirarem.
 
 **Ordem de aplicação.** A parte Python não depende da migration e pode ir para produção antes. A 0061 entra no banco hospedado depois da 0060 do subdomínio; antes dela, o `supabase db push` pede `--include-all`.
 

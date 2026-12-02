@@ -22,7 +22,7 @@ O pacote de API do cliente precisa ser conhecido. A cota padrão do cadastro é 
 
 ## 1. Usuário de API no ERP
 
-O cliente cria um usuário de API só para o APO e libera apenas REST, sem Bulk: `companies`, `cost-centers`, `enterprises`, `units`, `indexers`, `price-tables`, `accounts-balances`, `sales-contracts`, `real-estate-map`, `building-projects/progress-logs`, `accounts-statements`, `bills`, `building-cost-estimations`, `accounts-receivable`, `trial-balance` e `accountancy`.
+O cliente cria um usuário de API só para o APO e libera apenas REST, sem Bulk: `companies`, `cost-centers`, `enterprises`, `units`, `indexers`, `price-tables`, `sales-contracts`, `real-estate-map`, `building-projects/progress-logs`, `accounts-statements`, `bills`, `building-cost-estimations`, `accounts-receivable`, `trial-balance` e `accountancy`.
 
 A senha vai direto para o João, nunca por grupo de mensagem nem print. Senha que apareceu em conversa ou imagem é trocada antes da primeira carga.
 

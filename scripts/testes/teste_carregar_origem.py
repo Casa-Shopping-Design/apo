@@ -85,7 +85,6 @@ class Origem:
             "indexers": [{"id": 1, "name": "INCC", "lastValue": {"date": "2026-09-01", "value": 1.1}}],
             "price-tables": [{"id": 1, "version": 1, "enterpriseId": 101, "tableName": "Tabela 1",
                               "startOfTerm": "2026-01-01", "notes": "livre"}],
-            "accounts-balances": [{"accountNumber": "CX1", "balanceDate": HOJE.isoformat(), "amount": 10.0}],
             "sales-contracts": lambda consulta: [
                 {**c, "salesContractCustomers": c["customers"]} for c in self.contratos],
             "bills/by-change-date": [{"id": 20, "creditorId": 55}],
@@ -289,8 +288,7 @@ class TesteCarga(unittest.TestCase):
         self.assertEqual(repo.obras, [])
         # Param no contrato: nenhuma tarefa por obra (mapa, medições, Bulk de vendas) avança a marca.
         self.assertEqual({e for (_, e) in repo.marcas},
-                         {"cost-centers", "enterprises", "units", "indexers", "price-tables", "accounts-balances",
-                          "sales-contracts"})
+                         {"cost-centers", "enterprises", "units", "indexers", "price-tables", "sales-contracts"})
         self.assertEqual(repo.recargas, 1)
 
     def test_centro_custo_associado_so_com_contrato_vira_obra(self):

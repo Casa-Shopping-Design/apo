@@ -16,7 +16,7 @@ Bulk na frente. Como na 0039, o REST só entra na obra que não recebeu nada pel
 
 Carga incremental. As parcelas a receber relidas numa noite são as dos títulos nunca lidos, dos contratos alterados, dos que tiveram recebimento no extrato, dos avisados pelo webhook (`RECEIVABLE_INSTALLMENT_*`, `RECEIPT_PROCESSED`, que no caminho só REST deixam de ser descartados) e um sétimo dos demais, em rodízio. O orçamento não tem filtro de alteração e é relido uma vez por semana, ou na noite seguinte a um aviso `BUILDING_COST_ESTIMATION_*`. Título lido sem parcela, ou sub-recurso de título a pagar vazio, grava só o código do título; assim o grupo é trocado inteiro e o que sumiu na origem sai de raw.
 
-`accounts-balances` continua só em raw. O caixa do painel é recebido menos pago por obra, e o saldo bancário é da empresa, sem obra.
+`accounts-balances` continua só em raw. O caixa do painel é recebido menos pago por obra, e o saldo bancário é da empresa, sem obra. Em 01/12/2026 o endpoint saiu da carga (decisão 0026).
 
 **Chamadas por noite.** Estimativa para o piloto (5 obras, 300 contratos, 20 títulos a pagar alterados por dia, 2 empresas no balancete):
 

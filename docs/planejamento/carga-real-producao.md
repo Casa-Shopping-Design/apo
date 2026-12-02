@@ -131,7 +131,7 @@ Os links usam `<ref>` para o projeto de produção ainda sem ref e `apo-producao
 
 #### 3. Liberar os recursos do usuário de API no ERP
 
-- João: na tela de Usuários de APIs da base `shoppingdesign` (link no chat, fora do git), abrir "Autorizações do Usuário de API" do `shoppingdesign-sena` e liberar só REST: `companies`, `cost-centers`, `enterprises`, `units`, `indexers`, `price-tables`, `accounts-balances`, `sales-contracts`, `real-estate-map`, `building-projects/progress-logs`, `accounts-statements`, `bills`, `building-cost-estimations`, `accounts-receivable`, `trial-balance` e `accountancy`. Bulk não entra no pedido.
+- João: na tela de Usuários de APIs da base `shoppingdesign` (link no chat, fora do git), abrir "Autorizações do Usuário de API" do `shoppingdesign-sena` e liberar só REST: `companies`, `cost-centers`, `enterprises`, `units`, `indexers`, `price-tables`, `sales-contracts`, `real-estate-map`, `building-projects/progress-logs`, `accounts-statements`, `bills`, `building-cost-estimations`, `accounts-receivable`, `trial-balance` e `accountancy`. Bulk não entra no pedido.
 
 #### 4. Testar a credencial e sondar, no terminal do João
 
