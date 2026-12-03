@@ -1,8 +1,8 @@
 -- Tenant da demo e os dois usuarios. Crie os usuarios antes no Supabase Auth
 -- (diretor@demo.com e gerente.aurora@demo.com) e cole os UUIDs abaixo.
 
-insert into app.tenant (id, razao_social, cnpj, conta_origem)
-values ('11111111-1111-1111-1111-111111111111', 'Construtora Demo Ltda', '12.345.678/0001-90', 'demo')
+insert into app.tenant (id, razao_social, cnpj, conta_origem, finalidade)
+values ('11111111-1111-1111-1111-111111111111', 'Construtora Demo Ltda', '12.345.678/0001-90', 'demo', 'demo')
 on conflict do nothing;
 
 -- Rodar o seed de novo acerta o nome exibido e a empresa (SPE) da obra que já existe.
