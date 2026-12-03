@@ -129,7 +129,10 @@ export default async function PaginaEmpresas() {
           {mensagensEmpresa.indisponivel}
         </p>
       )}
-      {empresas?.length === 0 && <p>{mensagensEmpresa.semEmpresas}</p>}
+      {/* Diretor e financeiro já enxergam todas as empresas: lista vazia para eles é falta de carga, não de acesso. */}
+      {empresas?.length === 0 && (
+        <p>{acesso.editarMapa ? mensagensEmpresa.semContabilidadeCliente : mensagensEmpresa.semEmpresas}</p>
+      )}
       {empresas && empresas.length > 0 && (
         <ul aria-label="Empresas" className="grid grid-cols-1 gap-x-10 gap-y-10 xl:grid-cols-2">
           {empresas.map((empresa) => (

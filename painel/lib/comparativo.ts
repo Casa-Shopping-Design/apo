@@ -48,6 +48,16 @@ export function lerComparativo(linhas: Record<string, unknown>[]): LinhaComparat
   }));
 }
 
+// Mesmo critério da visão geral, com as colunas em reais que o comparativo tem. Centro de custo zerado em
+// todas (administrativo, terreno parado, cadastro repetido) entraria como o pior de cada coluna.
+const colunasComValor = [
+  "vgv_total", "valor_estoque", "resultado_projetado", "exposicao_maxima", "caixa_atual", "vencido_direto",
+] as const satisfies readonly (keyof LinhaComparativo)[];
+
+export function linhaComValor(linha: LinhaComparativo): boolean {
+  return colunasComValor.some((coluna) => linha[coluna] !== 0);
+}
+
 // VGV fica de fora: obra maior não é obra pior.
 export const piorQuando = {
   pct_vgv_vendido: "menor",

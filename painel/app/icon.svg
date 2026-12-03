@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect x="0" y="0" width="10" height="32" rx="2.5" fill="#4f7a19"/>
+  <rect x="11" y="0" width="10" height="32" rx="2.5" fill="#0f7fa8"/>
+  <rect x="22" y="0" width="10" height="32" rx="2.5" fill="#84b625"/>
+  <g fill="#fff" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="700" text-anchor="middle">
+    <text x="5" y="20">A</text>
+    <text x="16" y="20">P</text>
+    <text x="27" y="20">O</text>
+  </g>
+</svg>
