@@ -7,7 +7,7 @@ import { DesafioEntrada } from "@/componentes/DesafioEntrada";
 const estadoInicial: EstadoEntrar = { erro: null, email: "" };
 
 const classeCampo =
-  "min-h-12 rounded-lg border border-borda bg-superficie px-3.5 text-[15px] text-texto focus-visible:border-texto";
+  "min-h-12 rounded-lg border border-borda bg-superficie px-3.5 text-[15px] text-texto focus-visible:border-destaque-forte";
 
 // chaveDesafio vem do servidor: nula, o formulário é só e-mail e senha; com valor, entra o widget contra robôs.
 export function FormularioEntrar({ chaveDesafio }: { chaveDesafio: string | null }) {

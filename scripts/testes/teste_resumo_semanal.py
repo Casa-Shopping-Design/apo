@@ -180,6 +180,13 @@ class TesteHtml(unittest.TestCase):
         self.assertIn(f"Abrir o painel: {PAINEL}", texto)
         self.assertNotIn(" ", texto)
 
+    def test_nomes_de_caixa_iguais_aos_do_painel(self):
+        texto = email.montar_texto(self.obras, self.periodo, PAINEL, AGORA)
+        self.assertIn("  Geração de caixa: ", texto)
+        self.assertIn("  Maior déficit de caixa: ", texto)
+        self.assertNotIn("Caixa atual", texto)
+        self.assertNotIn("Exposição máxima", email.montar_html(self.obras, self.periodo, PAINEL, AGORA))
+
 
 class TesteFiltroPorPerfil(unittest.TestCase):
     def setUp(self):

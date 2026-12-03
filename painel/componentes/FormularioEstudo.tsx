@@ -16,7 +16,7 @@ type Propriedades = {
 const estadoInicial: EstadoEstudo = { erro: null, sucesso: null, versao: null };
 
 const classeCampo =
-  "min-h-11 rounded-lg border border-borda bg-superficie px-3.5 text-[15px] text-texto focus-visible:border-texto";
+  "min-h-11 rounded-lg border border-borda bg-superficie px-3.5 text-[15px] text-texto focus-visible:border-destaque-forte";
 const classeValor = `${classeCampo} text-right tabular-nums`;
 
 // Campos sem controle de estado: o navegador guarda o que foi digitado e a Server Action lê o FormData.

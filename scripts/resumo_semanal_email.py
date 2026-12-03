@@ -168,8 +168,8 @@ def linhas_da_obra(obra, periodo):
         (f"Vendas em {mes}", vendas_mes),
         (f"VSO de {mes_anterior}", descrever_vso(obra.vso_mes_anterior)),
         ("Vencido dos compradores", inadimplencia),
-        ("Caixa atual", formatar_real(obra.caixa_atual)),
-        ("Exposição máxima", formatar_real(obra.exposicao_maxima)),
+        ("Geração de caixa", formatar_real(obra.caixa_atual)),
+        ("Maior déficit de caixa", formatar_real(obra.exposicao_maxima)),
         ("Estoque", estoque),
     ]
 
@@ -291,7 +291,8 @@ def montar_html(obras, periodo, painel_url_base, agora):
 <tr><td style="padding:16px 24px 24px 24px;font-family:{FONTE};font-size:12px;line-height:18px;color:{COR_SUAVE};">
 {escape(carga)} Semana de {periodo.inicio_semana:%d/%m} a {periodo.hoje - timedelta(days=1):%d/%m}.
 Vencido dos compradores é o que passou do vencimento e não foi pago, sem contar repasse do banco.
-Exposição máxima é o dinheiro próprio que a obra exige no pior mês.<br>
+Geração de caixa é o que a obra já recebeu menos o que já pagou; não é o saldo em banco.
+Maior déficit de caixa é o dinheiro próprio que a obra exige no pior mês.<br>
 Você recebe este resumo porque tem acesso ao painel. O detalhe de cada número está nele.
 </td></tr>
 </table>

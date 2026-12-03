@@ -1,13 +1,14 @@
 import { ExplicacaoIndicador } from "@/componentes/ExplicacaoIndicador";
 import type { ValoresVgv } from "@/lib/consultas/posicao";
 import { formatarPercentual, formatarReal } from "@/lib/formatar";
+import { avisoSemPreco } from "@/lib/unidades-sem-preco";
 
 // A barra é SVG com largura em atributo: a CSP de produção barra style inline vindo do servidor.
 function BarraVendido({ fracao }: { fracao: number }) {
   const largura = Math.min(Math.max(fracao, 0), 1) * 1000;
   return (
     <svg viewBox="0 0 1000 10" preserveAspectRatio="none" className="h-2 w-full" aria-hidden="true" focusable="false">
-      <rect width="1000" height="10" className="fill-[#e4efd3]" />
+      <rect width="1000" height="10" className="fill-[#e2f1d6]" />
       <rect width={largura} height="10" className="fill-saida" />
     </svg>
   );
@@ -25,8 +26,17 @@ function Amostra({ classe }: { classe: string }) {
 
 // VGV total em destaque, a parte já vendida na barra e as duas parcelas que somam o total.
 // Nada é somado aqui: os três valores vêm prontos de marts.posicao_financeira_obra.
-export function IndicadorVgv({ valores, emCartao = false }: { valores: ValoresVgv; emCartao?: boolean }) {
+export function IndicadorVgv({
+  valores,
+  emCartao = false,
+  semPreco = 0,
+}: {
+  valores: ValoresVgv;
+  emCartao?: boolean;
+  semPreco?: number;
+}) {
   const moldura = emCartao ? "figura" : "";
+  const aviso = avisoSemPreco(semPreco);
   const fracaoLida = Number(valores.pct_vgv_vendido);
   const fracao = valores.pct_vgv_vendido === null || !Number.isFinite(fracaoLida) ? null : fracaoLida;
 
@@ -38,7 +48,7 @@ export function IndicadorVgv({ valores, emCartao = false }: { valores: ValoresVg
             VGV
             <ExplicacaoIndicador chave="vgv_total" rotulo="VGV" />
           </p>
-          <p className="text-2xl font-semibold break-words">{valorOuAviso(valores.vgv_total)}</p>
+          <p className="font-serif text-2xl font-semibold tracking-tight break-words">{valorOuAviso(valores.vgv_total)}</p>
         </div>
         <p className="text-sm text-suave">
           {fracao === null ? "Sem unidade com preço" : `${formatarPercentual(fracao)} vendido`}
@@ -52,11 +62,12 @@ export function IndicadorVgv({ valores, emCartao = false }: { valores: ValoresVg
           <dd className="font-medium tabular-nums">{valorOuAviso(valores.vgv_vendido)}</dd>
         </div>
         <div className="flex items-center gap-1.5">
-          <Amostra classe="border border-entrada bg-[#e4efd3]" />
+          <Amostra classe="border border-entrada bg-[#e2f1d6]" />
           <dt className="text-suave">Em estoque</dt>
           <dd className="font-medium tabular-nums">{valorOuAviso(valores.estoque_a_vender)}</dd>
         </div>
       </dl>
+      {aviso && <p className="text-sm text-atencao">{aviso}</p>}
     </div>
   );
 }

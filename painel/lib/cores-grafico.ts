@@ -1,13 +1,13 @@
 // Cópia dos tokens de globals.css para os atributos SVG do recharts. Mudou a paleta lá, muda aqui.
 export const cores = {
-  entrada: "#4f7a19",
+  entrada: "#2e7d14",
   repasse: "#84b625",
-  saida: "#4a4543",
-  atencao: "#8a5a0b",
+  saida: "#4b5560",
+  atencao: "#a65c00",
   superficie: "#ffffff",
-  borda: "#d5dcd6",
-  suave: "#52605c",
-  texto: "#16211f",
-  menu: "#0b4357",
-  referencia: "#7a8580",
+  borda: "#dbe2e8",
+  suave: "#556570",
+  texto: "#14232b",
+  menu: "#09303c",
+  referencia: "#7d8a94",
 };

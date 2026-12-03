@@ -4,11 +4,14 @@ import { AbasObra } from "@/componentes/AbasObra";
 import { CartaoIndicador, IndicadoresObra } from "@/componentes/CartaoIndicador";
 import { GraficoFluxo } from "@/componentes/GraficoFluxo";
 import { IndicadorVgv } from "@/componentes/IndicadorVgv";
+import { FaixaResultado } from "@/componentes/FaixaResultado";
 import { SecaoAlertas } from "@/componentes/ListaAlertas";
 import { SeletorCenario } from "@/componentes/SeletorCenario";
 import { listarAlertas } from "@/lib/consultas/carteira";
+import { buscarResumoObraDre } from "@/lib/consultas/dre";
 import { cenariosAtraso, listarFluxoCenario, listarFluxoMensal, type MesesAtraso } from "@/lib/consultas/fluxo";
 import { buscarPosicaoObra } from "@/lib/consultas/posicao";
+import { contarUnidadesSemPreco } from "@/lib/consultas/unidades";
 import { mensagens } from "@/lib/mensagens";
 import { mesCorrente, montarSerieFluxo } from "@/lib/serie-fluxo";
 
@@ -21,17 +24,19 @@ function lerCenario(valor: string | string[] | undefined): MesesAtraso {
   return cenariosAtraso.find((opcao) => opcao === meses) ?? 0;
 }
 
-// Quatro consultas no máximo, em paralelo: posição da obra, alertas, fluxo mensal e, só com atraso, o cenário.
-// Alerta que falha não derruba a tela; a seção mostra o aviso.
+// Seis consultas no máximo, em paralelo: posição da obra, alertas, fluxo mensal, unidades sem preço, resultado da
+// DRE e, só com atraso, o cenário. Alerta, contagem ou resultado que falha não derruba a tela.
 async function carregarObra(centroCustoId: string, mesesAtraso: MesesAtraso) {
   try {
-    const [posicao, alertas, fluxoMensal, fluxoCenario] = await Promise.all([
+    const [posicao, alertas, fluxoMensal, fluxoCenario, semPreco, resultado] = await Promise.all([
       buscarPosicaoObra(centroCustoId),
       listarAlertas(centroCustoId).catch(() => null),
       listarFluxoMensal(centroCustoId),
       mesesAtraso > 0 ? listarFluxoCenario(centroCustoId, mesesAtraso) : Promise.resolve(null),
+      contarUnidadesSemPreco(centroCustoId).catch(() => ({}) as Record<string, number>),
+      buscarResumoObraDre(centroCustoId).catch(() => null),
     ]);
-    return { posicao, alertas, fluxoMensal, fluxoCenario };
+    return { posicao, alertas, fluxoMensal, fluxoCenario, semPreco: semPreco[centroCustoId] ?? 0, resultado };
   } catch {
     return null;
   }
@@ -86,10 +91,12 @@ export default async function PaginaObra({ params, searchParams }: PageProps<"/o
 
       <section aria-label="Resumo da obra" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <div className="sm:col-span-2 xl:col-span-3">
-          <IndicadorVgv valores={posicao} emCartao />
+          <IndicadorVgv valores={posicao} emCartao semPreco={obra.semPreco} />
         </div>
         <IndicadoresObra posicao={posicao} emCartao />
       </section>
+
+      {obra.resultado && <FaixaResultado resumo={obra.resultado} emObra />}
 
       {obra.alertas?.length !== 0 && <SecaoAlertas alertas={obra.alertas} mostrarObra={false} />}
 

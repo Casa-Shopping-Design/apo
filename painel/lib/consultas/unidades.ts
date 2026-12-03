@@ -2,6 +2,7 @@ import "server-only";
 import { criarClienteServidor } from "@/lib/supabase/servidor";
 import { ErroConsulta, type ValoresVgv } from "@/lib/consultas/posicao";
 import { normalizarSituacao, type UnidadeMapa } from "@/lib/grade-unidades";
+import { contarSemPrecoPorObra, situacoesAVenda } from "@/lib/unidades-sem-preco";
 
 export type ObraResumo = { id: string; nome: string };
 
@@ -64,4 +65,20 @@ export async function buscarVgvObra(centroCustoId: string): Promise<ValoresVgv |
     .maybeSingle<ValoresVgv>();
   if (error) throw new ErroConsulta(error.code);
   return data;
+}
+
+// Uma consulta para a tela inteira, só com o id da obra. Passar de 1000 unidades sem preço no mesmo cliente
+// não muda o aviso, que só precisa saber se há alguma.
+export async function contarUnidadesSemPreco(centroCustoId?: string): Promise<Record<string, number>> {
+  const supabase = await criarClienteServidor();
+  let consulta = supabase
+    .schema("marts")
+    .from("mapa_unidades")
+    .select("centro_custo_id")
+    .in("situacao", [...situacoesAVenda])
+    .is("valor", null);
+  if (centroCustoId) consulta = consulta.eq("centro_custo_id", centroCustoId);
+  const { data, error } = await consulta.limit(1000);
+  if (error) throw new ErroConsulta(error.code);
+  return contarSemPrecoPorObra(data as { centro_custo_id: string }[]);
 }

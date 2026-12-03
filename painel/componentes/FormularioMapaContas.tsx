@@ -22,7 +22,7 @@ type Propriedades = {
 const estadoInicial: EstadoMapa = { erro: null, sucesso: null };
 
 const classeCampo =
-  "min-h-10 w-full min-w-56 rounded-lg border border-borda bg-superficie px-2.5 text-sm text-texto focus-visible:border-texto";
+  "min-h-10 w-full min-w-56 rounded-lg border border-borda bg-superficie px-2.5 text-sm text-texto focus-visible:border-destaque-forte";
 
 function textoLinhaAtual(conta: ContaFormulario, rotulosLinha: Record<string, string>): string {
   if (conta.linhaEfetiva === null) return "Sem mapa";

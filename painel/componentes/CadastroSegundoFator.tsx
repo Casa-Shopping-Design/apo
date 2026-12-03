@@ -6,7 +6,7 @@ import { cadastrarSegundoFator, type EstadoCadastro } from "@/app/seguranca/segu
 const estadoInicial: EstadoCadastro = { fatorId: null, qrCode: null, segredo: null, erro: null };
 
 const classeCampo =
-  "min-h-12 rounded-lg border border-borda bg-superficie px-3.5 text-center font-mono text-2xl tracking-[0.4em] text-texto focus-visible:border-texto";
+  "min-h-12 rounded-lg border border-borda bg-superficie px-3.5 text-center font-mono text-2xl tracking-[0.4em] text-texto focus-visible:border-destaque-forte";
 const classeBotao =
   "min-h-12 cursor-pointer rounded-lg bg-menu text-base font-semibold text-menu-texto disabled:cursor-wait disabled:opacity-70";
 

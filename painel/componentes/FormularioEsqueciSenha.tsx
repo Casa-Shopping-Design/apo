@@ -8,7 +8,7 @@ import { mensagens } from "@/lib/mensagens";
 const estadoInicial: EstadoEsqueci = { erro: null, enviado: false, email: "" };
 
 const classeCampo =
-  "min-h-12 rounded-lg border border-borda bg-superficie px-3.5 text-[15px] text-texto focus-visible:border-texto";
+  "min-h-12 rounded-lg border border-borda bg-superficie px-3.5 text-[15px] text-texto focus-visible:border-destaque-forte";
 
 export function FormularioEsqueciSenha({ chaveDesafio }: { chaveDesafio: string | null }) {
   const [estado, acao, enviando] = useActionState(pedirLinkSenha, estadoInicial);

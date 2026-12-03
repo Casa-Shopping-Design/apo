@@ -62,7 +62,7 @@ export function ExplicacaoIndicador({
         onKeyDown={(evento) => {
           if (evento.key === "Escape") setAberta(false);
         }}
-        className="group inline-flex size-6 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-menu"
+        className="group inline-flex size-6 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-destaque"
       >
         <span
           aria-hidden="true"
@@ -82,7 +82,7 @@ export function ExplicacaoIndicador({
                 ? { top: posicao.top, left: posicao.left, width: posicao.largura }
                 : { top: 0, left: 0, width: larguraBalao, visibility: "hidden" }
             }
-            className="fixed z-50 block rounded-sm border border-texto bg-superficie p-3 text-left text-sm leading-snug font-normal text-texto shadow-sm print:hidden"
+            className="fixed z-50 block rounded-lg border border-borda bg-superficie p-3 text-left text-sm leading-snug font-normal text-texto shadow-lg print:hidden"
           >
             {texto}
           </span>,

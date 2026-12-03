@@ -19,7 +19,7 @@ export const metadata: Metadata = { title: "Carga" };
 const tela = "Carga";
 
 const classeCampo =
-  "min-h-11 rounded-lg border border-borda bg-superficie px-3 text-[15px] text-texto focus-visible:border-texto";
+  "min-h-11 rounded-lg border border-borda bg-superficie px-3 text-[15px] text-texto focus-visible:border-destaque-forte";
 
 function umValor(busca: Record<string, string | string[] | undefined>, chave: string): string | undefined {
   const bruto = busca[chave];

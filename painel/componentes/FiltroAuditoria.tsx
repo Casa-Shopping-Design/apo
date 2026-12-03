@@ -2,7 +2,7 @@ import type { ClienteCarga } from "@/lib/carga-pedido";
 import { eventosTrilha, rotuloEvento, type FiltroAuditoria as Filtro, type Pessoa } from "@/lib/trilha-auditoria";
 
 const classeCampo =
-  "min-h-11 rounded-lg border border-borda bg-superficie px-3 text-[15px] text-texto focus-visible:border-texto";
+  "min-h-11 rounded-lg border border-borda bg-superficie px-3 text-[15px] text-texto focus-visible:border-destaque-forte";
 
 function Campo({ id, rotulo, children }: { id: string; rotulo: string; children: React.ReactNode }) {
   return (
