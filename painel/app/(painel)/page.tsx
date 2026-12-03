@@ -11,11 +11,11 @@ import type { AlertaObra } from "@/lib/alertas";
 import { ExplicacaoIndicador } from "@/componentes/ExplicacaoIndicador";
 import { lerAcessoCarga } from "@/lib/consultas/carga-pedido";
 import { buscarCarteira, listarAlertas, type PosicaoCarteira } from "@/lib/consultas/carteira";
-import { buscarResumoCarteira } from "@/lib/consultas/dre";
+import { buscarResumoCarteira, listarResumoDre } from "@/lib/consultas/dre";
 import { listarEmpresas } from "@/lib/consultas/empresas";
 import { listarEmpresasDasObras, listarPosicaoObras, type PosicaoObra } from "@/lib/consultas/posicao";
 import { contarUnidadesSemPreco } from "@/lib/consultas/unidades";
-import type { ResumoCarteiraDre } from "@/lib/dre";
+import { percentualOuSemBase, type ResumoCarteiraDre, type ResumoDre } from "@/lib/dre";
 import type { ResumoEmpresa } from "@/lib/empresa";
 import { mesDe, rotuloMes } from "@/lib/empresa-periodo";
 import { formatarReal } from "@/lib/formatar";
@@ -34,8 +34,9 @@ async function carregarVisaoGeral(): Promise<{
   empresas: { vinculos: EmpresaDaObra[]; empresas: EmpresaCadastro[] } | null;
   contabilidade: ResumoEmpresa[];
   semPreco: Record<string, number>;
+  margens: Map<string, ResumoDre>;
 }> {
-  const [obras, carteira, alertas, resultado, empresas, contabilidade, semPreco] = await Promise.all([
+  const [obras, carteira, alertas, resultado, empresas, contabilidade, semPreco, margens] = await Promise.all([
     listarPosicaoObras().catch(() => null),
     buscarCarteira().catch(() => null),
     listarAlertas().catch(() => null),
@@ -43,8 +44,18 @@ async function carregarVisaoGeral(): Promise<{
     listarEmpresasDasObras().catch(() => null),
     listarEmpresas().catch(() => []),
     contarUnidadesSemPreco().catch(() => ({})),
+    listarResumoDre().catch(() => [] as ResumoDre[]),
   ]);
-  return { obras, carteira, alertas, resultado, empresas, contabilidade, semPreco };
+  return {
+    obras,
+    carteira,
+    alertas,
+    resultado,
+    empresas,
+    contabilidade,
+    semPreco,
+    margens: new Map(margens.map((linha) => [linha.centroCustoId, linha])),
+  };
 }
 
 // O caixa da empresa vem do balanço, não dos títulos da obra. Sem balancete carregado, a linha não aparece.
@@ -62,14 +73,36 @@ function CaixaEmpresa({ resumo }: { resumo: ResumoEmpresa | undefined }) {
   );
 }
 
+// O resultado da obra é DRE, não caixa: fica numa linha à parte, com o caminho para a DRE de viabilidade.
+function MargemObra({ margem, centroCustoId }: { margem: ResumoDre; centroCustoId: string }) {
+  return (
+    <p className="border-t border-borda pt-4 text-sm text-suave">
+      Margem operacional{" "}
+      <span className="font-semibold text-texto tabular-nums">
+        {percentualOuSemBase(margem.margemOperacionalViabilidade)}
+      </span>{" "}
+      no estudo e{" "}
+      <span className="font-semibold text-texto tabular-nums">
+        {percentualOuSemBase(margem.margemOperacionalTendencia)}
+      </span>{" "}
+      na tendência.{" "}
+      <Link href={`/obras/${centroCustoId}/dre`} className="underline underline-offset-4 hover:text-menu">
+        Ver DRE
+      </Link>
+    </p>
+  );
+}
+
 function CartaoObra({
   obra,
   nivelTitulo,
   semPreco,
+  margem,
 }: {
   obra: PosicaoObra;
   nivelTitulo: "h2" | "h3";
   semPreco: number;
+  margem: ResumoDre | undefined;
 }) {
   const Titulo = nivelTitulo;
   return (
@@ -85,6 +118,7 @@ function CartaoObra({
         </div>
         <IndicadoresObra posicao={obra} />
       </div>
+      {margem && <MargemObra margem={margem} centroCustoId={obra.centro_custo_id} />}
     </article>
   );
 }
@@ -124,7 +158,7 @@ function CentrosSemMovimento({ centros }: { centros: PosicaoObra[] }) {
 export default async function PaginaVisaoGeral() {
   // O operador da plataforma não lê dado de negócio: a tela dele é a de carga.
   if ((await lerAcessoCarga()).operador) redirect("/carga");
-  const { obras, carteira, alertas, resultado, empresas, contabilidade, semPreco } = await carregarVisaoGeral();
+  const { obras, carteira, alertas, resultado, empresas, contabilidade, semPreco, margens } = await carregarVisaoGeral();
   const resumoPorEmpresa = new Map(contabilidade.map((resumo) => [resumo.empresaId, resumo]));
   const comMovimento = obras?.filter(obraComMovimento) ?? [];
   const semMovimento = obras?.filter((obra) => !obraComMovimento(obra)) ?? [];
@@ -163,7 +197,12 @@ export default async function PaginaVisaoGeral() {
                   <ul aria-label={`Obras de ${grupo.empresa ?? "empresa não identificada"}`} className={gradeObras}>
                     {grupo.obras.map((obra) => (
                       <li key={obra.centro_custo_id}>
-                        <CartaoObra obra={obra} nivelTitulo="h3" semPreco={semPreco[obra.centro_custo_id] ?? 0} />
+                        <CartaoObra
+                          obra={obra}
+                          nivelTitulo="h3"
+                          semPreco={semPreco[obra.centro_custo_id] ?? 0}
+                          margem={margens.get(obra.centro_custo_id)}
+                        />
                       </li>
                     ))}
                   </ul>
@@ -173,7 +212,12 @@ export default async function PaginaVisaoGeral() {
                 <ul aria-label="Obras" className={gradeObras}>
                   {comMovimento.map((obra) => (
                     <li key={obra.centro_custo_id}>
-                      <CartaoObra obra={obra} nivelTitulo="h2" semPreco={semPreco[obra.centro_custo_id] ?? 0} />
+                      <CartaoObra
+                        obra={obra}
+                        nivelTitulo="h2"
+                        semPreco={semPreco[obra.centro_custo_id] ?? 0}
+                        margem={margens.get(obra.centro_custo_id)}
+                      />
                     </li>
                   ))}
                 </ul>

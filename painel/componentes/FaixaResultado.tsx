@@ -5,7 +5,7 @@ import { formatarReal } from "@/lib/formatar";
 
 // Os oito números do deck, somados no banco (marts.dre_resumo_carteira). A margem é a operacional até o
 // lucro líquido ter definição, e o desvio da margem aparece em texto, sem depender de cor.
-export function FaixaResultado({ resumo }: { resumo: ResumoCarteiraDre }) {
+export function FaixaResultado({ resumo, emObra = false }: { resumo: ResumoCarteiraDre; emObra?: boolean }) {
   return (
     <section aria-labelledby="titulo-resultado" className="flex flex-col gap-5 secao">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -13,7 +13,11 @@ export function FaixaResultado({ resumo }: { resumo: ResumoCarteiraDre }) {
           Resultado
         </h2>
         <p className="text-sm text-suave">
-          {resumo.obras === 1 ? "1 obra com estudo de viabilidade" : `${resumo.obras} obras com estudo de viabilidade`}
+          {emObra
+            ? "Estudo de viabilidade e realizado até o último mês fechado"
+            : resumo.obras === 1
+              ? "1 obra com estudo de viabilidade"
+              : `${resumo.obras} obras com estudo de viabilidade`}
         </p>
       </div>
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">

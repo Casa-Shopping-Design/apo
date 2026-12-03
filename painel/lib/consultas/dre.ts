@@ -122,17 +122,31 @@ export async function buscarAliquotaVigente(centroCustoId: string): Promise<Aliq
 
 // Uma linha por tenant, somada no banco sobre as obras com estudo que o RLS libera; nulo para quem não é
 // diretor nem financeiro, e aí a visão geral esconde a faixa.
+const colunasResumo =
+  "vgv_bruto_tendencia, vgv_vendido, pct_vendido, receita_apropriada, poc, custo_apropriado, recebido_acumulado, lucro_operacional_viabilidade, lucro_operacional_tendencia, margem_operacional_viabilidade, margem_operacional_tendencia, desvio_margem_operacional";
+
 export async function buscarResumoCarteira(): Promise<ResumoCarteiraDre | null> {
   const supabase = await criarClienteServidor();
   const { data, error } = await supabase
     .schema("marts")
     .from("dre_resumo_carteira")
-    .select(
-      "obras, vgv_bruto_tendencia, vgv_vendido, pct_vendido, receita_apropriada, poc, custo_apropriado, recebido_acumulado, lucro_operacional_viabilidade, lucro_operacional_tendencia, margem_operacional_viabilidade, margem_operacional_tendencia, desvio_margem_operacional",
-    )
+    .select(`obras, ${colunasResumo}`)
     .maybeSingle<Record<string, unknown>>();
   if (error) throw new ErroConsulta(error.code);
   return data ? lerResumoCarteiraDre(data) : null;
+}
+
+// Os mesmos números da carteira para uma obra só. Sem estudo vigente, ou perfil sem DRE, o RLS não devolve linha.
+export async function buscarResumoObraDre(centroCustoId: string): Promise<ResumoCarteiraDre | null> {
+  const supabase = await criarClienteServidor();
+  const { data, error } = await supabase
+    .schema("marts")
+    .from("dre_resumo_obra")
+    .select(colunasResumo)
+    .eq("centro_custo_id", centroCustoId)
+    .maybeSingle<Record<string, unknown>>();
+  if (error) throw new ErroConsulta(error.code);
+  return data ? lerResumoCarteiraDre({ ...data, obras: 1 }) : null;
 }
 
 // Os últimos 24 meses gravados da obra, do mais antigo ao mais recente; vazio antes da primeira carga.
