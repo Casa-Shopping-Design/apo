@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { BotaoImprimir } from "@/componentes/BotaoImprimir";
 import { TabelaComparativo } from "@/componentes/TabelaComparativo";
-import type { LinhaComparativo } from "@/lib/comparativo";
+import { linhaComValor, type LinhaComparativo } from "@/lib/comparativo";
 import { listarComparativo } from "@/lib/consultas/comparativo";
 import { mensagens } from "@/lib/mensagens";
 
@@ -17,8 +17,11 @@ async function carregarComparativo(): Promise<LinhaComparativo[] | null> {
 }
 
 // Entrada do menu: com uma obra só (gerente de obra), vai direto para a tela dela; com mais, compara.
+// Centro de custo sem valor fica fora da tabela e da conta, como na visão geral, onde continua listado.
 export default async function PaginaObras() {
-  const linhas = await carregarComparativo();
+  const todas = await carregarComparativo();
+  const linhas = todas?.filter(linhaComValor) ?? null;
+  const semValor = (todas?.length ?? 0) - (linhas?.length ?? 0);
   if (linhas?.length === 1) redirect(`/obras/${linhas[0].centro_custo_id}`);
 
   return (
@@ -31,7 +34,8 @@ export default async function PaginaObras() {
           {mensagens.posicao.indisponivel}
         </p>
       )}
-      {linhas?.length === 0 && <p>{mensagens.posicao.semObras}</p>}
+      {todas?.length === 0 && <p>{mensagens.posicao.semObras}</p>}
+      {todas && todas.length > 0 && linhas?.length === 0 && <p>{mensagens.posicao.semObrasComValor}</p>}
       {linhas && linhas.length > 1 && (
         <>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -42,6 +46,13 @@ export default async function PaginaObras() {
             <BotaoImprimir />
           </div>
           <TabelaComparativo linhas={linhas} />
+          {semValor > 0 && (
+            <p className="text-sm text-suave">
+              {semValor === 1
+                ? "1 centro de custo sem valor ficou fora da comparação. Ele aparece no fim da visão geral."
+                : `${semValor} centros de custo sem valor ficaram fora da comparação. Eles aparecem no fim da visão geral.`}
+            </p>
+          )}
         </>
       )}
     </>

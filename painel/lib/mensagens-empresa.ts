@@ -4,6 +4,8 @@ export const mensagensEmpresa = {
   indisponivel: "Não foi possível carregar as empresas agora. Recarregue a página em alguns minutos.",
   semEmpresas:
     "Nenhuma empresa liberada para o seu perfil. As empresas aparecem depois da carga da contabilidade; se já houve carga, peça acesso ao diretor.",
+  semContabilidadeCliente:
+    "A contabilidade deste cliente ainda não foi carregada. As empresas aparecem aqui depois da primeira carga do balancete.",
   naoEncontrada: "Empresa não encontrada ou sem permissão para o seu perfil.",
   semContabilidade: "A contabilidade desta empresa ainda não foi carregada. Os relatórios aparecem depois da próxima carga.",
   relatorioIndisponivel: "Não foi possível montar este relatório agora. Recarregue a página em alguns minutos.",

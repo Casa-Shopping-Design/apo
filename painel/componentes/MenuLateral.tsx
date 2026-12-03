@@ -39,7 +39,7 @@ export function MenuLateral({
       className="border-b border-borda bg-superficie px-4 py-3 text-texto print:hidden md:sticky md:top-0 md:flex md:h-screen md:w-[240px] md:shrink-0 md:flex-col md:overflow-y-auto md:border-r md:border-b-0 md:px-3 md:py-5"
     >
       <div className="flex items-center justify-between gap-3">
-        <MarcaApo className="md:px-3 md:pb-6" />
+        <MarcaApo className="text-[17px] md:px-3 md:pb-6" />
         <button
           type="button"
           aria-expanded={aberto}

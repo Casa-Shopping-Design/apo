@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lerComparativo, pioresValores, type LinhaComparativo } from "../lib/comparativo";
+import { lerComparativo, linhaComValor, pioresValores, type LinhaComparativo } from "../lib/comparativo";
 
 function obra(id: string, parcial: Partial<LinhaComparativo> = {}): LinhaComparativo {
   return {
@@ -74,5 +74,24 @@ describe("leitura do comparativo", () => {
     expect(linha.pct_fisico).toBeNull();
     expect(linha.caixa_atual).toBe(0);
     expect(linha.alertas).toBe(2);
+  });
+});
+
+describe("centros de custo sem valor", () => {
+  const zerada = {
+    vgv_total: 0, valor_estoque: 0, resultado_projetado: 0, exposicao_maxima: 0, caixa_atual: 0, vencido_direto: 0,
+  };
+
+  it("tira do comparativo o centro de custo zerado em todas as colunas em reais", () => {
+    expect(linhaComValor(obra("adm", zerada))).toBe(false);
+  });
+
+  it("mantém a obra com qualquer valor, mesmo que seja só o recebido", () => {
+    expect(linhaComValor(obra("citta", { ...zerada, caixa_atual: 12692910.78 }))).toBe(true);
+    expect(linhaComValor(obra("parque", { ...zerada, resultado_projetado: -85218.11 }))).toBe(true);
+  });
+
+  it("unidade em estoque sem preço não basta para entrar", () => {
+    expect(linhaComValor(obra("ivo", { ...zerada, unidades_estoque: 1 }))).toBe(false);
   });
 });
