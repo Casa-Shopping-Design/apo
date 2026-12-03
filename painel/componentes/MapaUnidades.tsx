@@ -203,7 +203,7 @@ function TotaisObra({
               <IconeSituacao situacao={situacao} />
               {rotulosSituacao[situacao].nome}
             </dt>
-            <dd className="font-mono text-lg tabular-nums">{totais[situacao]}</dd>
+            <dd className="text-lg font-semibold tabular-nums">{totais[situacao]}</dd>
           </div>
         ))}
       </dl>

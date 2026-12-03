@@ -13,7 +13,7 @@ import {
 
 const celula = "px-3 py-2 align-top";
 const cabecalho = `${celula} border-b border-borda text-left font-medium`;
-const classeLink = "underline underline-offset-4 hover:text-menu";
+const classeLink = "text-destaque-forte underline decoration-destaque-forte/30 underline-offset-4 hover:decoration-current";
 
 // Lista da trilha e a navegação por chave, como no monitor: "Mais antigos" leva a chave da última linha.
 export function TabelaAuditoria({

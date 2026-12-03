@@ -49,7 +49,7 @@ function ordenar(obras: PosicaoObra[], coluna: ColunaOrdem, direcao: Direcao): P
 
 function LinkObra({ obra }: { obra: PosicaoObra }) {
   return (
-    <Link href={`/obras/${obra.centro_custo_id}`} className="font-semibold underline underline-offset-4 hover:text-menu">
+    <Link href={`/obras/${obra.centro_custo_id}`} className="font-medium text-destaque-forte underline-offset-4 hover:underline">
       {obra.obra}
     </Link>
   );

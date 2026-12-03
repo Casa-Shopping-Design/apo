@@ -7,7 +7,7 @@ import { mensagens } from "@/lib/mensagens";
 type Propriedades = { centroCustoId: string; usuarioId: string; pagina: PaginaVersoes };
 
 const celula = "px-3 py-2.5 align-top";
-const classeLink = "text-sm underline underline-offset-4 hover:text-menu";
+const classeLink = "text-sm text-destaque-forte underline decoration-destaque-forte/30 underline-offset-4 hover:decoration-current";
 
 // Só leitura: versão antiga não se edita nem se apaga. A página vai no endereço, então o botão de voltar funciona.
 export function ListaVersoesEstudo({ centroCustoId, usuarioId, pagina }: Propriedades) {

@@ -159,7 +159,7 @@ export function ListaContasSemMapa({ contas, podeMapear }: { contas: ContaSemMap
           {podeMapear ? (
             <Link
               href="/empresas/mapa-contas?sem_mapa=1"
-              className="w-fit text-sm font-semibold underline underline-offset-4 hover:text-menu print:hidden"
+              className="w-fit text-sm font-medium text-destaque-forte underline decoration-destaque-forte/30 underline-offset-4 hover:decoration-current print:hidden"
             >
               Mapear estas contas
             </Link>

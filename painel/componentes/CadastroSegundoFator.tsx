@@ -53,7 +53,7 @@ export function CadastroSegundoFator() {
             className="self-center rounded-lg border border-borda bg-superficie p-2"
           />
           <details className="text-sm text-suave">
-            <summary className="cursor-pointer underline underline-offset-4">Não consegue ler o código? Digite a chave</summary>
+            <summary className="cursor-pointer underline decoration-borda underline-offset-4 hover:decoration-current">Não consegue ler o código? Digite a chave</summary>
             <p className="mt-2">
               Chave para digitação manual:{" "}
               <code className="font-mono text-base tracking-wider break-all text-texto">{formatarSegredo(estado.segredo)}</code>

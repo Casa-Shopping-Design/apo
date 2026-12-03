@@ -14,7 +14,7 @@ import {
 import { mensagens } from "@/lib/mensagens";
 
 const celula = "px-3 py-2 align-top";
-const classeLink = "underline underline-offset-4 hover:text-menu";
+const classeLink = "text-destaque-forte underline decoration-destaque-forte/30 underline-offset-4 hover:decoration-current";
 
 function classeStatus(status: number | null): string {
   const faixa = faixaDeStatus(status);

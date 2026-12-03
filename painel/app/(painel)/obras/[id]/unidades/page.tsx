@@ -33,7 +33,7 @@ async function carregarMapa(centroCustoId: string): Promise<DadosMapa | "erro"> 
 
 function LinkListaObras() {
   return (
-    <Link href="/unidades" className="self-start text-sm underline underline-offset-4">
+    <Link href="/unidades" className="self-start text-sm underline decoration-borda underline-offset-4 hover:decoration-current">
       Ver a lista de obras
     </Link>
   );

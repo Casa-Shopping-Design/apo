@@ -51,7 +51,7 @@ function CartaoEmpresa({ empresa }: { empresa: ResumoEmpresa }) {
     <article aria-labelledby={idTitulo} className="flex h-full flex-col gap-4 secao">
       <header className="flex flex-col gap-1">
         <h2 id={idTitulo} className="font-serif text-xl font-semibold">
-          <Link href={`/empresas/${empresa.empresaId}`} className="underline underline-offset-4 hover:text-menu">
+          <Link href={`/empresas/${empresa.empresaId}`} className="underline-offset-4 hover:text-destaque-forte hover:underline">
             {nomeExibido(empresa)}
           </Link>
         </h2>
@@ -112,7 +112,7 @@ export default async function PaginaEmpresas() {
         </p>
         {acesso.editarMapa && (
           <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
-            <Link href="/empresas/mapa-contas" className="w-fit font-semibold underline underline-offset-4 hover:text-menu">
+            <Link href="/empresas/mapa-contas" className="w-fit font-medium text-destaque-forte underline decoration-destaque-forte/30 underline-offset-4 hover:decoration-current">
               Mapa de contas
             </Link>
             {aClassificar.length > 0 && (

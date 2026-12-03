@@ -127,7 +127,7 @@ export default async function PaginaDre() {
                       >
                         <Link
                           href={`/obras/${linha.centroCustoId}/dre`}
-                          className="font-semibold underline underline-offset-4 hover:text-menu"
+                          className="font-medium text-destaque-forte underline-offset-4 hover:underline"
                         >
                           {linha.obra}
                         </Link>

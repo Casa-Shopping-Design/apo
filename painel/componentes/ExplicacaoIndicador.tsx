@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { explicacoes, type ChaveExplicacao } from "@/lib/explicacoes";
 import { calcularPosicaoBalao, larguraBalao, type PosicaoBalao } from "@/lib/posicao-balao";
 
-// O círculo com "?" se enche ao passar o mouse e enquanto o texto está aberto, para mostrar que é clicável.
+// O círculo com "?" fica cinza para não competir com o número e escurece ao passar o mouse ou com o texto aberto.
 // Sem title: o balão nativo repetiria o texto por cima do nosso. Esc ou sair do foco fecha.
 // O balão vai para o fim do body com posição fixa: dentro de tabela com rolagem ele seria cortado pela borda
 // e coberto pela coluna fixa. A posição entra pelo CSSOM depois da abertura, nunca como atributo vindo do
@@ -66,7 +66,7 @@ export function ExplicacaoIndicador({
       >
         <span
           aria-hidden="true"
-          className="inline-flex size-[1.125rem] items-center justify-center rounded-full border border-menu text-[0.6875rem] leading-none font-semibold text-menu transition-colors group-hover:bg-menu group-hover:text-menu-texto group-aria-expanded:bg-menu group-aria-expanded:text-menu-texto"
+          className="inline-flex size-4 items-center justify-center rounded-full border border-referencia text-[0.625rem] leading-none font-semibold text-suave transition-colors group-hover:border-texto group-hover:text-texto group-aria-expanded:border-texto group-aria-expanded:text-texto"
         >
           ?
         </span>

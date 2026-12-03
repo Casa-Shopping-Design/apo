@@ -5,7 +5,7 @@ import { AbasObra } from "@/componentes/AbasObra";
 export function CabecalhoTelaObra({ id, tela, obra, nota }: { id: string; tela: string; obra: string; nota?: string }) {
   return (
     <header className="flex flex-col gap-1">
-      <Link href={`/obras/${id}`} className="w-fit text-sm text-suave underline underline-offset-4 hover:text-texto">
+      <Link href={`/obras/${id}`} className="w-fit text-sm text-suave underline decoration-borda underline-offset-4 hover:text-texto hover:decoration-current">
         Voltar para a obra
       </Link>
       <p className="text-sm text-suave">{tela}</p>
@@ -26,7 +26,7 @@ export function AvisoTelaObra({ tela, mensagem, erro = false }: { tela: string; 
       <p role={erro ? "alert" : undefined} className={erro ? "text-alerta" : undefined}>
         {mensagem}
       </p>
-      <Link href="/obras" className="w-fit text-sm underline underline-offset-4 hover:text-menu">
+      <Link href="/obras" className="w-fit text-sm text-destaque-forte underline decoration-destaque-forte/30 underline-offset-4 hover:decoration-current">
         Ver a lista de obras
       </Link>
     </>

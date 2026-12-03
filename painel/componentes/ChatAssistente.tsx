@@ -15,7 +15,6 @@ const telaCompleta = "/assistente";
 const baseBotao = "bottom-[max(1rem,env(safe-area-inset-bottom)_+_0.5rem)]";
 const basePainel = "bottom-[calc(max(1rem,env(safe-area-inset-bottom)_+_0.5rem)_+_4.25rem)]";
 const ladoDireito = "right-[max(1rem,env(safe-area-inset-right)_+_0.5rem)]";
-const gradiente = "bg-linear-to-br from-destaque to-destaque-lima text-white";
 
 export function ChatAssistente() {
   const caminho = usePathname();
@@ -96,14 +95,13 @@ export function ChatAssistente() {
         type="button"
         onClick={() => (aberto ? fechar() : setAberto(true))}
         onKeyDown={fecharComEsc}
-        aria-label="Abrir o assistente"
+        aria-label={aberto ? "Fechar o assistente" : "Perguntar ao assistente"}
         aria-expanded={aberto}
         aria-controls="chat-assistente"
-        className={`fixed z-40 flex size-14 cursor-pointer items-center justify-center rounded-full ${baseBotao} ${ladoDireito} ${gradiente} shadow-[0_6px_18px_rgb(11_67_87/0.28)] outline-offset-4 hover:shadow-[0_10px_24px_rgb(11_67_87/0.34)] motion-safe:transition-[translate,box-shadow] motion-safe:duration-200 motion-safe:hover:-translate-y-0.5 ${
-          aberto ? "ring-2 ring-white ring-offset-2 ring-offset-destaque" : ""
-        }`}
+        className={`fixed z-40 flex min-h-12 cursor-pointer items-center gap-2 rounded-full bg-menu pr-5 pl-4 text-[15px] font-semibold text-menu-texto shadow-[0_4px_12px_rgb(16_24_40/0.18)] outline-offset-4 hover:bg-menu-ativo ${baseBotao} ${ladoDireito}`}
       >
-        <IconeAssistente className="size-7 drop-shadow-[0_1px_1px_rgb(11_67_87/0.35)]" />
+        <IconeAssistente className="size-5" />
+        {aberto ? "Fechar" : "Perguntar"}
       </button>
 
       {aberto && (
@@ -112,20 +110,17 @@ export function ChatAssistente() {
           role="dialog"
           aria-labelledby="titulo-chat-assistente"
           onKeyDown={fecharComEsc}
-          className={`fixed z-40 flex flex-col overflow-hidden rounded-2xl border border-borda bg-superficie text-texto shadow-[0_16px_40px_rgb(22_33_31/0.18)] ${basePainel} ${ladoDireito} top-[max(1rem,env(safe-area-inset-top)_+_0.5rem)] left-4 sm:top-auto sm:left-auto sm:h-[min(70vh,40rem)] sm:w-[400px] motion-safe:transition-[opacity,translate] motion-safe:duration-200 motion-safe:starting:translate-y-2 motion-safe:starting:opacity-0`}
+          className={`fixed z-40 flex flex-col overflow-hidden rounded-2xl border border-borda bg-superficie text-texto shadow-[0_12px_32px_rgb(16_24_40/0.16)] ${basePainel} ${ladoDireito} top-[max(1rem,env(safe-area-inset-top)_+_0.5rem)] left-4 sm:top-auto sm:left-auto sm:h-[min(70vh,40rem)] sm:w-[400px] motion-safe:transition-[opacity,translate] motion-safe:duration-200 motion-safe:starting:translate-y-2 motion-safe:starting:opacity-0`}
         >
           <div className="flex items-center gap-3 border-b border-borda py-2.5 pr-2 pl-4">
-            <span className={`flex size-8 shrink-0 items-center justify-center rounded-full ${gradiente}`}>
-              <IconeAssistente className="size-5" />
-            </span>
             <div className="min-w-0 flex-1">
-              <h2 id="titulo-chat-assistente" className="font-serif text-lg leading-tight font-semibold">
+              <h2 id="titulo-chat-assistente" className="text-base leading-tight font-semibold">
                 Assistente
               </h2>
               <Link
                 href={telaCompleta}
                 onClick={() => setAberto(false)}
-                className="text-sm text-suave underline underline-offset-4 hover:text-texto"
+                className="text-sm text-destaque-forte hover:underline hover:underline-offset-4"
               >
                 Abrir tela completa
               </Link>
@@ -151,7 +146,7 @@ export function ChatAssistente() {
             )}
 
             {mensagens.map((msg, i) => (
-              <div key={i} className={`flex flex-col gap-1 ${msg.tipo === "usuario" ? "border-l-2 border-menu pl-3" : ""}`}>
+              <div key={i} className={`flex flex-col gap-1 ${msg.tipo === "usuario" ? "border-l-2 border-borda pl-3" : ""}`}>
                 <p className="text-xs font-semibold text-suave">{msg.tipo === "usuario" ? "Você" : "Assistente"}</p>
                 <p className={`text-[15px] leading-relaxed ${msg.erro ? "text-alerta" : ""}`}>{msg.texto}</p>
               </div>

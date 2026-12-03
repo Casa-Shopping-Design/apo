@@ -22,20 +22,17 @@ export function ListaAlertas({
             key={`${alerta.centro_custo_id}-${alerta.tipo}`}
             className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between sm:gap-6"
           >
-            <div className="flex min-w-0 gap-3">
-              <span aria-hidden="true" className="mt-2 size-2 shrink-0 rounded-full bg-atencao" />
-              <div className="flex min-w-0 flex-col gap-0.5">
-                <p className="font-semibold">
-                  {mostrarObra && <span className="text-suave">{alerta.obra}: </span>}
-                  {texto.titulo}
-                </p>
-                <p className="text-sm text-suave">{texto.detalhe}</p>
-              </div>
+            <div className="flex min-w-0 flex-col gap-0.5 border-l-2 border-atencao pl-3">
+              <p className="font-semibold">
+                {mostrarObra && <span className="text-suave">{alerta.obra}: </span>}
+                {texto.titulo}
+              </p>
+              <p className="text-sm text-suave">{texto.detalhe}</p>
             </div>
             {comLinks && (
               <Link
                 href={destino}
-                className="ml-5 w-fit shrink-0 text-sm font-semibold underline underline-offset-4 hover:text-menu sm:ml-0"
+                className="ml-3.5 w-fit shrink-0 text-sm font-medium text-destaque-forte underline decoration-destaque-forte/30 underline-offset-4 hover:decoration-current sm:ml-0"
               >
                 Ver detalhes
                 <span className="sr-only">
@@ -63,7 +60,7 @@ function AlertasPorObra({ alertas, comLinks }: { alertas: AlertaObra[]; comLinks
         <div key={grupo[0].centro_custo_id} className="flex flex-col gap-3">
           <h3 className="font-serif text-lg font-semibold">
             {comLinks ? (
-              <Link href={`/obras/${grupo[0].centro_custo_id}`} className="underline underline-offset-4 hover:text-menu">
+              <Link href={`/obras/${grupo[0].centro_custo_id}`} className="underline-offset-4 hover:text-destaque-forte hover:underline">
                 {grupo[0].obra}
               </Link>
             ) : (

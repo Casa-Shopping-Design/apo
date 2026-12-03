@@ -5,7 +5,7 @@ import { abasEmpresa, enderecoEmpresa, type PeriodoEmpresa } from "@/lib/empresa
 export function CabecalhoEmpresa({ nome, subtitulo, nota }: { nome: string; subtitulo?: string; nota?: string }) {
   return (
     <header className="flex flex-col gap-1">
-      <Link href="/empresas" className="w-fit text-sm text-suave underline underline-offset-4 hover:text-texto print:hidden">
+      <Link href="/empresas" className="w-fit text-sm text-suave underline decoration-borda underline-offset-4 hover:text-texto hover:decoration-current print:hidden">
         Voltar para as empresas
       </Link>
       <h1 className="font-serif text-[28px] leading-tight font-semibold">{nome}</h1>
@@ -23,7 +23,7 @@ export function AvisoTelaEmpresa({ tela, mensagem, erro = false }: { tela: strin
       <p role={erro ? "alert" : undefined} className={erro ? "text-alerta" : undefined}>
         {mensagem}
       </p>
-      <Link href="/" className="w-fit text-sm underline underline-offset-4 hover:text-menu">
+      <Link href="/" className="w-fit text-sm text-destaque-forte underline decoration-destaque-forte/30 underline-offset-4 hover:decoration-current">
         Voltar para a visão geral
       </Link>
     </>

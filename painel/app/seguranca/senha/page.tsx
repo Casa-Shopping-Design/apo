@@ -25,7 +25,7 @@ export default async function PaginaSenha() {
       </div>
       <FormularioSenha veioDoLink={veioDoLink} />
       {!veioDoLink && (
-        <Link href="/" className="text-sm text-suave underline underline-offset-4 hover:text-texto">
+        <Link href="/" className="text-sm text-suave underline decoration-borda underline-offset-4 hover:text-texto hover:decoration-current">
           Voltar ao painel
         </Link>
       )}

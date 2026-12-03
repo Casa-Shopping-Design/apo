@@ -13,7 +13,7 @@ export default function PaginaNaoEncontrada() {
       <div className="flex flex-col gap-5">
         <h1 className="font-serif text-[28px] leading-tight font-semibold">{mensagens.paginas.naoEncontradaTitulo}</h1>
         <p className="leading-relaxed">{mensagens.paginas.naoEncontrada}</p>
-        <Link href="/" className="w-fit text-sm underline underline-offset-4 hover:text-menu">
+        <Link href="/" className="w-fit text-sm text-destaque-forte underline decoration-destaque-forte/30 underline-offset-4 hover:decoration-current">
           Ir para a visão geral
         </Link>
       </div>

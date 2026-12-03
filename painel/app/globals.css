@@ -1,43 +1,43 @@
 @import "tailwindcss";
 
-/* Paleta fria a partir do logo APO. A página é cinza azulado bem claro e o conteúdo fica em cartão branco,
-   para o número se destacar da moldura. O menu é um petróleo mais fundo que o do logo, para os blocos da
-   marca terem contorno sobre ele; o texto suave do menu tem contraste 8,56 sobre o petróleo e 5,85 sobre o
-   item ativo. O destaque turquesa entra só em item ativo, foco e botão principal: tem 3,28 sobre branco e
-   4,26 sobre o menu, o bastante para fio e anel de foco, e nunca vira texto; texto e ícone usam o destaque
-   forte, com 5,32 sobre branco. O lima do logo só pinta gradiente e o repasse no gráfico (2,41 sobre branco).
-   Verde é dinheiro que entra, grafite é o que sai, âmbar é atenção e vermelho é alerta; os quatro passam de
-   4,5 sobre branco e sobre o fundo da página. O cinza de referência marca o estudo nos gráficos de linha,
-   com 3,54 sobre branco, e também não vira texto. */
+/* Base neutra, sem tom de cor no cinza, para o número ser a única coisa que chama atenção. O botão principal
+   é grafite, com texto branco (17,9 de contraste); o menu lateral é branco, com fio à direita. O turquesa da
+   marca entra só em item ativo, foco, link e gráfico: o turquesa forte tem 5,32 sobre branco e é o único que
+   vira texto. Verde é dinheiro que entra, grafite é o que sai, âmbar é atenção e vermelho é alerta; os quatro
+   passam de 4,5 sobre branco e sobre o fundo da página. O cinza de referência marca o estudo nos gráficos de
+   linha, com 3,54 sobre branco, e não vira texto. */
 @theme {
-  --color-fundo: #f4f6f8;
+  --color-fundo: #f9fafb;
   --color-superficie: #ffffff;
-  --color-lateral: #eef5f8;
-  --color-texto: #14232b;
-  --color-suave: #556570;
-  --color-borda: #dbe2e8;
-  --color-trilho: #e3e8ed;
-  --color-menu: #09303c;
-  --color-menu-texto: #eef5f7;
-  --color-menu-suave: #b8ced6;
-  --color-menu-ativo: #124b5e;
+  --color-lateral: #f9fafb;
+  --color-texto: #101828;
+  --color-suave: #475467;
+  --color-borda: #e4e7ec;
+  --color-trilho: #f2f4f7;
+  --color-menu: #1d2939;
+  --color-menu-texto: #ffffff;
+  --color-menu-suave: #d0d5dd;
+  --color-menu-ativo: #344054;
   --color-destaque: #0a9cb0;
   --color-destaque-forte: #0a7686;
+  --color-destaque-claro: #e6f6f8;
   --color-destaque-lima: #84b625;
   --color-entrada: #2e7d14;
   --color-repasse: #84b625;
   --color-saida: #4b5560;
   --color-atencao: #a65c00;
+  --color-atencao-claro: #fef6ee;
   --color-alerta: #c4271e;
+  --color-alerta-claro: #fef3f2;
   --color-referencia: #7d8a94;
 
   --font-sans: var(--fonte-texto), ui-sans-serif, system-ui, sans-serif;
-  /* O nome font-serif ficou para não mexer em 22 arquivos; a fonte dos títulos é sem serifa. */
-  --font-serif: var(--fonte-titulo), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--fonte-numero), ui-monospace, monospace;
+  /* O nome font-serif ficou para não mexer em 47 arquivos; título e texto usam a mesma Inter. */
+  --font-serif: var(--fonte-texto), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
 
   /* Botão e campo com o canto um pouco menor que o do cartão, para o controle não parecer outro cartão. */
-  --radius-lg: 0.375rem;
+  --radius-lg: 0.5rem;
 }
 
 /* Bloco do relatório: cartão branco sobre o fundo cinza, com fio fino e canto pequeno. A separação vem do
@@ -45,8 +45,8 @@
 @utility secao {
   background: var(--color-superficie);
   border: 1px solid var(--color-borda);
-  border-radius: 0.5rem;
-  box-shadow: 0 1px 2px rgb(20 35 43 / 0.04);
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 2px rgb(16 24 40 / 0.05);
   padding: 1.25rem;
 
   @media (width >= 48rem) {
@@ -65,7 +65,7 @@
 /* Moldura de tabela larga: precisa de borda para a rolagem lateral ter limite visível. */
 @utility quadro {
   border: 1px solid var(--color-borda);
-  border-radius: 0.375rem;
+  border-radius: 0.5rem;
   background: var(--color-superficie);
 }
 
@@ -89,7 +89,7 @@ body {
   h1,
   h2,
   h3 {
-    letter-spacing: -0.015em;
+    letter-spacing: -0.02em;
   }
 
   :focus-visible {

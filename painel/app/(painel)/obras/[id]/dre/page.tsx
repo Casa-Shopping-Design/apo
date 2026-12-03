@@ -54,7 +54,7 @@ export default async function PaginaDreObra({ params }: PageProps<"/obras/[id]/d
       />
       {podeEditar && (
         <p className="print:hidden">
-          <Link href={`/obras/${id}/dre/estudo`} className="text-sm font-semibold underline underline-offset-4 hover:text-menu">
+          <Link href={`/obras/${id}/dre/estudo`} className="text-sm font-medium text-destaque-forte underline decoration-destaque-forte/30 underline-offset-4 hover:decoration-current">
             {dados.dre ? "Editar estudo" : "Cadastrar estudo"}
           </Link>
         </p>
