@@ -47,7 +47,7 @@ function ObraNaoEncontrada() {
     <>
       <h1 className="font-serif text-[28px] font-semibold">{mensagens.obra.naoEncontrada}</h1>
       <p>
-        <Link href="/" className="underline underline-offset-4 hover:text-menu">
+        <Link href="/" className="text-destaque-forte underline decoration-destaque-forte/30 underline-offset-4 hover:decoration-current">
           Voltar para a visão geral
         </Link>
       </p>
@@ -80,7 +80,7 @@ export default async function PaginaObra({ params, searchParams }: PageProps<"/o
   return (
     <>
       <div className="flex flex-col gap-2">
-        <Link href="/" className="text-sm text-suave underline underline-offset-4 hover:text-texto">
+        <Link href="/" className="text-sm text-suave underline decoration-borda underline-offset-4 hover:text-texto hover:decoration-current">
           Visão geral
         </Link>
         <h1 className="font-serif text-[28px] font-semibold">{posicao.obra}</h1>

@@ -43,19 +43,21 @@ describe("paleta APO", () => {
 
   it("os pares de texto e fundo do anexo E dão o contraste calculado à mão", () => {
     const pares: [string, string, number][] = [
-      [tokens.texto, tokens.fundo, 14.85],
-      [tokens.texto, tokens.lateral, 14.6],
-      [tokens.suave, tokens.superficie, 6.03],
-      [tokens.suave, tokens.lateral, 5.47],
-      [tokens.menu, tokens.superficie, 14],
+      [tokens.texto, tokens.fundo, 16.98],
+      [tokens.texto, tokens.lateral, 16.98],
+      [tokens.suave, tokens.superficie, 7.69],
+      [tokens.suave, tokens.lateral, 7.36],
+      [tokens.suave, tokens.trilho, 6.98],
+      [tokens.menu, tokens.superficie, 14.7],
       [tokens.entrada, tokens.superficie, 5.17],
-      [tokens["menu-texto"], tokens.menu, 12.7],
-      [tokens["menu-suave"], tokens.menu, 8.56],
-      [tokens["menu-suave"], tokens["menu-ativo"], 5.85],
-      [tokens.superficie, tokens["menu-ativo"], 9.57],
-      [tokens.alerta, tokens.fundo, 5.3],
-      [tokens.atencao, tokens.fundo, 4.67],
+      [tokens["menu-texto"], tokens.menu, 14.7],
+      [tokens["menu-suave"], tokens.menu, 9.97],
+      [tokens["menu-suave"], tokens["menu-ativo"], 7.1],
+      [tokens.superficie, tokens["menu-ativo"], 10.46],
+      [tokens.alerta, tokens.fundo, 5.5],
+      [tokens.atencao, tokens.fundo, 4.84],
       [tokens["destaque-forte"], tokens.superficie, 5.32],
+      [tokens["destaque-forte"], tokens.trilho, 4.83],
     ];
     for (const [texto, fundo, esperado] of pares) {
       const calculado = contraste(texto, fundo);
@@ -74,7 +76,7 @@ describe("paleta APO", () => {
     const sobreSuperficie = contraste(tokens.referencia, tokens.superficie);
     const sobreLateral = contraste(tokens.referencia, tokens.lateral);
     expect(arredondar(sobreSuperficie)).toBe(3.54);
-    expect(arredondar(sobreLateral)).toBe(3.21);
+    expect(arredondar(sobreLateral)).toBe(3.39);
     expect(Math.min(sobreSuperficie, sobreLateral)).toBeGreaterThanOrEqual(3);
     expect(sobreSuperficie).toBeLessThan(4.5);
   });
@@ -82,7 +84,7 @@ describe("paleta APO", () => {
   it("o turquesa do destaque marca foco e item ativo em qualquer fundo, mas não vira texto", () => {
     const fundos = [tokens.superficie, tokens.fundo, tokens.menu];
     const calculados = fundos.map((fundo) => arredondar(contraste(tokens.destaque, fundo)));
-    expect(calculados).toEqual([3.28, 3.03, 4.26]);
+    expect(calculados).toEqual([3.28, 3.14, 4.48]);
     expect(Math.min(...calculados)).toBeGreaterThanOrEqual(3);
     expect(contraste(tokens.destaque, tokens.superficie)).toBeLessThan(4.5);
   });

@@ -31,7 +31,7 @@ export default async function PaginaEntrar({
         </p>
       )}
       <FormularioEntrar chaveDesafio={lerChaveDesafio()} />
-      <Link href={caminhosSenha.esqueci} className="text-sm text-suave underline underline-offset-4 hover:text-texto">
+      <Link href={caminhosSenha.esqueci} className="text-sm text-suave underline decoration-borda underline-offset-4 hover:text-texto hover:decoration-current">
         Esqueci a senha
       </Link>
     </MolduraAcesso>

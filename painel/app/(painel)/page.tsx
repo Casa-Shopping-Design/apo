@@ -66,7 +66,7 @@ function CaixaEmpresa({ resumo }: { resumo: ResumoEmpresa | undefined }) {
       Caixa e equivalentes <ExplicacaoIndicador chave="caixa_empresa" rotulo="Caixa e equivalentes da empresa" />{" "}
       <span className="font-semibold text-texto tabular-nums">{formatarReal(resumo.caixaEquivalentes)}</span> em{" "}
       {rotuloMes(mesDe(resumo.ultimaCompetencia))}, pela contabilidade.{" "}
-      <Link href={`/empresas/${resumo.empresaId}`} className="underline underline-offset-4 hover:text-menu">
+      <Link href={`/empresas/${resumo.empresaId}`} className="text-destaque-forte underline decoration-destaque-forte/30 underline-offset-4 hover:decoration-current">
         Ver balanço
       </Link>
     </p>
@@ -86,7 +86,7 @@ function MargemObra({ margem, centroCustoId }: { margem: ResumoDre; centroCustoI
         {percentualOuSemBase(margem.margemOperacionalTendencia)}
       </span>{" "}
       na tendência.{" "}
-      <Link href={`/obras/${centroCustoId}/dre`} className="underline underline-offset-4 hover:text-menu">
+      <Link href={`/obras/${centroCustoId}/dre`} className="text-destaque-forte underline decoration-destaque-forte/30 underline-offset-4 hover:decoration-current">
         Ver DRE
       </Link>
     </p>
@@ -108,7 +108,7 @@ function CartaoObra({
   return (
     <article aria-labelledby={`obra-${obra.centro_custo_id}`} className="flex h-full flex-col gap-5 secao">
       <Titulo id={`obra-${obra.centro_custo_id}`} className="font-serif text-xl font-semibold">
-        <Link href={`/obras/${obra.centro_custo_id}`} className="underline underline-offset-4 hover:text-menu">
+        <Link href={`/obras/${obra.centro_custo_id}`} className="underline-offset-4 hover:text-destaque-forte hover:underline">
           {obra.obra}
         </Link>
       </Titulo>
@@ -140,7 +140,7 @@ function CentrosSemMovimento({ centros }: { centros: PosicaoObra[] }) {
       <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {centros.map((centro) => (
           <li key={centro.centro_custo_id}>
-            <Link href={`/obras/${centro.centro_custo_id}`} className="underline underline-offset-4 hover:text-menu">
+            <Link href={`/obras/${centro.centro_custo_id}`} className="text-destaque-forte underline decoration-destaque-forte/30 underline-offset-4 hover:decoration-current">
               {centro.obra}
             </Link>
           </li>

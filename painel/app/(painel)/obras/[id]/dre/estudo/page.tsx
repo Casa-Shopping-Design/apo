@@ -77,7 +77,7 @@ export default async function PaginaEstudoObra({ params, searchParams }: PagePro
         }
       />
       <p>
-        <Link href={`/obras/${id}/dre`} className="text-sm underline underline-offset-4 hover:text-menu">
+        <Link href={`/obras/${id}/dre`} className="text-sm text-destaque-forte underline decoration-destaque-forte/30 underline-offset-4 hover:decoration-current">
           Ver a DRE de viabilidade
         </Link>
       </p>

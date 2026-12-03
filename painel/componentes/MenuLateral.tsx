@@ -9,17 +9,15 @@ import { SeletorCliente } from "@/componentes/SeletorCliente";
 import { mostrarSeletorCliente, type ClienteUsuario } from "@/lib/cliente-ativo";
 import { gruposMenu, itemAtivo } from "@/lib/menu";
 
-// O contorno de foco fica para dentro, senão a borda do menu corta o contorno do item, e claro, porque o
-// contorno escuro do globals.css some no fundo do menu. O ! vence a regra global, que fica fora das camadas.
-const classeFoco = "focus-visible:outline-menu-texto! focus-visible:outline-offset-[-3px]!";
+// O contorno de foco fica para dentro, senão a borda do menu corta o contorno do item. O ! vence a regra global.
+const classeFoco = "focus-visible:outline-offset-[-3px]!";
 
-const classeRodape = `flex min-h-11 w-full items-center px-4 text-menu-suave hover:text-menu-texto hover:underline hover:underline-offset-4 md:px-5 ${classeFoco}`;
+const classeRodape = `flex min-h-10 w-full items-center rounded-md px-3 text-sm text-suave hover:bg-trilho hover:text-texto ${classeFoco}`;
 
 // perfil é o nome mostrado; codigoPerfil é o valor cru que decide os grupos. clientes traz os vínculos vivos:
 // com mais de um, o nome da construtora vira seletor.
 // No celular os itens ficam atrás do botão Menu, para a tela começar pelo conteúdo; a partir de md o menu
-// fica sempre aberto na lateral. O item ativo leva barra turquesa à esquerda, fundo e negrito, para não
-// depender só da cor.
+// fica sempre aberto na lateral. O item ativo leva fundo, negrito e ícone turquesa, para não depender só da cor.
 export function MenuLateral({
   perfil,
   codigoPerfil,
@@ -38,16 +36,16 @@ export function MenuLateral({
   return (
     <nav
       aria-label="Menu principal"
-      className="bg-menu px-4 py-3 text-menu-texto print:hidden md:sticky md:top-0 md:flex md:h-screen md:w-[220px] md:shrink-0 md:flex-col md:overflow-y-auto md:px-0 md:py-6"
+      className="border-b border-borda bg-superficie px-4 py-3 text-texto print:hidden md:sticky md:top-0 md:flex md:h-screen md:w-[240px] md:shrink-0 md:flex-col md:overflow-y-auto md:border-r md:border-b-0 md:px-3 md:py-5"
     >
       <div className="flex items-center justify-between gap-3">
-        <MarcaApo className="text-[18px] md:px-5 md:pb-6" />
+        <MarcaApo className="md:px-3 md:pb-6" />
         <button
           type="button"
           aria-expanded={aberto}
           aria-controls="menu-itens"
           onClick={() => setAberto((estado) => !estado)}
-          className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-3 font-semibold hover:bg-menu-ativo md:hidden ${classeFoco}`}
+          className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-3 font-semibold hover:bg-trilho md:hidden ${classeFoco}`}
         >
           <svg aria-hidden="true" viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M3 5h14M3 10h14M3 15h14" strokeLinecap="round" />
@@ -55,16 +53,16 @@ export function MenuLateral({
           Menu
         </button>
       </div>
-      <div id="menu-itens" className={`${aberto ? "flex" : "hidden"} -mx-4 flex-col pt-3 md:mx-0 md:flex md:flex-1 md:pt-0`}>
+      <div id="menu-itens" className={`${aberto ? "flex" : "hidden"} flex-col pt-3 md:flex md:flex-1 md:pt-0`}>
         <div className="flex flex-col gap-5">
           {gruposMenu(codigoPerfil).map((grupo) => {
             const idTitulo = `menu-grupo-${grupo.chave}`;
             return (
               <div key={grupo.chave}>
-                <p id={idTitulo} className="px-4 pb-1 text-[11px] font-semibold tracking-[0.08em] text-menu-suave uppercase md:px-5">
+                <p id={idTitulo} className="px-3 pb-1 text-xs font-medium text-suave">
                   {grupo.titulo}
                 </p>
-                <ul aria-labelledby={idTitulo} className="flex flex-col">
+                <ul aria-labelledby={idTitulo} className="flex flex-col gap-0.5">
                   {grupo.itens.map((item) => {
                     const ativo = itemAtivo(caminho, item.destino);
                     return (
@@ -73,10 +71,10 @@ export function MenuLateral({
                           href={item.destino}
                           aria-current={ativo ? "page" : undefined}
                           onClick={() => setAberto(false)}
-                          className={`flex min-h-11 items-center gap-3 px-4 md:px-5 ${classeFoco} ${
+                          className={`group flex min-h-10 items-center gap-3 rounded-md px-3 text-[15px] ${classeFoco} ${
                             ativo
-                              ? "bg-menu-ativo font-semibold text-menu-texto shadow-[inset_4px_0_0_var(--color-destaque)]"
-                              : "text-menu-suave hover:bg-menu-ativo hover:text-menu-texto"
+                              ? "bg-trilho font-semibold text-texto [&_svg]:text-destaque-forte"
+                              : "text-suave hover:bg-trilho hover:text-texto"
                           }`}
                         >
                           <IconeMenu nome={item.icone} />
@@ -91,8 +89,8 @@ export function MenuLateral({
           })}
         </div>
         <div className="hidden flex-1 md:block" />
-        <div className="mt-5 border-t border-menu-ativo pt-3">
-          <p className="px-4 pt-1 text-[13px] leading-normal text-menu-suave md:px-5">
+        <div className="mt-5 border-t border-borda pt-3">
+          <p className="px-3 pt-1 pb-2 text-[13px] leading-normal text-suave">
             {perfil}
             {construtora && !comSeletor && (
               <>

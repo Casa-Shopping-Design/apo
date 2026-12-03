@@ -61,7 +61,7 @@ export default async function PaginaRelatorioObra({ params }: PageProps<"/obras/
       <header className="flex flex-col gap-3">
         <Link
           href={`/obras/${id}`}
-          className="w-fit text-sm text-suave underline underline-offset-4 hover:text-texto print:hidden"
+          className="w-fit text-sm text-suave underline decoration-borda underline-offset-4 hover:text-texto hover:decoration-current print:hidden"
         >
           Voltar para a obra
         </Link>

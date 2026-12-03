@@ -23,7 +23,7 @@ export default async function PaginaConfirmarLink({
         <p role="alert" className="text-[15px] leading-relaxed">
           {mensagens.entrar.linkInvalido}
         </p>
-        <Link href={caminhosSenha.esqueci} className="text-sm text-suave underline underline-offset-4 hover:text-texto">
+        <Link href={caminhosSenha.esqueci} className="text-sm text-suave underline decoration-borda underline-offset-4 hover:text-texto hover:decoration-current">
           Pedir outro link
         </Link>
       </MolduraAcesso>

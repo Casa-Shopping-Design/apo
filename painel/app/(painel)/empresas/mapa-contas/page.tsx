@@ -74,7 +74,7 @@ function Paginacao({ filtro, total }: { filtro: FiltroMapa; total: number }) {
   return (
     <nav aria-label="Páginas do plano de contas" className="flex flex-wrap items-center gap-4 text-sm">
       {filtro.pagina > 1 && (
-        <Link href={enderecoMapa(filtro, { pagina: filtro.pagina - 1 })} className="underline underline-offset-4 hover:text-menu">
+        <Link href={enderecoMapa(filtro, { pagina: filtro.pagina - 1 })} className="text-destaque-forte underline decoration-destaque-forte/30 underline-offset-4 hover:decoration-current">
           Página anterior
         </Link>
       )}
@@ -82,7 +82,7 @@ function Paginacao({ filtro, total }: { filtro: FiltroMapa; total: number }) {
         Página {filtro.pagina} de {paginas}
       </span>
       {filtro.pagina < paginas && (
-        <Link href={enderecoMapa(filtro, { pagina: filtro.pagina + 1 })} className="underline underline-offset-4 hover:text-menu">
+        <Link href={enderecoMapa(filtro, { pagina: filtro.pagina + 1 })} className="text-destaque-forte underline decoration-destaque-forte/30 underline-offset-4 hover:decoration-current">
           Próxima página
         </Link>
       )}
@@ -114,7 +114,7 @@ export default async function PaginaMapaContas({ searchParams }: PageProps<"/emp
   return (
     <>
       <header className="flex flex-col gap-2">
-        <Link href="/empresas" className="w-fit text-sm text-suave underline underline-offset-4 hover:text-texto">
+        <Link href="/empresas" className="w-fit text-sm text-suave underline decoration-borda underline-offset-4 hover:text-texto hover:decoration-current">
           Voltar para as empresas
         </Link>
         <h1 className="font-serif text-[28px] font-semibold">{tela}</h1>

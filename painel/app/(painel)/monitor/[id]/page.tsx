@@ -19,7 +19,7 @@ export const metadata: Metadata = { title: "Requisição" };
 const tela = "Detalhe da requisição";
 const celula = "px-3 py-2 align-top";
 const cabecalho = `${celula} border-b border-borda text-left font-medium`;
-const classeLink = "w-fit text-sm underline underline-offset-4 hover:text-menu";
+const classeLink = "w-fit text-sm text-destaque-forte underline decoration-destaque-forte/30 underline-offset-4 hover:decoration-current";
 
 function textoStatus(status: number | null): string {
   return status === null || status === 0 ? "sem resposta" : String(status);

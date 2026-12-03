@@ -5,9 +5,9 @@ export const cores = {
   saida: "#4b5560",
   atencao: "#a65c00",
   superficie: "#ffffff",
-  borda: "#dbe2e8",
-  suave: "#556570",
-  texto: "#14232b",
-  menu: "#09303c",
+  borda: "#e4e7ec",
+  suave: "#475467",
+  texto: "#101828",
+  menu: "#1d2939",
   referencia: "#7d8a94",
 };

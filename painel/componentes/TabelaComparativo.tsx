@@ -149,7 +149,7 @@ export function TabelaComparativo({ linhas }: { linhas: LinhaComparativo[] }) {
                 >
                   <Link
                     href={`/obras/${linha.centro_custo_id}`}
-                    className="font-semibold underline underline-offset-4 hover:text-menu print:no-underline"
+                    className="font-medium text-destaque-forte underline-offset-4 hover:underline print:no-underline"
                   >
                     {linha.obra}
                   </Link>

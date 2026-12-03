@@ -32,7 +32,7 @@ export function AvisoErro({ erro, tentarDeNovo }: { erro: ErroTela; tentarDeNovo
         >
           Tentar de novo
         </button>
-        <Link href="/" className="text-sm underline underline-offset-4 hover:text-menu">
+        <Link href="/" className="text-sm text-destaque-forte underline decoration-destaque-forte/30 underline-offset-4 hover:decoration-current">
           Ir para a visão geral
         </Link>
       </div>
