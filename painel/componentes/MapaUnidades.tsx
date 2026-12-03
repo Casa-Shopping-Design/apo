@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { situacoesAVenda } from "@/lib/unidades-sem-preco";
 import { IndicadorVgv } from "@/componentes/IndicadorVgv";
 import type { ValoresVgv } from "@/lib/consultas/posicao";
 import { formatarData, formatarReal } from "@/lib/formatar";
@@ -18,12 +19,12 @@ import {
 // Fundo claro com texto escuro em todas as situações; cada uma tem também ícone de forma própria
 // e rótulo escrito, porque cor sozinha não identifica a situação (WCAG 1.4.1).
 const estiloSituacao: Record<SituacaoUnidade, { fundo: string; icone: string }> = {
-  disponivel: { fundo: "bg-[#e4efd3] border-entrada", icone: "text-entrada" },
-  reservada: { fundo: "bg-[#f5e6c6] border-atencao", icone: "text-atencao" },
-  proposta: { fundo: "bg-[#d9e8ee] border-[#0b6a8c]", icone: "text-[#0b6a8c]" },
-  vendida: { fundo: "bg-[#e3e6e3] border-saida", icone: "text-saida" },
+  disponivel: { fundo: "bg-[#e2f1d6] border-entrada", icone: "text-entrada" },
+  reservada: { fundo: "bg-[#fde4bf] border-atencao", icone: "text-atencao" },
+  proposta: { fundo: "bg-[#ddf0f3] border-destaque-forte", icone: "text-destaque-forte" },
+  vendida: { fundo: "bg-[#e4e8ec] border-saida", icone: "text-saida" },
   indisponivel: {
-    fundo: "bg-[image:repeating-linear-gradient(135deg,#eef0ee_0_6px,#d5dcd6_6px_8px)] border-suave",
+    fundo: "bg-[image:repeating-linear-gradient(135deg,#eef1f4_0_6px,#d3dae1_6px_8px)] border-suave",
     icone: "text-suave",
   },
 };
@@ -139,7 +140,7 @@ function FiltroSituacao({
   totais: Record<SituacaoUnidade, number>;
 }) {
   const classeOpcao =
-    "flex min-h-11 items-center gap-1.5 rounded-lg border px-3 text-sm focus-visible:outline-3 focus-visible:outline-texto";
+    "flex min-h-11 items-center gap-1.5 rounded-lg border px-3 text-sm focus-visible:outline-3 focus-visible:outline-destaque";
   return (
     <nav aria-label="Filtrar unidades por situação" className="flex flex-col gap-2">
       <p className="text-sm font-medium">Mostrar</p>
@@ -177,7 +178,15 @@ function FiltroSituacao({
   );
 }
 
-function TotaisObra({ totais, vgv }: { totais: Record<SituacaoUnidade, number>; vgv: ValoresVgv | null }) {
+function TotaisObra({
+  totais,
+  vgv,
+  semPreco,
+}: {
+  totais: Record<SituacaoUnidade, number>;
+  vgv: ValoresVgv | null;
+  semPreco: number;
+}) {
   return (
     <section
       aria-labelledby="titulo-totais"
@@ -186,7 +195,7 @@ function TotaisObra({ totais, vgv }: { totais: Record<SituacaoUnidade, number>; 
       <h2 id="titulo-totais" className="font-serif text-xl font-semibold">
         Totais da obra
       </h2>
-      {vgv ? <IndicadorVgv valores={vgv} /> : <p className="text-sm text-suave">VGV sem valor para esta obra.</p>}
+      {vgv ? <IndicadorVgv valores={vgv} semPreco={semPreco} /> : <p className="text-sm text-suave">VGV sem valor para esta obra.</p>}
       <dl className="grid grid-cols-1 gap-x-8 gap-y-1.5 border-t border-borda pt-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-1">
         {situacoesUnidade.map((situacao) => (
           <div key={situacao} className="flex items-center justify-between gap-3">
@@ -219,6 +228,9 @@ export function MapaUnidades({
 }) {
   const grade = montarGrade(unidades);
   const visiveis = filtrarGrade(grade, filtro);
+  const semPreco = unidades.filter(
+    (unidade) => unidade.valor === null && (situacoesAVenda as readonly string[]).includes(unidade.situacao),
+  ).length;
 
   // Em tela larga os totais ficam ao lado da grade e acompanham a rolagem, no lugar da faixa vazia à direita.
   return (
@@ -301,7 +313,7 @@ export function MapaUnidades({
         )}
       </div>
 
-      <TotaisObra totais={grade.totais} vgv={vgv} />
+      <TotaisObra totais={grade.totais} vgv={vgv} semPreco={semPreco} />
     </div>
   );
 }

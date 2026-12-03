@@ -8,7 +8,7 @@ type Propriedades = { centroCustoId: string; aliquota: string; hoje: string; avi
 const estadoInicial: EstadoAliquota = { erro: null, sucesso: null };
 
 const classeCampo =
-  "min-h-11 rounded-lg border border-borda bg-superficie px-3.5 text-[15px] text-texto focus-visible:border-texto";
+  "min-h-11 rounded-lg border border-borda bg-superficie px-3.5 text-[15px] text-texto focus-visible:border-destaque-forte";
 
 // A alíquota entra em percentual, como a construtora fala ("6,32%"); a Server Action converte em fração.
 export function FormularioAliquota({ centroCustoId, aliquota, hoje, aviso }: Propriedades) {

@@ -1,9 +1,9 @@
 import { rotuloMes, type PeriodoEmpresa } from "@/lib/empresa-periodo";
 
 const classeCampo =
-  "min-h-11 rounded-lg border border-borda bg-superficie px-3 text-[15px] text-texto focus-visible:border-texto";
+  "min-h-11 rounded-lg border border-borda bg-superficie px-3 text-[15px] text-texto focus-visible:border-destaque-forte";
 const classeOpcao =
-  "flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-borda bg-superficie px-3 has-checked:border-menu has-checked:bg-menu has-checked:text-menu-texto has-focus-visible:outline-3 has-focus-visible:outline-texto";
+  "flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-borda bg-superficie px-3 has-checked:border-menu has-checked:bg-menu has-checked:text-menu-texto has-focus-visible:outline-3 has-focus-visible:outline-destaque";
 
 const modos = [
   { valor: "acumulado", rotulo: "Acumulado (como na planilha)" },

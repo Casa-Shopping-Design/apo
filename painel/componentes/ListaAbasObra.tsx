@@ -22,7 +22,7 @@ export function ListaAbasObra({ abas }: { abas: AbaObra[] }) {
                 href={aba.destino}
                 aria-current={ativa ? "page" : undefined}
                 className={`-mb-px flex min-h-11 items-center border-b-[3px] px-2.5 text-sm whitespace-nowrap ${
-                  ativa ? "border-menu font-semibold text-texto" : "border-transparent text-suave hover:text-texto"
+                  ativa ? "border-destaque font-semibold text-texto" : "border-transparent text-suave hover:text-texto"
                 }`}
               >
                 {aba.rotulo}

@@ -1,32 +1,62 @@
 import { describe, expect, it } from "vitest";
-import { itemAtivo, itensMenu } from "../lib/menu";
+import { gruposMenu, itemAtivo } from "../lib/menu";
 
-const destinos = (perfil: string | null) => itensMenu(perfil).map((item) => item.destino);
+const resumo = (perfil: string | null) =>
+  gruposMenu(perfil).map((grupo) => [grupo.titulo, grupo.itens.map((item) => item.destino)]);
 
-describe("itensMenu", () => {
-  it("diretor vê Empresas antes do assistente e, no fim, Carga, Monitor e Auditoria", () => {
-    expect(destinos("diretor")).toEqual(["/", "/dre", "/obras", "/unidades", "/empresas", "/assistente", "/carga", "/monitor", "/auditoria"]);
+const destinos = (perfil: string | null) => gruposMenu(perfil).flatMap((grupo) => grupo.itens.map((item) => item.destino));
+
+describe("gruposMenu", () => {
+  it("diretor vê os quatro grupos, com Carga, Monitor e Auditoria na administração", () => {
+    expect(resumo("diretor")).toEqual([
+      ["Obras", ["/", "/dre", "/obras", "/unidades"]],
+      ["Contabilidade", ["/empresas"]],
+      ["Análise", ["/assistente"]],
+      ["Administração", ["/carga", "/monitor", "/auditoria"]],
+    ]);
   });
 
-  it("financeiro vê Carga, mas não Monitor nem Auditoria", () => {
-    expect(destinos("financeiro")).toEqual(["/", "/dre", "/obras", "/unidades", "/empresas", "/assistente", "/carga"]);
+  it("financeiro vê Carga na administração, mas não Monitor nem Auditoria", () => {
+    expect(resumo("financeiro")).toEqual([
+      ["Obras", ["/", "/dre", "/obras", "/unidades"]],
+      ["Contabilidade", ["/empresas"]],
+      ["Análise", ["/assistente"]],
+      ["Administração", ["/carga"]],
+    ]);
   });
 
-  it("leitura vê Empresas e nenhum dos dois itens da carga", () => {
-    expect(destinos("leitura")).toEqual(["/", "/dre", "/obras", "/unidades", "/empresas", "/assistente"]);
+  it("leitura vê a contabilidade e fica sem o grupo da administração", () => {
+    expect(resumo("leitura")).toEqual([
+      ["Obras", ["/", "/dre", "/obras", "/unidades"]],
+      ["Contabilidade", ["/empresas"]],
+      ["Análise", ["/assistente"]],
+    ]);
   });
 
-  it.each(["gerente_obra", "comercial", null])("esconde Empresas, Carga e Monitor de %s e mantém o resto", (perfil) => {
-    expect(destinos(perfil)).toEqual(["/", "/dre", "/obras", "/unidades", "/assistente"]);
+  it.each(["gerente_obra", "comercial", null])("%s fica só com Obras e Análise", (perfil) => {
+    expect(resumo(perfil)).toEqual([
+      ["Obras", ["/", "/dre", "/obras", "/unidades"]],
+      ["Análise", ["/assistente"]],
+    ]);
   });
 
-  it("o operador da plataforma vê só Carga, Monitor e Auditoria, sem dado de negócio", () => {
-    expect(destinos("operador")).toEqual(["/carga", "/monitor", "/auditoria"]);
-    expect(itensMenu("operador").map((item) => item.rotulo)).toEqual(["Carga", "Monitor", "Auditoria"]);
+  it("o operador da plataforma vê só a administração, sem dado de negócio", () => {
+    expect(resumo("operador")).toEqual([["Administração", ["/carga", "/monitor", "/auditoria"]]]);
+    expect(gruposMenu("operador")[0].itens.map((item) => item.rotulo)).toEqual(["Carga", "Monitor", "Auditoria"]);
   });
 
-  it("dá o rótulo Empresas ao item novo", () => {
-    expect(itensMenu("leitura").find((item) => item.destino === "/empresas")?.rotulo).toBe("Empresas");
+  it.each(["diretor", "financeiro", "leitura", "gerente_obra", "operador", null])("%s não recebe grupo vazio", (perfil) => {
+    for (const grupo of gruposMenu(perfil)) expect(grupo.itens.length, grupo.titulo).toBeGreaterThan(0);
+  });
+
+  it("nenhum destino se repete entre grupos", () => {
+    const todos = destinos("diretor");
+    expect(new Set(todos).size).toBe(todos.length);
+  });
+
+  it("chama de Empresas o item da contabilidade", () => {
+    const contabilidade = gruposMenu("leitura").find((grupo) => grupo.chave === "contabilidade");
+    expect(contabilidade?.itens.map((item) => item.rotulo)).toEqual(["Empresas"]);
   });
 });
 

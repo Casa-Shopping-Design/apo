@@ -45,7 +45,7 @@ export function AbasEmpresa({ id, periodo, comConferencia }: { id: string; perio
                 aria-current={ativa ? "page" : undefined}
                 scroll={false}
                 className={`flex min-h-11 items-center border-b-2 px-3 text-[15px] ${
-                  ativa ? "border-menu font-semibold text-texto" : "border-transparent text-suave hover:text-texto"
+                  ativa ? "border-destaque font-semibold text-texto" : "border-transparent text-suave hover:text-texto"
                 }`}
               >
                 {aba.rotulo}

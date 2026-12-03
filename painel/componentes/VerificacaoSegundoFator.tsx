@@ -6,7 +6,7 @@ import { verificarSegundoFator, type EstadoVerificacao } from "@/app/seguranca/s
 const estadoInicial: EstadoVerificacao = { erro: null };
 
 const classeCampo =
-  "min-h-12 rounded-lg border border-borda bg-superficie px-3.5 text-center font-mono text-2xl tracking-[0.4em] text-texto focus-visible:border-texto";
+  "min-h-12 rounded-lg border border-borda bg-superficie px-3.5 text-center font-mono text-2xl tracking-[0.4em] text-texto focus-visible:border-destaque-forte";
 
 export function VerificacaoSegundoFator() {
   const [estado, acao, enviando] = useActionState(verificarSegundoFator, estadoInicial);

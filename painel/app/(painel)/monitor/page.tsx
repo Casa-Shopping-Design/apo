@@ -24,7 +24,7 @@ function Figura({ rotulo, valor, destaque = false }: { rotulo: string; valor: st
   return (
     <div className="flex flex-col gap-1 figura">
       <span className="text-sm text-suave">{rotulo}</span>
-      <span className={`text-2xl font-semibold tabular-nums ${destaque ? "text-alerta" : ""}`}>{valor}</span>
+      <span className={`font-serif text-2xl font-semibold tracking-tight ${destaque ? "text-alerta" : ""}`}>{valor}</span>
     </div>
   );
 }

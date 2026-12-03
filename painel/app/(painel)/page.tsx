@@ -14,11 +14,13 @@ import { buscarCarteira, listarAlertas, type PosicaoCarteira } from "@/lib/consu
 import { buscarResumoCarteira } from "@/lib/consultas/dre";
 import { listarEmpresas } from "@/lib/consultas/empresas";
 import { listarEmpresasDasObras, listarPosicaoObras, type PosicaoObra } from "@/lib/consultas/posicao";
+import { contarUnidadesSemPreco } from "@/lib/consultas/unidades";
 import type { ResumoCarteiraDre } from "@/lib/dre";
 import type { ResumoEmpresa } from "@/lib/empresa";
 import { mesDe, rotuloMes } from "@/lib/empresa-periodo";
 import { formatarReal } from "@/lib/formatar";
 import { mensagens } from "@/lib/mensagens";
+import { somarSemPreco } from "@/lib/unidades-sem-preco";
 import { agruparPorEmpresa, obraComMovimento, type EmpresaCadastro, type EmpresaDaObra } from "@/lib/visao-geral";
 
 export const metadata: Metadata = { title: "Visão geral" };
@@ -31,16 +33,18 @@ async function carregarVisaoGeral(): Promise<{
   resultado: ResumoCarteiraDre | null;
   empresas: { vinculos: EmpresaDaObra[]; empresas: EmpresaCadastro[] } | null;
   contabilidade: ResumoEmpresa[];
+  semPreco: Record<string, number>;
 }> {
-  const [obras, carteira, alertas, resultado, empresas, contabilidade] = await Promise.all([
+  const [obras, carteira, alertas, resultado, empresas, contabilidade, semPreco] = await Promise.all([
     listarPosicaoObras().catch(() => null),
     buscarCarteira().catch(() => null),
     listarAlertas().catch(() => null),
     buscarResumoCarteira().catch(() => null),
     listarEmpresasDasObras().catch(() => null),
     listarEmpresas().catch(() => []),
+    contarUnidadesSemPreco().catch(() => ({})),
   ]);
-  return { obras, carteira, alertas, resultado, empresas, contabilidade };
+  return { obras, carteira, alertas, resultado, empresas, contabilidade, semPreco };
 }
 
 // O caixa da empresa vem do balanço, não dos títulos da obra. Sem balancete carregado, a linha não aparece.
@@ -58,7 +62,15 @@ function CaixaEmpresa({ resumo }: { resumo: ResumoEmpresa | undefined }) {
   );
 }
 
-function CartaoObra({ obra, nivelTitulo }: { obra: PosicaoObra; nivelTitulo: "h2" | "h3" }) {
+function CartaoObra({
+  obra,
+  nivelTitulo,
+  semPreco,
+}: {
+  obra: PosicaoObra;
+  nivelTitulo: "h2" | "h3";
+  semPreco: number;
+}) {
   const Titulo = nivelTitulo;
   return (
     <article aria-labelledby={`obra-${obra.centro_custo_id}`} className="flex h-full flex-col gap-5 secao">
@@ -69,7 +81,7 @@ function CartaoObra({ obra, nivelTitulo }: { obra: PosicaoObra; nivelTitulo: "h2
       </Titulo>
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <div className="sm:col-span-2">
-          <IndicadorVgv valores={obra} />
+          <IndicadorVgv valores={obra} semPreco={semPreco} />
         </div>
         <IndicadoresObra posicao={obra} />
       </div>
@@ -112,7 +124,7 @@ function CentrosSemMovimento({ centros }: { centros: PosicaoObra[] }) {
 export default async function PaginaVisaoGeral() {
   // O operador da plataforma não lê dado de negócio: a tela dele é a de carga.
   if ((await lerAcessoCarga()).operador) redirect("/carga");
-  const { obras, carteira, alertas, resultado, empresas, contabilidade } = await carregarVisaoGeral();
+  const { obras, carteira, alertas, resultado, empresas, contabilidade, semPreco } = await carregarVisaoGeral();
   const resumoPorEmpresa = new Map(contabilidade.map((resumo) => [resumo.empresaId, resumo]));
   const comMovimento = obras?.filter(obraComMovimento) ?? [];
   const semMovimento = obras?.filter((obra) => !obraComMovimento(obra)) ?? [];
@@ -133,7 +145,7 @@ export default async function PaginaVisaoGeral() {
         <>
           {/* Centro de custo zerado não muda soma nenhuma, mas não conta como obra somada. */}
           {carteira && comMovimento.length > 1 && (
-            <FaixaCarteira carteira={{ ...carteira, obras: comMovimento.length }} />
+            <FaixaCarteira carteira={{ ...carteira, obras: comMovimento.length }} semPreco={somarSemPreco(semPreco)} />
           )}
           <SecaoAlertas alertas={alertas} mostrarObra={comMovimento.length > 1} />
           {comMovimento.length === 0 && <p>{mensagens.posicao.semObrasComValor}</p>}
@@ -151,7 +163,7 @@ export default async function PaginaVisaoGeral() {
                   <ul aria-label={`Obras de ${grupo.empresa ?? "empresa não identificada"}`} className={gradeObras}>
                     {grupo.obras.map((obra) => (
                       <li key={obra.centro_custo_id}>
-                        <CartaoObra obra={obra} nivelTitulo="h3" />
+                        <CartaoObra obra={obra} nivelTitulo="h3" semPreco={semPreco[obra.centro_custo_id] ?? 0} />
                       </li>
                     ))}
                   </ul>
@@ -161,7 +173,7 @@ export default async function PaginaVisaoGeral() {
                 <ul aria-label="Obras" className={gradeObras}>
                   {comMovimento.map((obra) => (
                     <li key={obra.centro_custo_id}>
-                      <CartaoObra obra={obra} nivelTitulo="h2" />
+                      <CartaoObra obra={obra} nivelTitulo="h2" semPreco={semPreco[obra.centro_custo_id] ?? 0} />
                     </li>
                   ))}
                 </ul>

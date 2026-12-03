@@ -10,7 +10,7 @@ import {
 } from "@/lib/monitor";
 
 const classeCampo =
-  "min-h-11 rounded-lg border border-borda bg-superficie px-3 text-[15px] text-texto focus-visible:border-texto";
+  "min-h-11 rounded-lg border border-borda bg-superficie px-3 text-[15px] text-texto focus-visible:border-destaque-forte";
 
 function Campo({ id, rotulo, children }: { id: string; rotulo: string; children: React.ReactNode }) {
   return (

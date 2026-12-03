@@ -3,34 +3,60 @@ import { perfilVeEmpresas } from "./empresa";
 import { perfilOperador } from "./supabase/nivel-acesso";
 import { perfilVeAuditoria } from "./trilha-auditoria";
 
-export type ItemMenu = { rotulo: string; destino: string };
+export type NomeIconeMenu =
+  | "visao-geral"
+  | "dre"
+  | "obras"
+  | "unidades"
+  | "empresas"
+  | "assistente"
+  | "carga"
+  | "monitor"
+  | "auditoria";
+
+export type ItemMenu = { rotulo: string; destino: string; icone: NomeIconeMenu };
+
+export type GrupoMenu = { chave: string; titulo: string; itens: ItemMenu[] };
 
 const itensObra: ItemMenu[] = [
-  { rotulo: "Visão geral", destino: "/" },
-  { rotulo: "DRE de viabilidade", destino: "/dre" },
-  { rotulo: "Obras", destino: "/obras" },
-  { rotulo: "Mapa de unidades", destino: "/unidades" },
+  { rotulo: "Visão geral", destino: "/", icone: "visao-geral" },
+  { rotulo: "DRE de viabilidade", destino: "/dre", icone: "dre" },
+  { rotulo: "Obras", destino: "/obras", icone: "obras" },
+  { rotulo: "Mapa de unidades", destino: "/unidades", icone: "unidades" },
 ];
 
-const itemEmpresas: ItemMenu = { rotulo: "Empresas", destino: "/empresas" };
-const itemAssistente: ItemMenu = { rotulo: "Assistente", destino: "/assistente" };
-const itemCarga: ItemMenu = { rotulo: "Carga", destino: "/carga" };
-const itemMonitor: ItemMenu = { rotulo: "Monitor", destino: "/monitor" };
-const itemAuditoria: ItemMenu = { rotulo: "Auditoria", destino: "/auditoria" };
+const itemEmpresas: ItemMenu = { rotulo: "Empresas", destino: "/empresas", icone: "empresas" };
+const itemAssistente: ItemMenu = { rotulo: "Assistente", destino: "/assistente", icone: "assistente" };
+const itemCarga: ItemMenu = { rotulo: "Carga", destino: "/carga", icone: "carga" };
+const itemMonitor: ItemMenu = { rotulo: "Monitor", destino: "/monitor", icone: "monitor" };
+const itemAuditoria: ItemMenu = { rotulo: "Auditoria", destino: "/auditoria", icone: "auditoria" };
+
+// O grupo da contabilidade não se chama Empresas para o título não repetir o único item dele.
+function montarGrupos(perfil: string | null): GrupoMenu[] {
+  if (perfil === perfilOperador) {
+    return [{ chave: "administracao", titulo: "Administração", itens: [itemCarga, itemMonitor, itemAuditoria] }];
+  }
+  return [
+    { chave: "obras", titulo: "Obras", itens: itensObra },
+    { chave: "contabilidade", titulo: "Contabilidade", itens: perfilVeEmpresas(perfil) ? [itemEmpresas] : [] },
+    { chave: "analise", titulo: "Análise", itens: [itemAssistente] },
+    {
+      chave: "administracao",
+      titulo: "Administração",
+      itens: [
+        ...(perfilVeCarga(perfil) ? [itemCarga] : []),
+        ...(perfilVeMonitor(perfil) ? [itemMonitor] : []),
+        ...(perfilVeAuditoria(perfil) ? [itemAuditoria] : []),
+      ],
+    },
+  ];
+}
 
 // perfil é o código cru (diretor, financeiro, leitura, gerente_obra, operador). Esconder o item não protege a
 // rota: cada tela confere o perfil de novo e o RLS filtra as linhas. O operador da plataforma não lê dado de
-// negócio, então para ele o menu tem só a carga, o monitor e a auditoria.
-export function itensMenu(perfil: string | null): ItemMenu[] {
-  if (perfil === perfilOperador) return [itemCarga, itemMonitor, itemAuditoria];
-  return [
-    ...itensObra,
-    ...(perfilVeEmpresas(perfil) ? [itemEmpresas] : []),
-    itemAssistente,
-    ...(perfilVeCarga(perfil) ? [itemCarga] : []),
-    ...(perfilVeMonitor(perfil) ? [itemMonitor] : []),
-    ...(perfilVeAuditoria(perfil) ? [itemAuditoria] : []),
-  ];
+// negócio, então para ele o menu tem só a carga, o monitor e a auditoria. Grupo sem item some.
+export function gruposMenu(perfil: string | null): GrupoMenu[] {
+  return montarGrupos(perfil).filter((grupo) => grupo.itens.length > 0);
 }
 
 export function itemAtivo(caminho: string, destino: string): boolean {

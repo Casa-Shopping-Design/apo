@@ -33,7 +33,7 @@ export function CartaoIndicador({
           {valores.map((item) => (
             <div key={item.rotulo} className="flex flex-wrap items-baseline justify-between gap-x-3">
               <dt className="text-sm text-suave">{item.rotulo}</dt>
-              <dd className="text-lg font-semibold">{formatarReal(item.valor)}</dd>
+              <dd className="font-serif text-lg font-semibold tracking-tight">{formatarReal(item.valor)}</dd>
             </div>
           ))}
         </dl>

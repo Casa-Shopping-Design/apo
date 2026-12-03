@@ -22,7 +22,7 @@ export const metadata: Metadata = { title: "Mapa de contas" };
 const tela = "Mapa de contas";
 
 const classeCampo =
-  "min-h-11 rounded-lg border border-borda bg-superficie px-3 text-[15px] text-texto focus-visible:border-texto";
+  "min-h-11 rounded-lg border border-borda bg-superficie px-3 text-[15px] text-texto focus-visible:border-destaque-forte";
 
 // Quatro leituras em paralelo: a página do plano de contas, o catálogo de linhas do tipo conta, as contas a
 // classificar e os nomes das empresas. A lista de contas a classificar falha sozinha, sem derrubar o mapa.

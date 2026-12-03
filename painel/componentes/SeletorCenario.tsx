@@ -33,7 +33,7 @@ export function SeletorCenario({ mesesAtraso }: { mesesAtraso: number }) {
         {opcoes.map((opcao) => (
           <label
             key={opcao.meses}
-            className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-borda bg-superficie px-3 has-checked:border-menu has-checked:bg-menu has-checked:text-menu-texto has-focus-visible:outline-3 has-focus-visible:outline-texto"
+            className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-borda bg-superficie px-3 has-checked:border-menu has-checked:bg-menu has-checked:text-menu-texto has-focus-visible:outline-3 has-focus-visible:outline-destaque"
           >
             <input
               type="radio"

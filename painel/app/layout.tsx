@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Mono, IBM_Plex_Sans, IBM_Plex_Sans_Condensed } from "next/font/google";
+import { Inter, JetBrains_Mono, Manrope } from "next/font/google";
 import { connection } from "next/server";
 import "./globals.css";
 
 // As fontes são baixadas no build e servidas pelo próprio painel, então a CSP fica em font-src 'self'.
-const fonteTexto = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--fonte-texto" });
-const fonteTitulo = IBM_Plex_Sans_Condensed({ subsets: ["latin"], weight: ["600"], variable: "--fonte-titulo" });
-const fonteNumero = IBM_Plex_Mono({ subsets: ["latin"], weight: ["500"], variable: "--fonte-numero", preload: false });
+// Inter no texto e nas tabelas, porque tem algarismos tabulares e o eixo opsz ajusta o desenho ao tamanho;
+// Manrope nos títulos e nos valores grandes; JetBrains Mono só em código e identificador.
+const fonteTexto = Inter({ subsets: ["latin"], axes: ["opsz"], variable: "--fonte-texto" });
+const fonteTitulo = Manrope({ subsets: ["latin"], variable: "--fonte-titulo" });
+const fonteNumero = JetBrains_Mono({ subsets: ["latin"], weight: "500", variable: "--fonte-numero", preload: false });
 
 export const metadata: Metadata = {
   title: { default: "APO", template: "%s | APO" },
