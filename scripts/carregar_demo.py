@@ -58,6 +58,8 @@ ARQUIVOS_CONTABEIS = {
 }
 ARQUIVO_MAPA_CONTAS = PASTA_CONTABIL / "mapa-contas.json"
 ORIGEM_MAPA_DEMO = "demo"
+# A carga da demo apaga o raw inteiro de cada endpoint antes de gravar; tenant de cliente nunca passa por aqui.
+FINALIDADES_FICTICIAS = ("demo", "teste")
 # marts.ultima_carga so considera a carga feita quando esta etapa termina com sucesso.
 ETAPA_STAGING = "staging"
 MESES_HISTORICO_DEMO = 11
@@ -68,6 +70,17 @@ LINHA_QUE_SEGUE_O_CUSTO = "custo_construcao"
 
 def hash_registro(payload):
     return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+def conferir_tenant_ficticio(conexao, tenant):
+    """Para antes do primeiro delete se o tenant nao existe neste banco ou guarda dado de cliente."""
+    linha = conexao.execute("select finalidade from app.tenant where id = %s", (tenant,)).fetchone()
+    if linha is None:
+        raise SystemExit(f"o tenant {tenant} nao existe neste banco; confira TENANT_DEMO_ID e DATABASE_URL")
+    if linha[0] not in FINALIDADES_FICTICIAS:
+        raise SystemExit(f"o tenant {tenant} tem finalidade {linha[0]}; a carga da demo so grava em tenant de "
+                         "demo ou de teste")
+    conexao.rollback()
 
 
 def abrir_execucao(conexao, tenant, endpoint):
@@ -335,6 +348,7 @@ def gravar_historico_demo(conexao, tenant, estudos):
 def main():
     tenant = os.environ["TENANT_DEMO_ID"]
     with psycopg.connect(os.environ["DATABASE_URL"]) as conexao:
+        conferir_tenant_ficticio(conexao, tenant)
         # Tudo passa pela mesma lista de campos permitidos da carga real antes do raw: nome de
         # comprador e de credor, se vierem no arquivo, não chegam ao banco. Um endpoint que
         # falha interrompe a carga; o staging nao e recarregado pela metade.
