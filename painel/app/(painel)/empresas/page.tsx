@@ -62,18 +62,19 @@ function CartaoEmpresa({ empresa }: { empresa: ResumoEmpresa }) {
       </header>
       {carregada ? (
         <>
-          <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {/* Três valores na casa dos milhões não cabem lado a lado no cartão de meia largura; o que sobra desce de linha. */}
+          <dl className="flex flex-wrap gap-x-8 gap-y-3">
             <div className="flex flex-col gap-1">
               <dt className="text-sm text-suave">Caixa e equivalentes</dt>
-              <dd className="text-lg font-semibold tabular-nums">{valorOuTraco(empresa.caixaEquivalentes)}</dd>
+              <dd className="text-lg font-semibold whitespace-nowrap tabular-nums">{valorOuTraco(empresa.caixaEquivalentes)}</dd>
             </div>
             <div className="flex flex-col gap-1">
               <dt className="text-sm text-suave">Patrimônio líquido</dt>
-              <dd className="text-lg font-semibold tabular-nums">{valorOuTraco(empresa.patrimonioLiquido)}</dd>
+              <dd className="text-lg font-semibold whitespace-nowrap tabular-nums">{valorOuTraco(empresa.patrimonioLiquido)}</dd>
             </div>
             <div className="flex flex-col gap-1">
               <dt className="text-sm text-suave">Lucro líquido</dt>
-              <dd className="text-lg font-semibold tabular-nums">{valorOuTraco(empresa.lucroLiquido)}</dd>
+              <dd className="text-lg font-semibold whitespace-nowrap tabular-nums">{valorOuTraco(empresa.lucroLiquido)}</dd>
             </div>
           </dl>
           <div className="flex flex-wrap items-center gap-3">
