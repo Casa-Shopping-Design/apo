@@ -12,7 +12,7 @@ import { gruposMenu, itemAtivo } from "@/lib/menu";
 // O contorno de foco fica para dentro, senão a borda do menu corta o contorno do item. O ! vence a regra global.
 const classeFoco = "focus-visible:outline-offset-[-3px]!";
 
-const classeRodape = `flex min-h-10 w-full items-center rounded-md px-3 text-sm text-suave hover:bg-trilho hover:text-texto ${classeFoco}`;
+const classeRodape = `flex min-h-11 items-center rounded-md px-3 text-sm text-suave hover:bg-trilho hover:text-texto md:min-h-9 ${classeFoco}`;
 
 // perfil é o nome mostrado; codigoPerfil é o valor cru que decide os grupos. clientes traz os vínculos vivos:
 // com mais de um, o nome da construtora vira seletor.
@@ -36,10 +36,10 @@ export function MenuLateral({
   return (
     <nav
       aria-label="Menu principal"
-      className="border-b border-borda bg-superficie px-4 py-3 text-texto print:hidden md:sticky md:top-0 md:flex md:h-screen md:w-[240px] md:shrink-0 md:flex-col md:overflow-y-auto md:border-r md:border-b-0 md:px-3 md:py-5"
+      className="border-b border-borda bg-superficie px-4 py-3 text-texto print:hidden md:sticky md:top-0 md:flex md:h-screen md:w-[240px] md:shrink-0 md:flex-col md:overflow-y-auto md:border-r md:border-b-0 md:px-3 md:py-4"
     >
       <div className="flex items-center justify-between gap-3">
-        <MarcaApo className="text-[17px] md:px-3 md:pb-6" />
+        <MarcaApo className="text-[17px] md:px-3 md:pb-5" />
         <button
           type="button"
           aria-expanded={aberto}
@@ -54,7 +54,7 @@ export function MenuLateral({
         </button>
       </div>
       <div id="menu-itens" className={`${aberto ? "flex" : "hidden"} flex-col pt-3 md:flex md:flex-1 md:pt-0`}>
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-4">
           {gruposMenu(codigoPerfil).map((grupo) => {
             const idTitulo = `menu-grupo-${grupo.chave}`;
             return (
@@ -71,7 +71,7 @@ export function MenuLateral({
                           href={item.destino}
                           aria-current={ativo ? "page" : undefined}
                           onClick={() => setAberto(false)}
-                          className={`group flex min-h-10 items-center gap-3 rounded-md px-3 text-[15px] ${classeFoco} ${
+                          className={`group flex min-h-11 items-center gap-3 rounded-md px-3 text-[15px] md:min-h-9 ${classeFoco} ${
                             ativo
                               ? "bg-trilho font-semibold text-texto [&_svg]:text-destaque-forte"
                               : "text-suave hover:bg-trilho hover:text-texto"
@@ -89,25 +89,32 @@ export function MenuLateral({
           })}
         </div>
         <div className="hidden flex-1 md:block" />
-        <div className="mt-5 border-t border-borda pt-3">
-          <p className="px-3 pt-1 pb-2 text-[13px] leading-normal text-suave">
-            {perfil}
-            {construtora && !comSeletor && (
-              <>
-                <br />
-                {construtora}
-              </>
-            )}
-          </p>
-          {comSeletor && <SeletorCliente clientes={clientes} classeFoco={classeFoco} />}
-          <Link href="/seguranca/senha" className={classeRodape}>
-            Trocar senha
-          </Link>
-          <form action="/sair" method="post">
-            <button type="submit" className={`cursor-pointer ${classeRodape}`}>
-              Sair
-            </button>
-          </form>
+        {/* Com o seletor, o perfil vai na linha do rótulo Cliente, e Trocar senha e Sair dividem uma linha:
+            assim o menu do diretor com dois clientes cabe numa tela de notebook sem rolagem. */}
+        <div className="mt-4 border-t border-borda pt-3">
+          {comSeletor ? (
+            <SeletorCliente clientes={clientes} classeFoco={classeFoco} perfil={perfil} />
+          ) : (
+            <p className="px-3 pt-1 pb-2 text-[13px] leading-normal text-suave">
+              {perfil}
+              {construtora && (
+                <>
+                  <br />
+                  {construtora}
+                </>
+              )}
+            </p>
+          )}
+          <div className="flex flex-wrap">
+            <Link href="/seguranca/senha" className={classeRodape}>
+              Trocar senha
+            </Link>
+            <form action="/sair" method="post">
+              <button type="submit" className={`cursor-pointer ${classeRodape}`}>
+                Sair
+              </button>
+            </form>
+          </div>
         </div>
       </div>
     </nav>
