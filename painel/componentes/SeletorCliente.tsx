@@ -7,23 +7,31 @@ import type { ClienteUsuario } from "@/lib/cliente-ativo";
 const estadoInicial: EstadoEscolhaCliente = { erro: null };
 
 // Só aparece para quem tem vínculo em mais de um cliente. O cliente ativo vem marcado; trocar manda a
-// Server Action escolher, renovar o JWT e voltar à visão geral. Fica no rodapé do menu escuro: o campo segue
-// claro com o contorno de foco por fora, e o erro vai numa faixa clara porque o vermelho de alerta não tem
-// contraste sobre o petróleo.
-export function SeletorCliente({ clientes, classeFoco }: { clientes: ClienteUsuario[]; classeFoco: string }) {
+// Server Action escolher, renovar o JWT e voltar à visão geral. O perfil fica na mesma linha do rótulo para o
+// rodapé do menu caber em tela baixa.
+export function SeletorCliente({
+  clientes,
+  classeFoco,
+  perfil,
+}: {
+  clientes: ClienteUsuario[];
+  classeFoco: string;
+  perfil: string;
+}) {
   const [estado, acao, enviando] = useActionState(escolherCliente, estadoInicial);
   const atual = clientes.find((cliente) => cliente.atual);
 
   return (
-    <form action={acao} className="flex flex-col gap-2 px-3 pt-1 pb-2" aria-describedby={estado.erro ? "erro-cliente" : undefined}>
-      <label htmlFor="cliente" className="text-[13px] leading-normal text-suave">
-        Cliente
-      </label>
+    <form action={acao} className="flex flex-col gap-1.5 px-3 pt-1 pb-2" aria-describedby={estado.erro ? "erro-cliente" : undefined}>
+      <p className="flex items-baseline justify-between gap-2 text-[13px] leading-normal text-suave">
+        <label htmlFor="cliente">Cliente</label>
+        <span>{perfil}</span>
+      </p>
       <select
         id="cliente"
         name="cliente"
         defaultValue={atual?.id}
-        className="min-h-11 rounded-lg border border-borda bg-superficie px-3 text-[14px] text-texto focus-visible:outline-offset-2!"
+        className="min-h-11 rounded-lg border border-borda bg-superficie px-3 text-[14px] text-texto focus-visible:outline-offset-2! md:min-h-10"
       >
         {clientes.map((cliente) => (
           <option key={cliente.id} value={cliente.id}>
@@ -34,7 +42,7 @@ export function SeletorCliente({ clientes, classeFoco }: { clientes: ClienteUsua
       <button
         type="submit"
         disabled={enviando}
-        className={`flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-borda bg-superficie px-3 text-[14px] font-semibold text-texto hover:bg-trilho disabled:cursor-wait ${classeFoco}`}
+        className={`flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-borda bg-superficie px-3 text-[14px] font-semibold text-texto hover:bg-trilho disabled:cursor-wait md:min-h-9 ${classeFoco}`}
       >
         {enviando ? "Trocando..." : "Trocar de cliente"}
       </button>

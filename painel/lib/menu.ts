@@ -59,6 +59,10 @@ export function gruposMenu(perfil: string | null): GrupoMenu[] {
   return montarGrupos(perfil).filter((grupo) => grupo.itens.length > 0);
 }
 
+// O mapa de uma obra mora em /obras/<id>/unidades, mas a tela é a do Mapa de unidades, que lista as obras.
+const mapaDeUmaObra = /^\/obras\/[^/]+\/unidades(\/|$)/;
+
 export function itemAtivo(caminho: string, destino: string): boolean {
+  if (mapaDeUmaObra.test(caminho)) return destino === "/unidades";
   return destino === "/" ? caminho === "/" : caminho === destino || caminho.startsWith(`${destino}/`);
 }
