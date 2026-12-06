@@ -3,14 +3,13 @@
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { cores } from "@/lib/cores-grafico";
 import type { LinhaVso } from "@/lib/consultas/estoque";
-import { formatarMes, formatarPercentual } from "@/lib/formatar";
+import { formatarInteiro, formatarMes, formatarPercentual } from "@/lib/formatar";
 import { useNoNavegador } from "@/lib/no-navegador";
 
-const inteiro = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
 const celula = "px-3 py-2 text-right tabular-nums";
 
 function formatarDica(valor: unknown, nome: unknown): [string, string] {
-  return [typeof valor === "number" ? inteiro.format(valor) : "sem dado", String(nome)];
+  return [typeof valor === "number" ? formatarInteiro(valor) : "sem dado", String(nome)];
 }
 
 // Barras de vendas e distratos por mês e, embaixo, a mesma série em tabela com o VSO.
@@ -65,10 +64,10 @@ export function GraficoVso({ linhas }: { linhas: LinhaVso[] }) {
             {linhas.map((linha) => (
               <tr key={linha.competencia} className="border-b border-borda">
                 <th scope="row" className="px-3 py-2 text-left font-normal">{formatarMes(linha.competencia)}</th>
-                <td className={celula}>{inteiro.format(linha.vendas)}</td>
-                <td className={celula}>{inteiro.format(linha.distratos)}</td>
-                <td className={celula}>{inteiro.format(linha.vendas_liquidas)}</td>
-                <td className={celula}>{inteiro.format(linha.estoque_inicio_mes)}</td>
+                <td className={celula}>{formatarInteiro(linha.vendas)}</td>
+                <td className={celula}>{formatarInteiro(linha.distratos)}</td>
+                <td className={celula}>{formatarInteiro(linha.vendas_liquidas)}</td>
+                <td className={celula}>{formatarInteiro(linha.estoque_inicio_mes)}</td>
                 <td className={celula}>{linha.vso_pct === null ? "sem estoque" : formatarPercentual(linha.vso_pct)}</td>
               </tr>
             ))}

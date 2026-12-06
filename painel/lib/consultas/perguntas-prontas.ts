@@ -3,12 +3,10 @@ import { criarClienteServidor } from "@/lib/supabase/servidor";
 import { ErroConsulta } from "@/lib/consultas/posicao";
 import { consultasEmpresa } from "@/lib/consultas/perguntas-empresa";
 import { rotuloLinha } from "@/lib/dre";
+import { limiteLinhasConsulta } from "@/lib/validador-sql";
 import { rotulosAlerta, type IdPerguntaPronta } from "@/lib/perguntas-prontas";
 
 export type LinhaResposta = Record<string, string | number | null>;
-
-// Mesmo teto de linhas que o PT-07 vai impor ao SQL gerado.
-export const limiteLinhas = 500;
 
 type Cliente = Awaited<ReturnType<typeof criarClienteServidor>>;
 type ResultadoSupabase = { data: unknown; error: { code: string } | null };
@@ -72,7 +70,7 @@ const consultas: Record<IdPerguntaPronta, ConsultaPergunta> = {
         .gte("competencia", dataIso(hoje.ano, hoje.mes, 1))
         .lte("competencia", dataIso(hoje.ano, hoje.mes + 6, hoje.dia))
         .order("competencia")
-        .limit(limiteLinhas),
+        .limit(limiteLinhasConsulta),
     );
     return incluirNomeObra(supabase, linhas);
   },
@@ -99,7 +97,7 @@ const consultas: Record<IdPerguntaPronta, ConsultaPergunta> = {
         .from("posicao_financeira_obra")
         .select("obra, a_receber_repasse, repasse_atrasado, a_receber_direto, vencido_direto")
         .ilike("obra", "%aurora%")
-        .limit(limiteLinhas),
+        .limit(limiteLinhasConsulta),
     );
   },
 
@@ -110,7 +108,7 @@ const consultas: Record<IdPerguntaPronta, ConsultaPergunta> = {
         .from("posicao_financeira_obra")
         .select("obra, exposicao_maxima")
         .order("exposicao_maxima", { ascending: false })
-        .limit(limiteLinhas),
+        .limit(limiteLinhasConsulta),
     );
   },
 
@@ -122,7 +120,7 @@ const consultas: Record<IdPerguntaPronta, ConsultaPergunta> = {
         .select("obra, custo_orcado, pago, a_pagar, estouro_orcamento")
         .gt("estouro_orcamento", 0)
         .order("estouro_orcamento", { ascending: false })
-        .limit(limiteLinhas),
+        .limit(limiteLinhasConsulta),
     );
   },
 
@@ -136,7 +134,7 @@ const consultas: Record<IdPerguntaPronta, ConsultaPergunta> = {
         .gte("competencia", dataIso(hoje.ano, 1, 1))
         .gt("distratos", 0)
         .order("competencia")
-        .limit(limiteLinhas),
+        .limit(limiteLinhasConsulta),
     );
     const comNome = await incluirNomeObra(supabase, linhas);
     return comNome.sort((a, b) => String(a.competencia).localeCompare(String(b.competencia)) || porObra(a, b));
@@ -149,7 +147,7 @@ const consultas: Record<IdPerguntaPronta, ConsultaPergunta> = {
         .from("estoque_atual")
         .select("centro_custo_id, tipologia, disponiveis, total")
         .order("tipologia")
-        .limit(limiteLinhas),
+        .limit(limiteLinhasConsulta),
     );
     const comNome = await incluirNomeObra(supabase, linhas);
     return comNome.sort((a, b) => porObra(a, b) || String(a.tipologia).localeCompare(String(b.tipologia), "pt-BR"));
@@ -165,7 +163,7 @@ const consultas: Record<IdPerguntaPronta, ConsultaPergunta> = {
         .select("centro_custo_id, unidade, valor, valor_m2, indice_referencia")
         .in("centro_custo_id", ids)
         .eq("unidade", "3Q-0202")
-        .limit(limiteLinhas),
+        .limit(limiteLinhasConsulta),
     );
     return incluirNomeObra(supabase, linhas);
   },
@@ -182,7 +180,7 @@ const consultas: Record<IdPerguntaPronta, ConsultaPergunta> = {
         .eq("situacao", "disponivel")
         .order("tipologia")
         .order("unidade")
-        .limit(limiteLinhas),
+        .limit(limiteLinhasConsulta),
     );
     return incluirNomeObra(supabase, linhas);
   },
@@ -194,7 +192,7 @@ const consultas: Record<IdPerguntaPronta, ConsultaPergunta> = {
         .from("cobertura_orcamento_obra")
         .select("obra, custo_orcado, vgv_contratado, unidades_para_cobrir")
         .ilike("obra", "%parque%")
-        .limit(limiteLinhas),
+        .limit(limiteLinhasConsulta),
     );
   },
 
@@ -205,7 +203,7 @@ const consultas: Record<IdPerguntaPronta, ConsultaPergunta> = {
         .from("posicao_financeira_obra")
         .select("obra, a_receber_repasse, repasse_atrasado")
         .order("a_receber_repasse", { ascending: false })
-        .limit(limiteLinhas),
+        .limit(limiteLinhasConsulta),
     );
   },
 
@@ -216,7 +214,7 @@ const consultas: Record<IdPerguntaPronta, ConsultaPergunta> = {
         .from("posicao_financeira_obra")
         .select("obra, vencido_direto, repasse_atrasado")
         .order("vencido_direto", { ascending: false })
-        .limit(limiteLinhas),
+        .limit(limiteLinhasConsulta),
     );
   },
 
@@ -227,7 +225,7 @@ const consultas: Record<IdPerguntaPronta, ConsultaPergunta> = {
         .from("posicao_financeira_obra")
         .select("obra, estoque_a_vender")
         .order("estoque_a_vender", { ascending: false })
-        .limit(limiteLinhas),
+        .limit(limiteLinhasConsulta),
     );
   },
 
@@ -238,7 +236,7 @@ const consultas: Record<IdPerguntaPronta, ConsultaPergunta> = {
         .from("estoque_obra")
         .select("obra, unidades_estoque, meses_para_vender_estoque, data_entrega, meses_ate_entrega")
         .order("meses_para_vender_estoque", { ascending: false, nullsFirst: true })
-        .limit(limiteLinhas),
+        .limit(limiteLinhasConsulta),
     );
   },
 
@@ -248,7 +246,7 @@ const consultas: Record<IdPerguntaPronta, ConsultaPergunta> = {
         .schema("marts")
         .from("posicao_carteira")
         .select("obras, exposicao_maxima, mes_exposicao_maxima, soma_exposicao_obras")
-        .limit(limiteLinhas),
+        .limit(limiteLinhasConsulta),
     );
   },
 
@@ -260,7 +258,7 @@ const consultas: Record<IdPerguntaPronta, ConsultaPergunta> = {
         .select("obra, tipo")
         .order("obra")
         .order("tipo")
-        .limit(limiteLinhas),
+        .limit(limiteLinhasConsulta),
     );
     // Tipo fora da lista sai nulo, como no case do sql da pergunta.
     const rotulos: Record<string, string> = rotulosAlerta;
@@ -274,7 +272,7 @@ const consultas: Record<IdPerguntaPronta, ConsultaPergunta> = {
         .from("estoque_tipologia")
         .select("centro_custo_id, tipologia, disponiveis, reservadas, propostas, valor_estoque, preco_m2_estoque")
         .order("tipologia")
-        .limit(limiteLinhas),
+        .limit(limiteLinhasConsulta),
     );
     const comNome = await incluirNomeObra(supabase, linhas);
     return comNome.sort((a, b) => porObra(a, b) || String(a.tipologia).localeCompare(String(b.tipologia), "pt-BR"));
@@ -290,7 +288,7 @@ const consultas: Record<IdPerguntaPronta, ConsultaPergunta> = {
         .select("obra, viabilidade, tendencia, desvio, desvio_pct")
         .eq("linha", "lucro_operacional")
         .order("desvio")
-        .limit(limiteLinhas),
+        .limit(limiteLinhasConsulta),
     );
   },
 
@@ -303,7 +301,7 @@ const consultas: Record<IdPerguntaPronta, ConsultaPergunta> = {
         .ilike("obra", "%parque%")
         .eq("linha_de_total", false)
         .eq("desvio_favoravel", false)
-        .limit(limiteLinhas),
+        .limit(limiteLinhasConsulta),
     );
     // O cliente não ordena por abs(); são no máximo onze linhas por obra, ordenadas aqui sem mudar valor.
     return linhas
@@ -319,7 +317,7 @@ const consultas: Record<IdPerguntaPronta, ConsultaPergunta> = {
         .from("dre_resumo_obra")
         .select("obra, margem_operacional_viabilidade, margem_operacional_tendencia, desvio_margem_operacional")
         .order("desvio_margem_operacional")
-        .limit(limiteLinhas),
+        .limit(limiteLinhasConsulta),
     );
   },
 
@@ -331,7 +329,7 @@ const consultas: Record<IdPerguntaPronta, ConsultaPergunta> = {
         .select("obra, apropriado, a_apropriar, a_contratar")
         .eq("linha", "vgv_bruto")
         .order("obra")
-        .limit(limiteLinhas),
+        .limit(limiteLinhasConsulta),
     );
   },
 
@@ -342,7 +340,7 @@ const consultas: Record<IdPerguntaPronta, ConsultaPergunta> = {
         .from("imposto_obra")
         .select("obra, aliquota, imposto_receita_a_apropriar, imposto_vgv_estoque, imposto_a_realizar")
         .order("imposto_a_realizar", { ascending: false })
-        .limit(limiteLinhas),
+        .limit(limiteLinhasConsulta),
     );
   },
 

@@ -41,7 +41,7 @@ const funcoesPermitidas = new Set([
   "round", "trunc", "abs", "ceil", "ceiling", "floor", "sign", "mod", "div", "power", "sqrt",
   "date_trunc", "date_part", "make_date", "age", "now", "to_char", "to_date", "to_number",
   "lower", "upper", "initcap", "btrim", "ltrim", "rtrim", "length", "concat", "concat_ws", "substr",
-  "left", "right", "replace", "lpad", "rpad", "split_part",
+  "left", "right", "replace", "split_part",
   "exists",
 ]);
 

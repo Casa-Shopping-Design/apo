@@ -1,7 +1,6 @@
 import type { EstoqueTipologia } from "@/lib/consultas/estoque";
-import { formatarReal } from "@/lib/formatar";
+import { formatarInteiro, formatarReal } from "@/lib/formatar";
 
-const inteiro = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
 const celula = "px-3 py-2 text-right tabular-nums print:px-1";
 
 function realOuTraco(valor: number | null): string {
@@ -31,11 +30,11 @@ export function TabelaEstoqueTipologia({ linhas }: { linhas: EstoqueTipologia[] 
           {linhas.map((linha) => (
             <tr key={linha.tipologia} className="border-b border-borda">
               <th scope="row" className="px-3 py-2 text-left font-normal print:px-1">{linha.tipologia}</th>
-              <td className={celula}>{inteiro.format(linha.disponiveis)}</td>
-              <td className={celula}>{inteiro.format(linha.reservadas)}</td>
-              <td className={celula}>{inteiro.format(linha.propostas)}</td>
-              <td className={celula}>{inteiro.format(linha.vendidas)}</td>
-              <td className={celula}>{inteiro.format(linha.fora_de_venda)}</td>
+              <td className={celula}>{formatarInteiro(linha.disponiveis)}</td>
+              <td className={celula}>{formatarInteiro(linha.reservadas)}</td>
+              <td className={celula}>{formatarInteiro(linha.propostas)}</td>
+              <td className={celula}>{formatarInteiro(linha.vendidas)}</td>
+              <td className={celula}>{formatarInteiro(linha.fora_de_venda)}</td>
               <td className={celula}>{formatarReal(linha.valor_estoque)}</td>
               <td className={celula}>{realOuTraco(linha.preco_medio_estoque)}</td>
               <td className={celula}>{realOuTraco(linha.preco_m2_estoque)}</td>

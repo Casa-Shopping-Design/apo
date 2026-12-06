@@ -32,7 +32,7 @@ jobs:
           python-version: "3.12"
 
       - name: Dependências
-        run: pip install "psycopg[binary]==3.3.6" "python-dotenv==1.2.3"
+        run: pip install -r scripts/dependencias.txt
 
       # income.json, outcome.json e o balancete contábil ficam fora do git; os geradores têm semente fixa e refazem os mesmos arquivos.
       # A inadimplência sai das parcelas vencidas na data do dia, então é refeita a cada carga.

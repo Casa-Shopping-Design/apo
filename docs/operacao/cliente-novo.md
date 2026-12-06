@@ -75,9 +75,9 @@ python scripts/cadastrar_cliente.py --conta-origem CONTA_ORIGEM --razao-social "
 
 ## 5. Diretor
 
-Não há tela de convite nem de troca de senha. Enquanto não houver, o caminho é este:
+O painel tem a aceitação do convite, a troca de senha e o esqueci a senha, mas não tem tela para convidar. O convite sai do Dashboard:
 
-1. No Dashboard do Supabase de produção, Authentication, Users, Add user, com Auto Confirm e senha provisória de 12 caracteres ou mais, entregue em mãos.
+1. No Dashboard do Supabase de produção, Authentication, Users, Invite user, com o e-mail do diretor. O link leva a `/auth/confirmar`, onde ele define a senha. Sem SMTP próprio configurado, o e-mail pode não chegar; nesse caso, Add user com Auto Confirm e senha provisória de 12 caracteres ou mais, entregue em mãos.
 2. Rodar de novo o cadastro com `--diretor-email EMAIL_DO_DIRETOR`.
 3. No primeiro login, o diretor cadastra o aplicativo de segundo fator. Sem ele, diretor e financeiro não leem nada.
 

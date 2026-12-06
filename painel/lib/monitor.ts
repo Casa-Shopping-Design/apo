@@ -1,7 +1,9 @@
 // Regras puras do monitor de requisições (app.requisicao_registro, migration 0044): leitura do filtro da URL,
 // endereços, leitura das linhas e paginação por chave. Os totais vêm prontos do banco.
 
-import { entreOpcoes, formatoInstante, formatoUuid, lerPeriodo, umValor, type BuscaUrl } from "./periodo-filtro";
+import { formatarInteiro } from "./formatar";
+import { formatoUuid } from "./uuid";
+import { entreOpcoes, formatoInstante, lerPeriodo, umValor, type BuscaUrl } from "./periodo-filtro";
 
 export { hojeSaoPaulo, somarDias } from "./periodo-filtro";
 
@@ -229,12 +231,10 @@ export function formatarInstante(iso: string): string {
   return Number.isNaN(data.getTime()) ? iso : formatoDataHora.format(data).replace(",", "");
 }
 
-const formatoInteiro = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
-
 export function formatarMilissegundos(valor: number | null): string {
-  return valor === null ? "sem tempo" : `${formatoInteiro.format(valor)} ms`;
+  return valor === null ? "sem tempo" : `${formatarInteiro(valor)} ms`;
 }
 
 export function formatarContagem(valor: number): string {
-  return formatoInteiro.format(valor);
+  return formatarInteiro(valor);
 }

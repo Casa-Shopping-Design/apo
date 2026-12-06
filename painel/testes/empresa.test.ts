@@ -11,6 +11,7 @@ import {
   montarGradeMensal,
   nomeExibido,
   perfilEditaMapa,
+  sessaoEditaMapa,
   perfilVeEmpresas,
   recolherFilhaRepetida,
   separarIndicadoresCusto,
@@ -35,6 +36,18 @@ describe("perfis da visão por empresa", () => {
   ])("%s vê empresas: %s; edita o mapa: %s", (perfil, ve, edita) => {
     expect(perfilVeEmpresas(perfil)).toBe(ve);
     expect(perfilEditaMapa(perfil)).toBe(edita);
+  });
+
+  it.each([
+    ["diretor", "aal2", true],
+    ["diretor", "aal1", false],
+    ["financeiro", "aal2", true],
+    ["leitura", "aal2", false],
+    ["gerente_obra", "aal2", false],
+    [null, "aal2", false],
+    ["diretor", null, false],
+  ])("perfil %s com %s grava o mapa: %s", (perfil, aal, grava) => {
+    expect(sessaoEditaMapa(perfil, aal)).toBe(grava);
   });
 
   it("aceita só uuid como id de empresa", () => {

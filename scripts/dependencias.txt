@@ -1,0 +1,4 @@
+# Dependências do carregador e dos scripts. Versão travada; os workflows e o README instalam daqui.
+psycopg[binary]==3.3.6
+python-dotenv==1.2.3
+openpyxl==3.1.5

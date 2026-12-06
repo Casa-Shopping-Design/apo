@@ -1,5 +1,4 @@
 // Regras puras de segundo fator, sem Supabase nem Next, para o proxy, o layout e os testes usarem a mesma decisão.
-export type NivelAcesso = "aal1" | "aal2";
 export type DestinoAcesso = "liberado" | "cadastrar" | "verificar" | "entrar";
 
 export const caminhosAcesso = {

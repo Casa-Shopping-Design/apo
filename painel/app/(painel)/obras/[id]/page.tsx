@@ -1,3 +1,4 @@
+import { formatoUuid } from "@/lib/uuid";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AbasObra } from "@/componentes/AbasObra";
@@ -16,8 +17,6 @@ import { mensagens } from "@/lib/mensagens";
 import { mesCorrente, montarSerieFluxo } from "@/lib/serie-fluxo";
 
 export const metadata: Metadata = { title: "Obra" };
-
-const formatoUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function lerCenario(valor: string | string[] | undefined): MesesAtraso {
   const meses = Number(Array.isArray(valor) ? valor[0] : valor);

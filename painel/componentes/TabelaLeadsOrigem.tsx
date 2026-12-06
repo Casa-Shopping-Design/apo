@@ -2,9 +2,8 @@
 
 import { useState } from "react";
 import type { LinhaLeadOrigem } from "@/lib/consultas/resumo-origem";
-import { formatarPercentual } from "@/lib/formatar";
+import { formatarInteiro, formatarPercentual } from "@/lib/formatar";
 
-const inteiro = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
 const celula = "px-3 py-2 text-right tabular-nums";
 const linhasVisiveis = 10;
 
@@ -37,14 +36,14 @@ export function TabelaLeadsOrigem({ linhas }: { linhas: LinhaLeadOrigem[] }) {
             >
               <th scope="row" className="px-3 py-2 text-left font-normal">{linha.origem}</th>
               <td className="px-3 py-2 text-left">{linha.midia}</td>
-              <td className={celula}>{inteiro.format(linha.leads)}</td>
-              <td className={celula}>{inteiro.format(linha.leads_descartados)}</td>
+              <td className={celula}>{formatarInteiro(linha.leads)}</td>
+              <td className={celula}>{formatarInteiro(linha.leads_descartados)}</td>
               <td className={celula}>{linha.pct_descartados === null ? "sem base" : formatarPercentual(linha.pct_descartados)}</td>
               <td className="px-3 py-2 text-left">
                 {linha.motivo_principal_descarte === null ? (
                   <span className="text-suave">{linha.leads_descartados === 0 ? "nenhum descarte" : "sem motivo informado"}</span>
                 ) : (
-                  `${linha.motivo_principal_descarte} (${inteiro.format(linha.leads_motivo_principal ?? 0)})`
+                  `${linha.motivo_principal_descarte} (${formatarInteiro(linha.leads_motivo_principal ?? 0)})`
                 )}
               </td>
             </tr>
@@ -53,8 +52,8 @@ export function TabelaLeadsOrigem({ linhas }: { linhas: LinhaLeadOrigem[] }) {
         <tfoot>
           <tr className="font-semibold">
             <th scope="row" colSpan={2} className="px-3 py-2 text-left">Total</th>
-            <td className={celula}>{inteiro.format(total)}</td>
-            <td className={celula}>{inteiro.format(descartados)}</td>
+            <td className={celula}>{formatarInteiro(total)}</td>
+            <td className={celula}>{formatarInteiro(descartados)}</td>
             <td className={celula}>{total > 0 ? formatarPercentual(descartados / total) : "sem base"}</td>
             <td />
           </tr>

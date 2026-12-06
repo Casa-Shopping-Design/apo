@@ -36,7 +36,7 @@ jobs:
           python-version: "3.12"
 
       - name: Dependências
-        run: pip install "psycopg[binary]==3.3.6" "python-dotenv==1.2.3"
+        run: pip install -r scripts/dependencias.txt
 
       - name: Expira, agenda, reserva e limpa
         id: controlar
@@ -70,7 +70,7 @@ jobs:
           python-version: "3.12"
 
       - name: Dependências
-        run: pip install "psycopg[binary]==3.3.6" "python-dotenv==1.2.3"
+        run: pip install -r scripts/dependencias.txt
 
       - name: Carga do ERP
         env:
@@ -83,7 +83,9 @@ jobs:
           ORIGEM_CLIENT_ID: ${{ secrets.ORIGEM_CLIENT_ID }}
           ORIGEM_CLIENT_SECRET: ${{ secrets.ORIGEM_CLIENT_SECRET }}
           ORIGEM_CAMINHO_BULK: ${{ vars.ORIGEM_CAMINHO_BULK }}
-        run: python scripts/carregar_origem.py --tenant "${{ matrix.tenant }}" --pedido "${{ matrix.pedido }}"
+          TENANT: ${{ matrix.tenant }}
+          PEDIDO: ${{ matrix.pedido }}
+        run: python scripts/carregar_origem.py --tenant "$TENANT" --pedido "$PEDIDO"
 
       # Sem CRM_URL_BASE no Environment o passo responde "nada a carregar" e sai com 0.
       - name: Carga do CRM
@@ -94,11 +96,14 @@ jobs:
           CRM_EMAIL: ${{ secrets.CRM_EMAIL }}
           CRM_TOKEN: ${{ secrets.CRM_TOKEN }}
           CRM_LIMITE_POR_MINUTO: ${{ vars.CRM_LIMITE_POR_MINUTO }}
-        run: python scripts/carregar_crm.py --tenant "${{ matrix.tenant }}" --pedido "${{ matrix.pedido }}"
+          TENANT: ${{ matrix.tenant }}
+          PEDIDO: ${{ matrix.pedido }}
+        run: python scripts/carregar_crm.py --tenant "$TENANT" --pedido "$PEDIDO"
 
       # O carregador fecha o pedido; se o processo morreu antes disso, fecha aqui para liberar a vaga.
       - name: Fecha o pedido se ficou aberto
         if: always()
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: python scripts/controlar_cargas.py --encerrar-pedido "${{ matrix.pedido }}" --motivo "job terminou sem fechar o pedido"
+          PEDIDO: ${{ matrix.pedido }}
+        run: python scripts/controlar_cargas.py --encerrar-pedido "$PEDIDO" --motivo "job terminou sem fechar o pedido"

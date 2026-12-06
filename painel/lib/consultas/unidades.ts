@@ -1,3 +1,4 @@
+import { idValido } from "@/lib/uuid";
 import "server-only";
 import { criarClienteServidor } from "@/lib/supabase/servidor";
 import { ErroConsulta, type ValoresVgv } from "@/lib/consultas/posicao";
@@ -6,11 +7,9 @@ import { contarSemPrecoPorObra, situacoesAVenda } from "@/lib/unidades-sem-preco
 
 export type ObraResumo = { id: string; nome: string };
 
-const formatoUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 // Endereço com id malformado não chega ao banco; para o usuário é o mesmo que obra sem permissão.
 export function idObraValido(id: string): boolean {
-  return formatoUuid.test(id);
+  return idValido(id);
 }
 
 export async function listarObras(): Promise<ObraResumo[]> {

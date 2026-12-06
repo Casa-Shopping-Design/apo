@@ -1,11 +1,11 @@
 // Lê os formulários do estudo e da alíquota antes da chamada ao banco. Regra pura, sem Supabase nem Next:
 // a Server Action só passa o FormData e recebe os valores prontos ou a recusa.
+import { idValido } from "./uuid";
 import { linhasDigitaveis, type LinhaDigitavel } from "./dre";
 import { lerAliquotaDigitada, lerNumeroDigitado } from "./numero-digitado";
 
 export const tamanhoMaximoDescricao = 120;
 
-const formatoUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const formatoDataIso = /^\d{4}-\d{2}-\d{2}$/;
 
 export type EstudoDigitado = {
@@ -25,7 +25,7 @@ export function hojeEmBrasilia(): string {
 }
 
 export function lerIdObraDigitado(valor: unknown): string | null {
-  return typeof valor === "string" && formatoUuid.test(valor) ? valor.toLowerCase() : null;
+  return idValido(valor) ? valor.toLowerCase() : null;
 }
 
 // Aceita só o formato do input type="date" e recusa data que não existe ou que está no futuro.

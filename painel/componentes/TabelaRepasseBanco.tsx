@@ -1,8 +1,6 @@
 import type { RepasseBanco } from "@/lib/consultas/repasse-banco";
-import { formatarReal } from "@/lib/formatar";
+import { formatarInteiro, formatarReal, formatarUmaCasa } from "@/lib/formatar";
 
-const inteiro = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
-const umaCasa = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const celula = "px-3 py-2 text-right tabular-nums align-top";
 
 // Destaca o banco cujo prazo passa a média da obra em mais de 50%.
@@ -14,7 +12,7 @@ function ValorEQuantidade({ valor, quantidade, alerta }: { valor: number; quanti
     <>
       <span className={`block ${alerta ? "font-semibold text-alerta" : ""}`}>{formatarReal(valor)}</span>
       <span className="block text-xs text-suave">
-        {inteiro.format(quantidade)} {quantidade === 1 ? "contrato" : "contratos"}
+        {formatarInteiro(quantidade)} {quantidade === 1 ? "contrato" : "contratos"}
       </span>
     </>
   );
@@ -24,7 +22,7 @@ function Prazo({ dias, lento }: { dias: number | null; lento: boolean }) {
   if (dias === null) return <span className="text-suave">sem liberação</span>;
   return (
     <span className={lento ? "font-semibold text-alerta" : ""}>
-      {umaCasa.format(dias)} dias
+      {formatarUmaCasa(dias)} dias
       {lento && <span className="block text-xs font-normal">acima da média da obra</span>}
     </span>
   );
@@ -55,7 +53,7 @@ export function TabelaRepasseBanco({ linhas, diasMediosObra }: { linhas: Repasse
             return (
               <tr key={linha.banco} className="border-b border-borda last:border-b-0">
                 <th scope="row" className="px-3 py-2 text-left align-top font-semibold">{linha.banco}</th>
-                <td className={celula}>{inteiro.format(linha.contratos_com_repasse)}</td>
+                <td className={celula}>{formatarInteiro(linha.contratos_com_repasse)}</td>
                 <td className={celula}>
                   <ValorEQuantidade valor={linha.valor_em_analise} quantidade={linha.repasses_em_analise} />
                 </td>

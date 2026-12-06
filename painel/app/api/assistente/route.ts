@@ -1,3 +1,4 @@
+import { formatoUuid } from "@/lib/uuid";
 import {
   concluirPergunta,
   executarConsultaValidada,
@@ -16,7 +17,6 @@ import { criarClienteServidor } from "@/lib/supabase/servidor";
 import { lerNivelSessao } from "@/lib/supabase/sessao";
 import { validarSql } from "@/lib/validador-sql";
 
-const formatoUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const tamanhoMinimo = 3;
 const tamanhoMaximo = 500;
 
@@ -147,9 +147,11 @@ async function responderPergunta(
   const { data: dadosToken } = await supabase.auth.getClaims();
   const appMetadata = dadosToken?.claims?.app_metadata as { tenant_id?: string } | undefined;
   campos.tenant_id = appMetadata?.tenant_id ?? null;
-  // Perfil cru do claim ou de app.perfil_atual, nunca o nome de exibição: é ele que escolhe o catálogo do
-  // prompt e do validador. Sem perfil lido, o catálogo fica sem as views restritas.
-  const perfil = nivel.perfilLido ? nivel.perfil : null;
+  // Perfil cru de app.perfil_atual, nunca o claim nem o nome de exibição: é ele que escolhe o catálogo do
+  // prompt e do validador, e o claim de quem foi rebaixado vale até o token vencer. Sem perfil lido, o
+  // catálogo fica sem as views restritas.
+  const { data: perfilBanco } = await supabase.schema("app").rpc("perfil_atual");
+  const perfil = typeof perfilBanco === "string" ? perfilBanco : null;
   const diretor = perfil === "diretor";
 
   // Sem tenant a reserva da pergunta não grava, e pergunta sem registro não conta no limite:
