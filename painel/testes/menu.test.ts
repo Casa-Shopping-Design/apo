@@ -68,6 +68,15 @@ describe("itemAtivo", () => {
     expect(itemAtivo("/empresas-antigas", "/empresas")).toBe(false);
   });
 
+  it("no mapa de uma obra marca Mapa de unidades, não Obras", () => {
+    const mapa = "/obras/9b7c05d2-fd63-49a3-b350-217ed6d1ebe9/unidades";
+    expect(itemAtivo(mapa, "/unidades")).toBe(true);
+    expect(itemAtivo(mapa, "/obras")).toBe(false);
+    expect(itemAtivo("/obras/9b7c05d2-fd63-49a3-b350-217ed6d1ebe9", "/obras")).toBe(true);
+    expect(itemAtivo("/obras/9b7c05d2-fd63-49a3-b350-217ed6d1ebe9/estoque", "/obras")).toBe(true);
+    expect(itemAtivo("/obras/9b7c05d2-fd63-49a3-b350-217ed6d1ebe9/estoque", "/unidades")).toBe(false);
+  });
+
   it("marca a visão geral só na raiz", () => {
     expect(itemAtivo("/", "/")).toBe(true);
     expect(itemAtivo("/obras", "/")).toBe(false);
