@@ -46,7 +46,7 @@ export async function proxy(request: NextRequest) {
     return resposta;
   }
 
-  const sessao = await renovarSessao(request);
+  const sessao = await renovarSessao(request, caminho === "/entrar");
   const destino = decidirDestino({ ...sessao, caminho });
 
   let resposta: NextResponse;
