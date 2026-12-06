@@ -14,7 +14,12 @@ export type EventoSessao =
   | "segundo_fator_recusado";
 
 // Códigos curtos do login que falhou; o texto do Auth nunca vai para o banco.
-export type MotivoEntradaRecusada = "credenciais_invalidas" | "muitas_tentativas" | "desafio_recusado" | "indisponivel";
+export type MotivoEntradaRecusada =
+  | "credenciais_invalidas"
+  | "conta_bloqueada"
+  | "muitas_tentativas"
+  | "desafio_recusado"
+  | "indisponivel";
 
 type ClienteServidor = Awaited<ReturnType<typeof criarClienteServidor>>;
 
@@ -28,6 +33,8 @@ export function hmacEmail(email: string, segredo: string | undefined = process.e
 
 export function motivoDaRecusa(erro: { code?: string; status?: number }): MotivoEntradaRecusada {
   if (erro.code === "invalid_credentials") return "credenciais_invalidas";
+  // banned_until, gravado pelo bloqueio da tela de usuários (0071).
+  if (erro.code === "user_banned") return "conta_bloqueada";
   if (erro.code === "captcha_failed") return "desafio_recusado";
   if (erro.status === 429) return "muitas_tentativas";
   return "indisponivel";

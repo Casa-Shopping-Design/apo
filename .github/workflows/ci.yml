@@ -113,6 +113,8 @@ jobs:
             echo "DATABASE_URL=$DB_URL"
             echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
             echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY"
+            # Só o servidor do painel lê, para o convite da tela de usuários (lib/supabase/administrador.ts).
+            echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
             echo "E2E_EMAIL_DIRETOR=diretor.e2e@teste.invalid"
             echo "E2E_SENHA_DIRETOR=$senha_diretor"
             echo "E2E_EMAIL_GERENTE=gerente.e2e@teste.invalid"

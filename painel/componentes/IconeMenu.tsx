@@ -11,6 +11,7 @@ const tracos: Record<NomeIconeMenu, string> = {
   carga: "M10 2.5v10 M6 8.5l4 4 4-4 M3 13.5v3.5h14v-3.5",
   monitor: "M2 10.5h4l2-5 4 9 2-4h4",
   auditoria: "M13.5 8.5a5 5 0 1 1-10 0 5 5 0 0 1 10 0z M12 12l5 5",
+  usuarios: "M10 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M4 17c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5",
 };
 
 export function IconeMenu({ nome }: { nome: NomeIconeMenu }) {

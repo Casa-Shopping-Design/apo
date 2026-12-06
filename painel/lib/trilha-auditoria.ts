@@ -22,6 +22,8 @@ const rotulosEvento = {
   vinculo_removido: "Acesso removido",
   obra_vinculada: "Obra liberada",
   obra_desvinculada: "Obra retirada",
+  conta_bloqueada: "Conta bloqueada",
+  conta_reativada: "Conta reativada",
   credencial_alterada: "Credencial do ERP alterada",
   exportacao: "Exportação",
   tenant_suspenso: "Cliente suspenso",

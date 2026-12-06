@@ -34,6 +34,10 @@ Todas passam por `comRegistroAcao`, que deixa uma linha no monitor.
 | `gravarMapaContas` | `app/(painel)/empresas/mapa-contas/acoes.ts` | Mapa de contas | Diretor ou financeiro, aal2 | `app.gravar_mapa_conta_linha` |
 | `salvarEstudo`, `salvarAliquota` | `app/(painel)/obras/[id]/dre/estudo/acoes.ts` | Estudo de viabilidade | Diretor ou financeiro, aal2 | `app.gravar_viabilidade`, `app.gravar_aliquota_imposto` |
 | `encerrarSessoes` | `app/(painel)/auditoria/acoes.ts` | Sessões ativas | Diretor ou operador administrador, aal2 | `app.encerrar_sessoes` |
+| `convidarUsuario` | `app/(painel)/usuarios/acoes.ts` | `/usuarios` | `getUser`, diretor, aal2; o banco grava o convite antes do Auth admin | `app.convidar_usuario`; e-mail de criação de senha pelo `inviteUserByEmail` com a chave de serviço (`lib/supabase/administrador.ts`) |
+| `cancelarConvite` | `app/(painel)/usuarios/acoes.ts` | `/usuarios` | `getUser`, diretor, aal2 | `app.cancelar_convite` |
+| `responderConvite` | `app/(painel)/convites/acoes.ts` | faixa do layout do painel | `getUser`; o banco confere o e-mail confirmado de quem chama | `app.responder_convite`, depois `app.escolher_tenant` e `refreshSession` |
+| `alterarPerfil`, `liberarObra`, `alterarSituacao` | `app/(painel)/usuarios/acoes.ts` | `/usuarios` | `getUser`, diretor, aal2 | `app.alterar_perfil_usuario`, `liberar_obra_usuario`, `alterar_situacao_usuario` |
 | `entrar` | `app/entrar/acoes.ts` | Login | Pública; Turnstile quando a chave do site existe | Auth e registro de entrada |
 | `pedirLinkSenha` | `app/esqueci-senha/acoes.ts` | Esqueci a senha | Pública; mesma resposta com ou sem conta | E-mail do Auth |
 | `confirmarLink` | `app/auth/confirmar/acoes.ts` | Convite e recuperação | Valida o `token_hash` no clique | `verifyOtp` |
@@ -58,6 +62,7 @@ Toda tela de `(painel)` passa pelo `layout.tsx`, que exige login e aal2 para que
 | `/assistente` | RLS; perguntas prontas por perfil | Catálogo de `painel/lib/catalogo-views.ts` |
 | `/carga` | Diretor, financeiro ou operador | `app.carga_pedido` |
 | `/monitor`, `/auditoria` | Diretor ou operador | Funções de registro e auditoria |
+| `/usuarios` | Diretor, aal2 | `app.listar_usuarios_cliente`, `app.centro_custo` |
 | `/entrar`, `/esqueci-senha`, `/auth/confirmar`, `/manutencao` | Públicas | Auth |
 | `/seguranca/senha`, `/seguranca/segundo-fator/*` | Login, sem barreira de aal | Auth MFA |
 
@@ -85,12 +90,13 @@ Abertas ao usuário logado, todas conferindo usuário, perfil e aal dentro delas
 - Carga: `app.pedir_carga`, `cancelar_pedido`.
 - Assistente: `app.reservar_pergunta`, `concluir_pergunta` (custo assinado desde a 0070), `sql_das_perguntas` e `marts.executar_consulta` (invoker, somente leitura, 8 s).
 - Escrita de parâmetros: `app.gravar_viabilidade`, `gravar_aliquota_imposto`, `gravar_mapa_conta_linha`.
+- Usuários do cliente (0071): `app.listar_usuarios_cliente`, `convidar_usuario`, `cancelar_convite`, `alterar_perfil_usuario`, `liberar_obra_usuario`, `alterar_situacao_usuario`. Só o diretor com vínculo próprio no cliente ativo, em aal2; a janela de suporte não conta. `listar_meus_convites` e `responder_convite` servem a quem foi convidado, pelo e-mail confirmado da sessão; o vínculo só nasce no aceite.
 - Registro e auditoria: `app.registrar_entrada`, `registrar_evento_sessao`, `registrar_requisicao_painel`, `registrar_exportacao_auditoria`, `encerrar_sessoes`, `listar_auditoria`, `listar_requisicoes`, `detalhar_requisicao`, `resumo_requisicoes`, `listar_pessoas_auditoria`, `listar_sessoes_ativas`, `prazo_retencao`.
 - Cálculo: `marts.fluxo_caixa_cenario`, `simular_venda_estoque`, `resumo_venda_estoque`, `demonstrativo_contabil`, `balanco`, `dfc`, `dre_societaria`, `custo_incorrido`.
 
 Liberadas ao usuário logado e ainda sem tela: `app.pedir_acesso_suporte`, `responder_acesso_suporte`, `encerrar_acesso_suporte` (0048), `app.gravar_vinculo_contabil_obra` (0063), `app.sql_da_pergunta` (0020) e `marts.fontes_usos` (0038).
 
-Fechadas para os papéis da API, chamadas só pelo carregador com `DATABASE_URL` ou por gatilho: as funções de fila de carga, `staging.recarregar*`, `staging.mascarar_*`, `app.excluir_tenant`, `app.limites_assistente` e o gancho `app.claims_jwt`, que só o Auth executa.
+Fechadas para os papéis da API, chamadas só pelo carregador com `DATABASE_URL` ou por gatilho: as funções de fila de carga, `staging.recarregar*`, `staging.mascarar_*`, `app.excluir_tenant`, `app.limites_assistente`, as funções internas da 0071 (`diretor_do_cliente`, `travar_usuarios_cliente`, `perfil_no_cliente`, `sobra_diretor`) e o gancho `app.claims_jwt`, que só o Auth executa.
 
 ## 6. Workflows
 
