@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it } from "vitest";
-import { lerNivelSessao } from "../lib/supabase/sessao";
+import { conferirSessaoNoAuth, lerNivelSessao } from "../lib/supabase/sessao";
 
 const idUsuario = "5f0c2a52-8e0b-4f0e-9d7c-2b1b4a6f3c11";
 
@@ -186,5 +186,21 @@ describe("lerNivelSessao sem usuário", () => {
     const nivel = await lerNivelSessao(clienteSimulado());
     expect(nivel).toEqual({ usuarioId: null, perfil: null, perfilLido: true, exigeSegundoFator: null, aal: null, temFator: false });
     expect(banco.consultas).toBe(0);
+  });
+});
+
+describe("conferirSessaoNoAuth", () => {
+  const cookies = ["sb-local-auth-token.0", "sb-local-auth-token.1", "sb-local-auth-token-code-verifier", "cliente_ativo"];
+  const clienteAuth = (resposta: { data: { user: { id: string } | null }; error: { code: string } | null }) =>
+    ({ auth: { getUser: async () => resposta } }) as unknown as SupabaseClient;
+
+  it("mantém a sessão que o Auth confirma", async () => {
+    expect(await conferirSessaoNoAuth(clienteAuth({ data: { user: { id: idUsuario } }, error: null }), cookies)).toBeNull();
+  });
+
+  it("apaga só os cookies da sessão de quem o Auth recusa, como a conta bloqueada", async () => {
+    const apagados = await conferirSessaoNoAuth(clienteAuth({ data: { user: null }, error: { code: "user_banned" } }), cookies);
+    expect(apagados?.map((cookie) => cookie.name)).toEqual(cookies.slice(0, 3));
+    expect(apagados?.every((cookie) => cookie.value === "" && cookie.options?.maxAge === 0)).toBe(true);
   });
 });

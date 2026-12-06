@@ -75,9 +75,23 @@ async function temFatorVerificado(supabase: SupabaseClient): Promise<boolean> {
   return data.totp.length > 0;
 }
 
+// Cookies da sessão do Auth: o token, os pedaços .0, .1 quando ele é grande e o verificador do PKCE.
+const padraoCookieSessao = /^sb-.+-auth-token(-code-verifier)?(\.\d+)?$/;
+
+// getClaims só confere a assinatura, e o JWT de quem foi bloqueado ou excluído segue válido até vencer. Na
+// entrada o proxy pergunta ao Auth antes de mandar a pessoa ao painel; sem isso o layout, que usa getUser,
+// devolve para /entrar e o proxy para /, em laço. Recusada, a sessão sai dos cookies e a tela de entrada abre.
+export async function conferirSessaoNoAuth(supabase: SupabaseClient, nomesCookies: string[]): Promise<CookieRenovado[] | null> {
+  const { data, error } = await supabase.auth.getUser();
+  if (!error && data.user) return null;
+  return nomesCookies
+    .filter((nome) => padraoCookieSessao.test(nome))
+    .map((name) => ({ name, value: "", options: { ...opcoesCookieSessao, maxAge: 0 } }));
+}
+
 // Renova o token vencido antes de a página renderizar. getClaims valida a assinatura do JWT;
 // aqui só decide redirecionamento, a autorização de dado fica no RLS e em cada rota.
-export async function renovarSessao(request: NextRequest): Promise<SessaoRenovada> {
+export async function renovarSessao(request: NextRequest, conferirNoAuth = false): Promise<SessaoRenovada> {
   const { url, chavePublica } = lerConfiguracaoSupabase();
   const sessao: SessaoRenovada = {
     usuarioId: null,
@@ -103,6 +117,13 @@ export async function renovarSessao(request: NextRequest): Promise<SessaoRenovad
   });
 
   Object.assign(sessao, await lerNivelSessao(supabase));
+  if (conferirNoAuth && sessao.usuarioId) {
+    const cookiesApagados = await conferirSessaoNoAuth(supabase, request.cookies.getAll().map((cookie) => cookie.name));
+    if (cookiesApagados) {
+      Object.assign(sessao, { usuarioId: null, perfil: null, exigeSegundoFator: null, aal: null, temFator: false });
+      sessao.cookiesRenovados = cookiesApagados;
+    }
+  }
   return sessao;
 }
 
