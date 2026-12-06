@@ -13,6 +13,8 @@ test("esqueci a senha manda o link, o link só vale no clique e a senha nova ent
   const desde = Date.now() - 1_000;
   await page.goto("/entrar");
   await page.getByRole("link", { name: "Esqueci a senha" }).click();
+  // A entrada também tem um campo E-mail: sem esperar a página nova, o preenchimento cai na tela velha.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Esqueci a senha");
   await page.getByLabel("E-mail").fill(email);
   await page.getByRole("button", { name: "Mandar link" }).click();
   await expect(page.getByRole("status")).toContainText("Se este e-mail tiver acesso ao painel");
