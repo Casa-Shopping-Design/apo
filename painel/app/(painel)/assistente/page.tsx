@@ -6,7 +6,7 @@ import {
   responderPerguntaPronta,
   type RespostaPerguntaPronta,
 } from "@/lib/consultas/perguntas-prontas";
-import { lerPerfilAtual } from "@/lib/consultas/perfil";
+import { lerFinalidadeTenant, lerPerfilAtual } from "@/lib/consultas/perfil";
 import { mensagens } from "@/lib/mensagens";
 import { buscarPerguntaPronta, perguntasProntasDoPerfil, type IdPerguntaPronta } from "@/lib/perguntas-prontas";
 import { formatarData } from "@/lib/formatar";
@@ -80,9 +80,12 @@ export default async function PaginaAssistente({
 }) {
   const { pergunta: idPedido } = await searchParams;
   const idTexto = typeof idPedido === "string" ? idPedido : undefined;
-  const perfil = await lerPerfilAtual().catch(() => null);
-  const perguntasDoPerfil = perguntasProntasDoPerfil(perfil);
-  const pergunta = buscarPerguntaPronta(idTexto, perfil);
+  const [perfil, finalidade] = await Promise.all([
+    lerPerfilAtual().catch(() => null),
+    lerFinalidadeTenant().catch(() => null),
+  ]);
+  const perguntasDoPerfil = perguntasProntasDoPerfil(perfil, finalidade);
+  const pergunta = buscarPerguntaPronta(idTexto, perfil, finalidade);
   const [resposta, historico] = await Promise.all([pergunta ? responder(pergunta.id) : null, lerHistorico()]);
 
   return (

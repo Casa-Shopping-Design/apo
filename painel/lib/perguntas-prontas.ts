@@ -4,6 +4,7 @@
 
 import type { TipoAlerta } from "./alertas";
 import { perfisDre } from "./dre";
+import { perfisConferencia } from "./consultas/resumo-origem";
 import { perfisEmpresa } from "./empresa";
 
 export type FormatoColuna = "texto" | "real" | "inteiro" | "percentual" | "mes" | "data" | "area";
@@ -18,6 +19,8 @@ export type PerguntaPronta = {
   semResultado: string;
   // Sem perfis, qualquer perfil vê a pergunta; com perfis, só eles. Mesmo critério do catálogo das views.
   perfis?: readonly string[];
+  // Cita obra ou unidade da demo pelo nome: num cliente real a resposta viria sempre vazia.
+  soDemo?: true;
 };
 
 const semObraDre = "Nenhuma obra com estudo de viabilidade liberada para o seu perfil.";
@@ -34,6 +37,7 @@ export const perguntasProntas = [
       { chave: "repasse_previsto", rotulo: "Repasse previsto", formato: "real" },
     ],
     semResultado: "Nenhum repasse previsto para a Parque das Águas nos próximos 6 meses, ou a obra não está liberada para o seu perfil.",
+    soDemo: true,
   },
   {
     id: "mes-mais-negativo-aurora",
@@ -45,6 +49,7 @@ export const perguntasProntas = [
       { chave: "saldo_acumulado", rotulo: "Saldo acumulado", formato: "real" },
     ],
     semResultado: "A Residencial Aurora não tem fluxo de caixa carregado ou não está liberada para o seu perfil.",
+    soDemo: true,
   },
   {
     id: "a-receber-aurora",
@@ -58,6 +63,7 @@ export const perguntasProntas = [
       { chave: "vencido_direto", rotulo: "Vencido do comprador", formato: "real" },
     ],
     semResultado: "A Residencial Aurora não está liberada para o seu perfil.",
+    soDemo: true,
   },
   {
     id: "exposicao-maxima",
@@ -117,6 +123,7 @@ export const perguntasProntas = [
       { chave: "indice_referencia", rotulo: "Índice de", formato: "data" },
     ],
     semResultado: "A unidade 3Q-0202 não foi encontrada ou a Parque das Águas não está liberada para o seu perfil.",
+    soDemo: true,
   },
   {
     id: "disponiveis-aurora",
@@ -130,6 +137,7 @@ export const perguntasProntas = [
       { chave: "valor", rotulo: "Valor hoje", formato: "real" },
     ],
     semResultado: "Nenhuma unidade disponível na Residencial Aurora, ou a obra não está liberada para o seu perfil.",
+    soDemo: true,
   },
   {
     id: "cobertura-parque",
@@ -142,6 +150,7 @@ export const perguntasProntas = [
       { chave: "unidades_para_cobrir", rotulo: "Vendas que faltam", formato: "inteiro" },
     ],
     semResultado: "A Parque das Águas não está liberada para o seu perfil.",
+    soDemo: true,
   },
   {
     id: "a-receber-banco",
@@ -252,6 +261,7 @@ export const perguntasProntas = [
     ],
     semResultado: "A Parque das Águas não tem linha desfavorável ao estudo, ou não está liberada para o seu perfil.",
     perfis: perfisDre,
+    soDemo: true,
   },
   {
     id: "margem-perdida-obras",
@@ -332,6 +342,43 @@ export const perguntasProntas = [
     semResultado: "Todas as empresas liberadas para o seu perfil fecham com o caixa e não têm conta sem mapa.",
     perfis: perfisEmpresa,
   },
+  {
+    id: "a-pagar-mes",
+    pergunta: "Quanto cada obra tem a pagar neste mês?",
+    sql: "select c.nome as obra, f.competencia, f.saida_prevista, f.saida_vencida from marts.fluxo_caixa_mensal f join app.centro_custo c on c.id = f.centro_custo_id where f.competencia = date_trunc('month', current_date) and f.saida_prevista + f.saida_vencida > 0 order by c.nome",
+    colunas: [
+      { chave: "obra", rotulo: "Obra", formato: "texto" },
+      { chave: "competencia", rotulo: "Mês", formato: "mes" },
+      { chave: "saida_prevista", rotulo: "A vencer no mês", formato: "real" },
+      { chave: "saida_vencida", rotulo: "Venceu no mês e está em aberto", formato: "real" },
+    ],
+    semResultado: "Nenhum título a pagar neste mês nas obras liberadas para o seu perfil.",
+  },
+  {
+    id: "a-pagar-vencido-obras",
+    pergunta: "Quanto cada obra tem a pagar em aberto e quanto disso já venceu?",
+    sql: "select obra, titulos_abertos, a_pagar_aberto, a_pagar_vencido from marts.conferencia_financeiro where a_pagar_aberto > 0 order by a_pagar_vencido desc, obra",
+    colunas: [
+      { chave: "obra", rotulo: "Obra", formato: "texto" },
+      { chave: "titulos_abertos", rotulo: "Títulos em aberto", formato: "inteiro" },
+      { chave: "a_pagar_aberto", rotulo: "A pagar em aberto", formato: "real" },
+      { chave: "a_pagar_vencido", rotulo: "Dos quais vencidos", formato: "real" },
+    ],
+    semResultado: "Nenhum título a pagar em aberto nas obras liberadas para o seu perfil.",
+    perfis: perfisConferencia,
+  },
+  {
+    id: "disponiveis-sem-preco",
+    pergunta: "Quantas unidades disponíveis estão sem preço no ERP?",
+    sql: "select obra, unidades_disponiveis, disponiveis_sem_valor from marts.conferencia_financeiro where disponiveis_sem_valor > 0 order by disponiveis_sem_valor desc, obra",
+    colunas: [
+      { chave: "obra", rotulo: "Obra", formato: "texto" },
+      { chave: "unidades_disponiveis", rotulo: "Disponíveis", formato: "inteiro" },
+      { chave: "disponiveis_sem_valor", rotulo: "Sem preço", formato: "inteiro" },
+    ],
+    semResultado: "Todas as unidades disponíveis das obras liberadas para o seu perfil têm preço.",
+    perfis: perfisConferencia,
+  },
 ] as const satisfies readonly PerguntaPronta[];
 
 // Rótulo de cada tipo de marts.alertas_obra na pergunta "obras-pedem-atencao". Tem de ser igual ao case do sql dela.
@@ -346,13 +393,24 @@ export const rotulosAlerta: Record<TipoAlerta, string> = {
 type PerguntaDoCatalogo = (typeof perguntasProntas)[number];
 export type IdPerguntaPronta = PerguntaDoCatalogo["id"];
 
-// perfil é o valor cru de app.perfil_atual; sem perfil lido ficam só as perguntas sem restrição.
-export function perguntasProntasDoPerfil(perfil: string | null): readonly PerguntaDoCatalogo[] {
+// Finalidades de app.tenant com os dados fictícios da demo, onde as perguntas com nome de obra fazem sentido.
+const finalidadesComDemo = new Set(["demo", "teste"]);
+
+// perfil é o valor cru de app.perfil_atual; sem perfil lido ficam só as perguntas sem restrição. finalidade é a
+// de app.tenant; sem finalidade lida o tenant é tratado como cliente e as perguntas da demo somem.
+export function perguntasProntasDoPerfil(perfil: string | null, finalidade: string | null): readonly PerguntaDoCatalogo[] {
+  const baseDemo = finalidade !== null && finalidadesComDemo.has(finalidade);
   return perguntasProntas.filter(
-    (pergunta) => !("perfis" in pergunta) || (perfil !== null && pergunta.perfis.some((permitido) => permitido === perfil)),
+    (pergunta) =>
+      (baseDemo || !("soDemo" in pergunta)) &&
+      (!("perfis" in pergunta) || (perfil !== null && pergunta.perfis.some((permitido) => permitido === perfil))),
   );
 }
 
-export function buscarPerguntaPronta(id: string | undefined, perfil: string | null): PerguntaDoCatalogo | undefined {
-  return perguntasProntasDoPerfil(perfil).find((pergunta) => pergunta.id === id);
+export function buscarPerguntaPronta(
+  id: string | undefined,
+  perfil: string | null,
+  finalidade: string | null,
+): PerguntaDoCatalogo | undefined {
+  return perguntasProntasDoPerfil(perfil, finalidade).find((pergunta) => pergunta.id === id);
 }
