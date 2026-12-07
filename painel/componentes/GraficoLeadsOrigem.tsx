@@ -1,15 +1,15 @@
 "use client";
 
 import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { formatarInteiro } from "@/lib/formatar";
 import { cores } from "@/lib/cores-grafico";
 import type { TotalLeadOrigem } from "@/lib/consultas/resumo-origem";
 import { useNoNavegador } from "@/lib/no-navegador";
 
-const inteiro = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
 const alturaBarra = 34;
 
 function formatarDica(valor: unknown): [string, string] {
-  return [typeof valor === "number" ? inteiro.format(valor) : "sem dado", "Leads"];
+  return [typeof valor === "number" ? formatarInteiro(valor) : "sem dado", "Leads"];
 }
 
 // Barras deitadas, uma por origem, porque o nome da origem é longo e no celular não cabe embaixo da barra.
@@ -41,7 +41,7 @@ export function GraficoLeadsOrigem({ origens }: { origens: TotalLeadOrigem[] }) 
               />
               <Tooltip formatter={formatarDica} cursor={{ fill: cores.borda, fillOpacity: 0.4 }} />
               <Bar dataKey="leads" name="Leads" fill={cores.entrada} radius={[0, 4, 4, 0]} isAnimationActive={false}>
-                <LabelList dataKey="leads" position="right" fill={cores.texto} fontSize={12} formatter={(valor: unknown) => inteiro.format(Number(valor))} />
+                <LabelList dataKey="leads" position="right" fill={cores.texto} fontSize={12} formatter={(valor: unknown) => formatarInteiro(Number(valor))} />
               </Bar>
             </BarChart>
           </ResponsiveContainer>

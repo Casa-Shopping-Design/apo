@@ -2,6 +2,7 @@ import { perfilVeCarga, perfilVeMonitor } from "./carga-pedido";
 import { perfilVeEmpresas } from "./empresa";
 import { perfilOperador } from "./supabase/nivel-acesso";
 import { perfilVeAuditoria } from "./trilha-auditoria";
+import { perfilVeUsuarios } from "./usuarios-cliente";
 
 export type NomeIconeMenu =
   | "visao-geral"
@@ -12,7 +13,8 @@ export type NomeIconeMenu =
   | "assistente"
   | "carga"
   | "monitor"
-  | "auditoria";
+  | "auditoria"
+  | "usuarios";
 
 export type ItemMenu = { rotulo: string; destino: string; icone: NomeIconeMenu };
 
@@ -30,6 +32,7 @@ const itemAssistente: ItemMenu = { rotulo: "Assistente", destino: "/assistente",
 const itemCarga: ItemMenu = { rotulo: "Carga", destino: "/carga", icone: "carga" };
 const itemMonitor: ItemMenu = { rotulo: "Monitor", destino: "/monitor", icone: "monitor" };
 const itemAuditoria: ItemMenu = { rotulo: "Auditoria", destino: "/auditoria", icone: "auditoria" };
+const itemUsuarios: ItemMenu = { rotulo: "Usuários", destino: "/usuarios", icone: "usuarios" };
 
 // O grupo da contabilidade não se chama Empresas para o título não repetir o único item dele.
 function montarGrupos(perfil: string | null): GrupoMenu[] {
@@ -47,6 +50,7 @@ function montarGrupos(perfil: string | null): GrupoMenu[] {
         ...(perfilVeCarga(perfil) ? [itemCarga] : []),
         ...(perfilVeMonitor(perfil) ? [itemMonitor] : []),
         ...(perfilVeAuditoria(perfil) ? [itemAuditoria] : []),
+        ...(perfilVeUsuarios(perfil) ? [itemUsuarios] : []),
       ],
     },
   ];

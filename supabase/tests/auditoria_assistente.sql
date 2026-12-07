@@ -48,13 +48,13 @@ select is(
 );
 select ok(
   (select not ('p_sql_executado' = any (proargnames)) and 'p_assinatura_sql_gerado' = any (proargnames)
-   from pg_proc where oid = 'app.concluir_pergunta(bigint, text, text, text, integer, integer, integer, integer, numeric)'::regprocedure),
+   from pg_proc where oid = 'app.concluir_pergunta(bigint, text, text, text, integer, integer, integer, integer, numeric, text)'::regprocedure),
   'concluir_pergunta não recebe mais o sql_executado e pede a assinatura do sql_gerado'
 );
 select ok(
   (select bool_and(prosecdef and proconfig @> array['search_path=""']) from pg_proc
    where oid in ('app.registrar_sql_executado(bigint, text, text)'::regprocedure,
-                 'app.concluir_pergunta(bigint, text, text, text, integer, integer, integer, integer, numeric)'::regprocedure)),
+                 'app.concluir_pergunta(bigint, text, text, text, integer, integer, integer, integer, numeric, text)'::regprocedure)),
   'registrar e concluir são security definer com search_path vazio'
 );
 select ok(

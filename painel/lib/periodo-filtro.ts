@@ -3,7 +3,6 @@
 
 export type BuscaUrl = Record<string, string | string[] | undefined>;
 
-export const formatoUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Chave da paginação como o PostgREST devolve o timestamptz, com ou sem fração de segundo.
 export const formatoInstante = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/;
 

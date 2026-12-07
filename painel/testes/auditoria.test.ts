@@ -68,6 +68,7 @@ describe("motivoDaRecusa", () => {
   it("reduz o erro do Auth a um código curto", async () => {
     const { motivoDaRecusa } = await modulo();
     expect(motivoDaRecusa({ code: "invalid_credentials", status: 400 })).toBe("credenciais_invalidas");
+    expect(motivoDaRecusa({ code: "user_banned", status: 400 })).toBe("conta_bloqueada");
     expect(motivoDaRecusa({ code: "over_request_rate_limit", status: 429 })).toBe("muitas_tentativas");
     expect(motivoDaRecusa({ status: 500 })).toBe("indisponivel");
     expect(motivoDaRecusa({})).toBe("indisponivel");

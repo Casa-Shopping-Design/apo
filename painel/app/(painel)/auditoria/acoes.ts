@@ -5,7 +5,7 @@ import { lerPapelOperador } from "@/lib/consultas/auditoria";
 import { lerAcessoCarga } from "@/lib/consultas/carga-pedido";
 import { registrar, type CamposLog } from "@/lib/log";
 import { mensagens } from "@/lib/mensagens";
-import { formatoUuid } from "@/lib/periodo-filtro";
+import { formatoUuid } from "@/lib/uuid";
 import { comRegistroAcao, lerContextoRequisicao, rotaAcao } from "@/lib/registro-requisicao";
 import { criarClienteServidor } from "@/lib/supabase/servidor";
 import { avisoSessoesEncerradas, sessaoVeAuditoria } from "@/lib/trilha-auditoria";

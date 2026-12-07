@@ -2,6 +2,7 @@
 // barra de progresso, tempo desde o batimento e tradução do erro da função do banco. Sem Supabase nem Next,
 // para o vitest provar os casos sem banco.
 
+import { idValido } from "./uuid";
 import { mensagens } from "./mensagens";
 import { perfilOperador } from "./supabase/nivel-acesso";
 
@@ -198,10 +199,8 @@ export function resultadoErroPedido(codigo: string | undefined): "negado" | "lim
   return "erro";
 }
 
-const formatoUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 export function idClienteValido(valor: unknown): valor is string {
-  return typeof valor === "string" && formatoUuid.test(valor);
+  return idValido(valor);
 }
 
 export function lerIdPedido(valor: unknown): number | null {

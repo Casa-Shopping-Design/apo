@@ -40,6 +40,15 @@ export function assinarSqlGerado(chave: string | null, idPergunta: number, sqlGe
   return { sql: sqlGerado, assinatura: assinarTexto(chave, `sql_gerado:${idPergunta}:${sqlGerado}`) };
 }
 
+// Sem a assinatura o banco grava o teto por pergunta (migration 0070). Seis casas dos dois lados: o banco assina
+// round(p_custo, 6)::text, e toFixed(6) dá o mesmo texto para qualquer custo que a rota calcula.
+export function assinarCusto(chave: string | null, idPergunta: number, custo: number | null) {
+  const custoArredondado = custo === null ? null : Number(custo.toFixed(6));
+  const textoCusto = custo === null ? "" : custo.toFixed(6);
+  const assinatura = chave ? assinarTexto(chave, `custo:${idPergunta}:${textoCusto}`) : null;
+  return { custo: custoArredondado, assinatura };
+}
+
 function somarUso(base: UsoModelo | undefined, extra: UsoModelo): UsoModelo {
   if (!base) return extra;
   return {
@@ -52,7 +61,9 @@ function somarUso(base: UsoModelo | undefined, extra: UsoModelo): UsoModelo {
 // Fecha a linha 'pendente' aberta por reservarPergunta. O banco só aceita a conclusão de quem reservou,
 // uma vez; falha aqui é registrada e devolvida, porque resposta sem registro não sai.
 export async function concluirPergunta(supabase: Cliente, conclusao: ConclusaoPergunta, campos: CamposBase): Promise<boolean> {
-  const sqlGerado = assinarSqlGerado(lerChaveAssinatura(), conclusao.idPergunta, conclusao.sqlGerado);
+  const chave = lerChaveAssinatura();
+  const sqlGerado = assinarSqlGerado(chave, conclusao.idPergunta, conclusao.sqlGerado);
+  const custo = assinarCusto(chave, conclusao.idPergunta, conclusao.uso?.custoEstimado ?? null);
   const { error } = await supabase.schema("app").rpc("concluir_pergunta", {
     p_id: conclusao.idPergunta,
     p_sql_gerado: sqlGerado.sql,
@@ -62,7 +73,8 @@ export async function concluirPergunta(supabase: Cliente, conclusao: ConclusaoPe
     p_duracao_ms: conclusao.duracaoMs,
     p_tokens_entrada: conclusao.uso?.tokensEntrada ?? null,
     p_tokens_saida: conclusao.uso?.tokensSaida ?? null,
-    p_custo: conclusao.uso?.custoEstimado ?? null,
+    p_custo: custo.custo,
+    p_assinatura_custo: custo.assinatura,
   });
   if (error) {
     registrar("error", "falha ao concluir o registro da pergunta", { ...campos, resultado: "erro", codigo_erro: error.code });

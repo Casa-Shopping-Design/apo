@@ -1,4 +1,5 @@
 import "server-only";
+import { formatoUuid } from "@/lib/uuid";
 import { isIP } from "node:net";
 import { headers } from "next/headers";
 import { after } from "next/server";
@@ -26,7 +27,6 @@ type ClienteServidor = Awaited<ReturnType<typeof criarClienteServidor>>;
 
 export const rotaModelo = "/v1/messages";
 
-const formatoUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Mesmo contrato do check da rota no banco; aqui a rota ruim vira linha de log em vez de erro do PostgREST.
 const formatoRota = /^\/[A-Za-z0-9_./:\[\]-]{0,199}$/;
 const segmentoId = /^(\d+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;

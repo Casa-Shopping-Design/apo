@@ -2,7 +2,8 @@
 // URL, leitura das linhas, paginação por chave, nome das pessoas e montagem do CSV. Sem Supabase nem Next.
 
 import { perfisMonitor } from "./carga-pedido";
-import { entreOpcoes, formatoInstante, formatoUuid, lerPeriodo, umValor, type BuscaUrl } from "./periodo-filtro";
+import { entreOpcoes, formatoInstante, lerPeriodo, umValor, type BuscaUrl } from "./periodo-filtro";
+import { formatoUuid } from "./uuid";
 import { perfilOperador } from "./supabase/nivel-acesso";
 
 // Mesma lista do check de app.evento_auditoria, mais a pergunta ao assistente, que vem de outra tabela.
@@ -21,6 +22,8 @@ const rotulosEvento = {
   vinculo_removido: "Acesso removido",
   obra_vinculada: "Obra liberada",
   obra_desvinculada: "Obra retirada",
+  conta_bloqueada: "Conta bloqueada",
+  conta_reativada: "Conta reativada",
   credencial_alterada: "Credencial do ERP alterada",
   exportacao: "Exportação",
   tenant_suspenso: "Cliente suspenso",

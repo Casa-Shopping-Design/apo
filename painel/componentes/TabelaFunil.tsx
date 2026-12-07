@@ -1,7 +1,5 @@
 import { totalizarFunil, type LinhaFunil } from "@/lib/consultas/resumo-origem";
-import { formatarConversao, formatarMes } from "@/lib/formatar";
-
-const inteiro = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
+import { formatarConversao, formatarInteiro, formatarMes } from "@/lib/formatar";
 
 const maisReservas = "mais reservas que leads";
 const maisVendas = "mais vendas que reservas";
@@ -30,10 +28,10 @@ export function TabelaFunil({ linhas }: { linhas: LinhaFunil[] }) {
           {linhas.map((linha) => (
             <tr key={linha.competencia} className="border-b border-borda">
               <th scope="row" className="px-3 py-2 text-left font-normal">{formatarMes(linha.competencia)}</th>
-              <td className={celula}>{inteiro.format(linha.leads)}</td>
-              <td className={celula}>{inteiro.format(linha.reservas)}</td>
-              <td className={celula}>{inteiro.format(linha.vendas)}</td>
-              <td className={celula}>{inteiro.format(linha.distratos)}</td>
+              <td className={celula}>{formatarInteiro(linha.leads)}</td>
+              <td className={celula}>{formatarInteiro(linha.reservas)}</td>
+              <td className={celula}>{formatarInteiro(linha.vendas)}</td>
+              <td className={celula}>{formatarInteiro(linha.distratos)}</td>
               <td className={celula}>{formatarConversao(linha.conversao_lead_reserva, maisReservas)}</td>
               <td className={celula}>{formatarConversao(linha.conversao_reserva_venda, maisVendas)}</td>
             </tr>
@@ -42,10 +40,10 @@ export function TabelaFunil({ linhas }: { linhas: LinhaFunil[] }) {
         <tfoot>
           <tr className="font-semibold">
             <th scope="row" className="px-3 py-2 text-left">Período</th>
-            <td className={celula}>{inteiro.format(total.leads)}</td>
-            <td className={celula}>{inteiro.format(total.reservas)}</td>
-            <td className={celula}>{inteiro.format(total.vendas)}</td>
-            <td className={celula}>{inteiro.format(total.distratos)}</td>
+            <td className={celula}>{formatarInteiro(total.leads)}</td>
+            <td className={celula}>{formatarInteiro(total.reservas)}</td>
+            <td className={celula}>{formatarInteiro(total.vendas)}</td>
+            <td className={celula}>{formatarInteiro(total.distratos)}</td>
             <td className={celula}>{formatarConversao(total.conversaoLeadReserva, maisReservas)}</td>
             <td className={celula}>{formatarConversao(total.conversaoReservaVenda, maisVendas)}</td>
           </tr>

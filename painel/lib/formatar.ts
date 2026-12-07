@@ -67,3 +67,14 @@ export function formatarMeses(quantidade: number): string {
   const arredondado = Math.round(quantidade * 10) / 10;
   return arredondado === 1 ? "1 mês" : `${formatarDecimal(arredondado)} meses`;
 }
+
+const formatoInteiro = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
+const formatoUmaCasa = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+export function formatarInteiro(valor: number): string {
+  return formatoInteiro.format(valor);
+}
+
+export function formatarUmaCasa(valor: number): string {
+  return formatoUmaCasa.format(valor);
+}

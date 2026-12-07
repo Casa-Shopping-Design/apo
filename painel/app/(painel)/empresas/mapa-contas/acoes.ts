@@ -1,8 +1,8 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { sessaoGravaEstudo } from "@/lib/dre";
 import { registrar, type CamposLog } from "@/lib/log";
+import { sessaoEditaMapa } from "@/lib/empresa";
 import { lerFormularioMapa, mensagemErroMapa, mensagemRecusaMapa, resultadoErroMapa } from "@/lib/mapa-contas";
 import { mensagemGravadas, mensagensMapa } from "@/lib/mensagens-empresa";
 import { comRegistroAcao, lerContextoRequisicao, rotaAcao } from "@/lib/registro-requisicao";
@@ -32,7 +32,7 @@ async function executarMapa(formulario: FormData): Promise<EstadoMapa> {
   campos.user_id = dadosUsuario.user.id;
 
   const nivel = await lerNivelSessao(supabase);
-  if (!sessaoGravaEstudo(nivel.perfil, nivel.aal)) {
+  if (!sessaoEditaMapa(nivel.perfil, nivel.aal)) {
     registrar("warn", "mapa fora do perfil ou sem segundo fator", {
       ...campos,
       resultado: "negado",

@@ -1,6 +1,7 @@
 // Regras puras das telas de empresa (balanço, DRE, DFC, custo incorrido e conferência).
 // Nenhuma conta de negócio: os valores chegam prontos do banco e aqui só são lidos, ordenados e transpostos.
 
+import { idValido } from "./uuid";
 import { numeroOuNulo, numeroOuZero, perfilVeConferencia } from "./consultas/resumo-origem";
 
 export const perfisEmpresa = ["diretor", "financeiro", "leitura"] as const;
@@ -14,10 +15,13 @@ export function perfilEditaMapa(perfil: string | null | undefined): boolean {
   return perfilVeConferencia(perfil);
 }
 
-const formatoUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// Gravar o mapa pede o segundo fator na sessão; o banco repete a conferência.
+export function sessaoEditaMapa(perfil: string | null | undefined, aal: string | null | undefined): boolean {
+  return perfilEditaMapa(perfil) && aal === "aal2";
+}
 
 export function idEmpresaValido(id: string): boolean {
-  return formatoUuid.test(id);
+  return idValido(id);
 }
 
 export type ResumoEmpresa = {
@@ -61,8 +65,6 @@ export function lerResumoEmpresa(linha: Record<string, unknown>): ResumoEmpresa 
 export function nomeExibido(empresa: Pick<ResumoEmpresa, "nome" | "nomeFantasia">): string {
   return empresa.nomeFantasia ?? empresa.nome;
 }
-
-export type TipoLinhaRelatorio = "total" | "grupo" | "conta";
 
 export type LinhaDemonstrativo = {
   ordem: number;

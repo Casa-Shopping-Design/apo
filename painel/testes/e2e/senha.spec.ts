@@ -1,45 +1,25 @@
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { caixaEmail, caminhoDoUltimoLink } from "./caixa-email";
 
 // Conta própria do CI, sem vínculo com cliente, porque o teste troca a senha dela. O e-mail sai do Auth local
 // para o Mailpit, que o teste lê pela API. Nunca apontar para o projeto remoto.
 const email = process.env.E2E_EMAIL_RECUPERACAO ?? "";
-const caixaEmail = process.env.E2E_CAIXA_EMAIL_URL ?? "";
 
 // No CI a falta das variáveis é erro, para o teste não ficar verde sem rodar; fora dele, só pula.
 if (process.env.CI && (!email || !caixaEmail)) throw new Error("E2E_EMAIL_RECUPERACAO e E2E_CAIXA_EMAIL_URL não definidas no CI");
 test.skip(!email || !caixaEmail, "E2E_EMAIL_RECUPERACAO e E2E_CAIXA_EMAIL_URL não definidas");
 
-// Caminho do link do e-mail sem a origem: o Auth local monta com 127.0.0.1 e o teste navega por localhost,
-// que é onde ficam os cookies da sessão.
-async function caminhoDoUltimoLink(request: APIRequestContext, desde: number): Promise<string> {
-  let caminho = "";
-  await expect
-    .poll(
-      async () => {
-        const busca = await request.get(`${caixaEmail}/api/v1/search?query=${encodeURIComponent(`to:"${email}"`)}`);
-        const mensagens = ((await busca.json()) as { messages?: { ID: string; Created: string }[] }).messages ?? [];
-        const recente = mensagens.find((mensagem) => Date.parse(mensagem.Created) >= desde);
-        if (!recente) return "";
-        const corpo = (await (await request.get(`${caixaEmail}/api/v1/message/${recente.ID}`)).json()) as { HTML: string };
-        const achado = corpo.HTML.match(/href="https?:\/\/[^/"]+(\/auth\/confirmar\?token_hash=[^"]+)"/);
-        caminho = achado ? achado[1].replaceAll("&amp;", "&") : "";
-        return caminho;
-      },
-      { timeout: 15_000 },
-    )
-    .not.toBe("");
-  return caminho;
-}
-
 test("esqueci a senha manda o link, o link só vale no clique e a senha nova entra", async ({ page, request }) => {
   const desde = Date.now() - 1_000;
   await page.goto("/entrar");
   await page.getByRole("link", { name: "Esqueci a senha" }).click();
+  // A entrada também tem um campo E-mail: sem esperar a página nova, o preenchimento cai na tela velha.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Esqueci a senha");
   await page.getByLabel("E-mail").fill(email);
   await page.getByRole("button", { name: "Mandar link" }).click();
   await expect(page.getByRole("status")).toContainText("Se este e-mail tiver acesso ao painel");
 
-  const caminho = await caminhoDoUltimoLink(request, desde);
+  const caminho = await caminhoDoUltimoLink(request, email, "recovery", desde);
   expect(caminho).toContain("type=recovery");
 
   // Abrir a página não gasta o token: abrir duas vezes e só então clicar ainda funciona.

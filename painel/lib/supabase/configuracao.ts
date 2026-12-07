@@ -8,7 +8,7 @@ export const opcoesCookieSessao = {
 };
 
 // URL e chave publicável: podem ir ao navegador, o acesso aos dados é decidido pelo RLS.
-// A service_role nunca entra no painel.
+// A service_role só aparece em administrador.ts, no servidor, para o convite de usuário.
 export function lerConfiguracaoSupabase(): { url: string; chavePublica: string } {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const chavePublica = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;

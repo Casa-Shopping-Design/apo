@@ -14,6 +14,7 @@ export type EstadoEntrar = { erro: string | null; email: string };
 
 const mensagemDoMotivo: Record<MotivoEntradaRecusada, string> = {
   credenciais_invalidas: mensagens.entrar.credenciaisInvalidas,
+  conta_bloqueada: mensagens.entrar.contaBloqueada,
   muitas_tentativas: mensagens.entrar.muitasTentativas,
   desafio_recusado: mensagens.entrar.desafioRecusado,
   indisponivel: mensagens.entrar.indisponivel,

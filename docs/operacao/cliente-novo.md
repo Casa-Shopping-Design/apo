@@ -75,11 +75,21 @@ python scripts/cadastrar_cliente.py --conta-origem CONTA_ORIGEM --razao-social "
 
 ## 5. Diretor
 
-Não há tela de convite nem de troca de senha. Enquanto não houver, o caminho é este:
+O primeiro diretor de cada cliente ainda sai do Dashboard, porque a tela de usuários só abre para quem já é diretor:
 
-1. No Dashboard do Supabase de produção, Authentication, Users, Add user, com Auto Confirm e senha provisória de 12 caracteres ou mais, entregue em mãos.
+1. No Dashboard do Supabase de produção, Authentication, Users, Invite user, com o e-mail do diretor. O link leva a `/auth/confirmar`, onde ele define a senha. Sem SMTP próprio configurado, o e-mail pode não chegar; nesse caso, Add user com Auto Confirm e senha provisória de 12 caracteres ou mais, entregue em mãos.
 2. Rodar de novo o cadastro com `--diretor-email EMAIL_DO_DIRETOR`.
 3. No primeiro login, o diretor cadastra o aplicativo de segundo fator. Sem ele, diretor e financeiro não leem nada.
+
+Depois disso o diretor cuida do resto pela tela Usuários (`/usuarios`, grupo Administração do menu), com o segundo fator confirmado:
+
+- Convida pelo e-mail, com perfil e obras. Quem ainda não tem conta recebe o e-mail para criar a senha. O acesso só começa quando a pessoa entra no painel e aceita o convite na faixa do topo; quem já tem conta no APO (consultor de outro cliente) aceita do mesmo jeito, sem e-mail novo, e precisa ser avisado pelo diretor. O convite vale 7 dias, e convidar de novo renova o prazo. A tela mostra a mesma resposta para e-mail com e sem conta.
+- Troca o perfil, libera e retira obra, bloqueia e reativa conta. Diretor e financeiro veem todas as obras, então a lista de obras só vale para comercial, gerente de obra e leitura.
+- Ninguém muda o próprio perfil nem bloqueia a própria conta, e o cliente sempre fica com um diretor ativo.
+- O bloqueio vale para a conta inteira, então quem tem acesso a mais de um cliente só é bloqueado pelo suporte. Bloquear pede confirmação, apaga as sessões da pessoa, fecha os dados na hora e faz o Auth recusar a próxima entrada.
+- Toda mudança aparece na Auditoria do cliente: convite, convite aceito, recusado ou cancelado, acesso criado, perfil alterado, obra liberada ou retirada, conta bloqueada ou reativada.
+
+O convite depende de `SUPABASE_SERVICE_ROLE_KEY` nas variáveis do projeto da Vercel, só no servidor (nunca com prefixo `NEXT_PUBLIC_`), e de SMTP configurado no Auth de produção. Sem a chave, o convite fica registrado, a tela avisa que o e-mail não saiu e as outras ações continuam funcionando. O plano do cliente (`app.plano.max_usuarios`) limita o número de pessoas, somando quem tem acesso e os convites vivos; sem plano, não há limite.
 
 ## 6. Primeira carga
 
@@ -144,4 +154,4 @@ Pedido preso em `reservado`: o controlador expira pedido sem batimento há mais 
 
 ## O que ainda é manual
 
-Cadastro, criação de usuário e aprovação da carga passam pelo terminal e pelo Dashboard. Dá conta dos primeiros clientes. Antes de crescer, entram as telas de convite, troca de senha e esqueci a senha, o proxy do subdomínio e, mais adiante, uma tela de cadastro de cliente que substitua os passos 3 a 5.
+Cadastro do cliente, criação do primeiro diretor e aprovação da carga passam pelo terminal e pelo Dashboard. Dá conta dos primeiros clientes. Os outros usuários já saem da tela Usuários. Antes de crescer, entram o proxy do subdomínio e, mais adiante, uma tela de cadastro de cliente que substitua os passos 3 a 5.

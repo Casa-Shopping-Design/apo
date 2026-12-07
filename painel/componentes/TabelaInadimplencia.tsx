@@ -1,7 +1,6 @@
 import { rotuloFaixa, totalizarInadimplencia, type LinhaInadimplencia } from "@/lib/consultas/resumo-origem";
-import { formatarReal } from "@/lib/formatar";
+import { formatarInteiro, formatarReal } from "@/lib/formatar";
 
-const inteiro = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
 const celula = "px-3 py-2 text-right tabular-nums";
 
 // As quatro faixas vêm sempre da view, com zero quando vazias, para faixa sem título não sumir da tela.
@@ -25,8 +24,8 @@ export function TabelaInadimplencia({ linhas }: { linhas: LinhaInadimplencia[] }
           {linhas.map((linha) => (
             <tr key={linha.ordem} className="border-b border-borda">
               <th scope="row" className="px-3 py-2 text-left font-normal">{rotuloFaixa(linha.faixa)}</th>
-              <td className={celula}>{inteiro.format(linha.titulos)}</td>
-              <td className={celula}>{inteiro.format(linha.parcelas)}</td>
+              <td className={celula}>{formatarInteiro(linha.titulos)}</td>
+              <td className={celula}>{formatarInteiro(linha.parcelas)}</td>
               <td className={celula}>{formatarReal(linha.valor_atrasado)}</td>
               <td className={celula}>{formatarReal(linha.valor_atualizado)}</td>
             </tr>
@@ -35,8 +34,8 @@ export function TabelaInadimplencia({ linhas }: { linhas: LinhaInadimplencia[] }
         <tfoot>
           <tr className="font-semibold">
             <th scope="row" className="px-3 py-2 text-left">Total</th>
-            <td className={celula}>{inteiro.format(total.titulos)}</td>
-            <td className={celula}>{inteiro.format(total.parcelas)}</td>
+            <td className={celula}>{formatarInteiro(total.titulos)}</td>
+            <td className={celula}>{formatarInteiro(total.parcelas)}</td>
             <td className={celula}>{formatarReal(total.valorAtrasado)}</td>
             <td className={celula}>{formatarReal(total.valorAtualizado)}</td>
           </tr>

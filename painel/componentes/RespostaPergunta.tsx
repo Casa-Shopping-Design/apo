@@ -1,9 +1,8 @@
 import { useId } from "react";
-import { formatarData, formatarPercentual, formatarReal } from "@/lib/formatar";
+import { formatarData, formatarInteiro, formatarPercentual, formatarReal } from "@/lib/formatar";
 import type { LinhaResposta } from "@/lib/consultas/perguntas-prontas";
 import type { ColunaResposta, PerguntaPronta } from "@/lib/perguntas-prontas";
 
-const formatoInteiro = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
 const formatoArea = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
 
 // Só formata; nenhum número é somado ou derivado aqui, a resposta é o que o banco devolveu.
@@ -13,7 +12,7 @@ function formatarCelula(valor: string | number | null | undefined, coluna: Colun
     case "real":
       return formatarReal(Number(valor));
     case "inteiro":
-      return formatoInteiro.format(Number(valor));
+      return formatarInteiro(Number(valor));
     case "percentual":
       return formatarPercentual(Number(valor));
     case "area":

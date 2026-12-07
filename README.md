@@ -21,7 +21,7 @@ Ambiente Python e dados sintéticos:
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
-pip install psycopg[binary] python-dotenv
+pip install -r scripts/dependencias.txt
 python scripts/gerar_dados_demo.py          # escreve dados/*.json
 python scripts/gerar_dados_complementares.py  # dados/complementos: mapa, medições e inadimplência (usa dados/*.json)
 python scripts/gerar_dados_crm.py           # dados/crm: reservas, repasses e leads (usa dados/*.json)

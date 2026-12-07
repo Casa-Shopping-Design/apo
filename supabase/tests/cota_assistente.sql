@@ -1,8 +1,9 @@
 -- Cota do assistente: diretor e financeiro em aal1 não reservam nem concluem pergunta, gerente segue em aal1,
--- o custo gravado para no teto por pergunta e só quem reservou fecha a própria reserva, uma vez.
+-- o custo gravado para no teto por pergunta, só o custo assinado pelo servidor fica abaixo do teto (0070) e só
+-- quem reservou fecha a própria reserva, uma vez.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(26);
 
 insert into app.tenant (id, razao_social) values
   ('0e000000-0000-4000-8000-0000000003c1', 'Construtora Cota');
@@ -17,6 +18,13 @@ insert into app.usuario_tenant (user_id, tenant_id, perfil) values
   ('0a000000-0000-4000-8000-0000000f03c1', '0e000000-0000-4000-8000-0000000003c1', 'financeiro'),
   ('0a000000-0000-4000-8000-0000000c03c1', '0e000000-0000-4000-8000-0000000003c1', 'gerente_obra');
 
+delete from app.chave_assinatura_consulta;
+insert into app.chave_assinatura_consulta (chave) values ('chave-local-do-teste-cota-000000000000');
+create function pg_temp.assinar(p_texto text) returns text language sql as $$
+  select encode(extensions.hmac(p_texto, 'chave-local-do-teste-cota-000000000000', 'sha256'), 'hex')
+$$;
+grant execute on function pg_temp.assinar(text) to authenticated;
+
 -- Estrutura e permissões
 select has_column('app', 'parametro_assistente', 'teto_por_pergunta_usd', 'parâmetro tem o teto por pergunta');
 select is(
@@ -27,19 +35,19 @@ select is(
 select ok(
   (select bool_and(prosecdef and proconfig @> array['search_path=""']) from pg_proc
    where oid in ('app.reservar_pergunta(uuid, text)'::regprocedure,
-                 'app.concluir_pergunta(bigint, text, text, text, integer, integer, integer, integer, numeric)'::regprocedure)),
+                 'app.concluir_pergunta(bigint, text, text, text, integer, integer, integer, integer, numeric, text)'::regprocedure)),
   'reservar e concluir seguem security definer com search_path vazio'
 );
 select ok(
   not has_function_privilege('anon', 'app.reservar_pergunta(uuid, text)', 'execute')
   and not has_function_privilege('public', 'app.reservar_pergunta(uuid, text)', 'execute')
-  and not has_function_privilege('anon', 'app.concluir_pergunta(bigint, text, text, text, integer, integer, integer, integer, numeric)', 'execute')
-  and not has_function_privilege('public', 'app.concluir_pergunta(bigint, text, text, text, integer, integer, integer, integer, numeric)', 'execute'),
+  and not has_function_privilege('anon', 'app.concluir_pergunta(bigint, text, text, text, integer, integer, integer, integer, numeric, text)', 'execute')
+  and not has_function_privilege('public', 'app.concluir_pergunta(bigint, text, text, text, integer, integer, integer, integer, numeric, text)', 'execute'),
   'anônimo e public não reservam nem concluem'
 );
 select ok(
   has_function_privilege('authenticated', 'app.reservar_pergunta(uuid, text)', 'execute')
-  and has_function_privilege('authenticated', 'app.concluir_pergunta(bigint, text, text, text, integer, integer, integer, integer, numeric)', 'execute'),
+  and has_function_privilege('authenticated', 'app.concluir_pergunta(bigint, text, text, text, integer, integer, integer, integer, numeric, text)', 'execute'),
   'usuário logado reserva e conclui'
 );
 
@@ -92,8 +100,31 @@ select is(
 );
 select is(
   (select sum(custo_estimado) from app.pergunta_assistente where tenant_id = '0e000000-0000-4000-8000-0000000003c1'),
-  0.26::numeric,
-  'gasto do dia soma o custo limitado, e não o informado'
+  0.50::numeric,
+  'sem assinatura do servidor as duas conclusões entram no teto, e não no custo informado'
+);
+
+-- Custo assinado pelo servidor entra como veio; assinatura de outro valor não baixa o teto
+select set_config('request.jwt.claims', '{"sub": "0a000000-0000-4000-8000-0000000c03c1", "role": "authenticated"}', true);
+set local role authenticated;
+select set_config('teste.gerente_4',
+  app.reservar_pergunta('00000000-0000-4000-8000-0000000003c9', 'Quanto foi pago no mês?')::text, true);
+select set_config('teste.gerente_5',
+  app.reservar_pergunta('00000000-0000-4000-8000-0000000003ca', 'Quanto foi recebido no mês?')::text, true);
+select app.concluir_pergunta(current_setting('teste.gerente_4')::bigint, null, null, 'erro', null, null, 100, 20,
+  0.012346, pg_temp.assinar(format('custo:%s:0.012346', current_setting('teste.gerente_4'))));
+select app.concluir_pergunta(current_setting('teste.gerente_5')::bigint, null, null, 'erro', null, null, 100, 20,
+  0, pg_temp.assinar(format('custo:%s:0.012346', current_setting('teste.gerente_5'))));
+reset role;
+select is(
+  (select custo_estimado from app.pergunta_assistente where id = current_setting('teste.gerente_4')::bigint),
+  0.012346::numeric,
+  'custo assinado pelo servidor é gravado como veio'
+);
+select is(
+  (select custo_estimado from app.pergunta_assistente where id = current_setting('teste.gerente_5')::bigint),
+  0.25::numeric,
+  'custo zero com assinatura de outro valor fica no teto'
 );
 
 -- Diretor em aal2 reserva; em aal1 não reserva nem conclui a própria reserva

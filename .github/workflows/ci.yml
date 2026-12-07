@@ -34,6 +34,23 @@ jobs:
       - run: npx vitest run
       - run: node scripts/auditar-dependencias.mjs
 
+  carregador:
+    name: Testes do carregador Python
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - run: pip install -r scripts/dependencias.txt
+      # Os testes do gerador leem os arquivos que a demo produz; sem banco, os testes que pedem DATABASE_URL ficam de fora.
+      - run: |
+          python scripts/gerar_dados_demo.py
+          python scripts/gerar_dados_complementares.py
+          python scripts/gerar_dados_contabeis.py
+      - run: python -m unittest discover -s scripts/testes -p 'teste_*.py'
+
   banco_e_ponta_a_ponta:
     name: pgTAP e Playwright no Supabase local
     runs-on: ubuntu-latest
@@ -59,7 +76,7 @@ jobs:
           python-version: "3.12"
 
       - name: Dependências da carga
-        run: pip install "psycopg[binary]==3.3.6" "python-dotenv==1.2.3"
+        run: pip install -r scripts/dependencias.txt
 
       # As chaves do Supabase local são as de desenvolvimento, iguais em toda máquina, e o banco some
       # no fim do job. Mesmo assim ficam mascaradas no log. A senha dos usuários de teste é sorteada a cada execução.
@@ -96,6 +113,8 @@ jobs:
             echo "DATABASE_URL=$DB_URL"
             echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
             echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY"
+            # Só o servidor do painel lê, para o convite da tela de usuários (lib/supabase/administrador.ts).
+            echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
             echo "E2E_EMAIL_DIRETOR=diretor.e2e@teste.invalid"
             echo "E2E_SENHA_DIRETOR=$senha_diretor"
             echo "E2E_EMAIL_GERENTE=gerente.e2e@teste.invalid"

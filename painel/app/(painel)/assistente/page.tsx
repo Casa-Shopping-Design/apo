@@ -3,7 +3,6 @@ import { PerguntaLivre } from "@/componentes/PerguntaLivre";
 import { RespostaPergunta } from "@/componentes/RespostaPergunta";
 import { listarHistorico, type Historico } from "@/lib/consultas/historico-assistente";
 import {
-  limiteLinhas,
   responderPerguntaPronta,
   type RespostaPerguntaPronta,
 } from "@/lib/consultas/perguntas-prontas";
@@ -11,6 +10,7 @@ import { lerPerfilAtual } from "@/lib/consultas/perfil";
 import { mensagens } from "@/lib/mensagens";
 import { buscarPerguntaPronta, perguntasProntasDoPerfil, type IdPerguntaPronta } from "@/lib/perguntas-prontas";
 import { formatarData } from "@/lib/formatar";
+import { limiteLinhasConsulta } from "@/lib/validador-sql";
 
 export const metadata: Metadata = { title: "Assistente" };
 
@@ -135,11 +135,11 @@ export default async function PaginaAssistente({
           pergunta={pergunta}
           linhas={resposta.linhas}
           consultadoEm={resposta.consultadoEm}
-          limiteLinhas={limiteLinhas}
+          limiteLinhas={limiteLinhasConsulta}
         />
       )}
 
-      <PerguntaLivre limiteLinhas={limiteLinhas} semDados={mensagens.assistente.semDados} />
+      <PerguntaLivre limiteLinhas={limiteLinhasConsulta} semDados={mensagens.assistente.semDados} />
 
       <HistoricoPerguntas historico={historico} />
     </>

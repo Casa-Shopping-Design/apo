@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { caixaEmail, caminhoDoUltimoLink } from "./caixa-email";
 import { caminhoCadastrar, caminhoVerificar, passarSegundoFator } from "./segundo-fator";
 
 // Usuários do Supabase local, criados pelo CI a cada execução. Nunca apontar para o projeto remoto.
@@ -171,4 +172,77 @@ test("gerente não abre a auditoria nem exporta", async ({ page }) => {
   const exportacao = await page.request.post("/auditoria/exportar", { form: {}, maxRedirects: 0 });
   expect(exportacao.status()).toBe(303);
   expect(exportacao.headers().location).toContain("falha=sem_permissao");
+});
+
+// O convite sai pelo Auth local para o Mailpit. A conta nova é única por execução, então o teste pode rodar de
+// novo no mesmo banco.
+test("diretor convida uma gerente, ela cria a senha, aceita o convite, vê só a obra liberada e perde o acesso no bloqueio", async ({
+  browser,
+  request,
+}) => {
+  test.skip(!caixaEmail, "E2E_CAIXA_EMAIL_URL não definida");
+  const convidada = `convidada.${Date.now()}@teste.invalid`;
+  const desde = Date.now() - 1_000;
+
+  const contextoDiretor = await browser.newContext();
+  const paginaDiretor = await contextoDiretor.newPage();
+  await entrarComoDiretor(paginaDiretor);
+  await paginaDiretor.goto("/usuarios");
+  await expect(paginaDiretor.getByRole("heading", { level: 1 })).toHaveText("Usuários");
+  await paginaDiretor.getByLabel("E-mail").fill(convidada);
+  await paginaDiretor.getByLabel("Perfil", { exact: true }).selectOption("gerente_obra");
+  await paginaDiretor.getByLabel("Residencial Aurora", { exact: true }).check();
+  await paginaDiretor.getByRole("button", { name: "Enviar convite" }).click();
+  await expect(paginaDiretor.getByRole("status").filter({ hasText: "Convite enviado" })).toBeVisible();
+  const linha = paginaDiretor.getByRole("row").filter({ hasText: convidada });
+  await expect(linha).toContainText("Convite pendente");
+
+  const caminho = await caminhoDoUltimoLink(request, convidada, "invite", desde);
+  const contextoConvidada = await browser.newContext();
+  const paginaConvidada = await contextoConvidada.newPage();
+  await paginaConvidada.goto(caminho);
+  await paginaConvidada.getByRole("button", { name: "Continuar" }).click();
+  await expect(paginaConvidada).toHaveURL(/\/seguranca\/senha$/);
+  const senha = `frase da convidada ${Date.now()}`;
+  await paginaConvidada.getByLabel("Senha nova", { exact: true }).fill(senha);
+  await paginaConvidada.getByLabel("Repita a senha nova").fill(senha);
+  await paginaConvidada.getByRole("button", { name: "Salvar senha" }).click();
+  await paginaConvidada.waitForURL((url) => url.pathname !== "/seguranca/senha");
+
+  // Sem aceite não há vínculo: a obra só aparece depois do clique.
+  await paginaConvidada.goto("/");
+  await paginaConvidada.getByRole("button", { name: /^Aceitar convite de / }).click();
+  await paginaConvidada.waitForURL((url) => url.pathname === "/");
+  await expect(paginaConvidada.getByRole("heading", { name: "Você recebeu um convite" })).toHaveCount(0);
+
+  await paginaConvidada.goto("/obras");
+  await expect(paginaConvidada.getByRole("heading", { level: 1 })).toContainText("Residencial Aurora");
+  await paginaConvidada.goto("/");
+  await expect(paginaConvidada.getByText("Parque das Águas")).toHaveCount(0);
+  await paginaConvidada.goto("/usuarios");
+  await expect(paginaConvidada.getByText("Só o diretor da construtora gerencia os usuários.", { exact: false })).toBeVisible();
+
+  await paginaDiretor.reload();
+  await expect(linha).toContainText("Ativo");
+  await paginaDiretor.getByRole("button", { name: `Bloquear ${convidada}` }).click();
+  await paginaDiretor.getByRole("button", { name: `Confirmar bloqueio de ${convidada}` }).click();
+  await expect(paginaDiretor.getByRole("status").filter({ hasText: "Conta bloqueada" })).toBeVisible();
+  await expect(linha).toContainText("Bloqueado");
+
+  await paginaConvidada.goto("/obras");
+  await expect(paginaConvidada.getByText("Residencial Aurora")).toHaveCount(0);
+
+  await paginaDiretor.goto("/auditoria");
+  const registros = paginaDiretor.getByRole("table", { name: "Registros da auditoria, do mais recente para o mais antigo." });
+  await expect(registros.getByRole("cell", { name: "Conta bloqueada" }).first()).toBeVisible();
+  await contextoConvidada.close();
+  await contextoDiretor.close();
+});
+
+test("gerente não abre a tela de usuários", async ({ page }) => {
+  await entrar(page, gerente);
+  await page.goto("/usuarios");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Usuários");
+  await expect(page.getByText("Só o diretor da construtora gerencia os usuários.", { exact: false })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Enviar convite" })).toHaveCount(0);
 });

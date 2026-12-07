@@ -43,6 +43,7 @@ type ArgumentosConclusao = {
   p_tokens_entrada: number | null;
   p_tokens_saida: number | null;
   p_custo: number | null;
+  p_assinatura_custo: string | null;
 };
 
 const banco = {
@@ -64,6 +65,7 @@ const banco = {
 type ArgumentosExecucao = { p_id_pergunta: number; p_sql: string; p_assinatura: string };
 
 const chaveTeste = "c".repeat(64);
+const tetoPorPergunta = 0.25;
 const assinar = (texto: string) => createHmac("sha256", chaveTeste).update(texto).digest("hex");
 
 // Espelha o contrato das funções do banco: a reserva grava a linha pendente, a execução grava nela o SQL que
@@ -133,7 +135,11 @@ function clienteBanco() {
             duracao_ms: conclusao.p_duracao_ms,
             tokens_entrada: conclusao.p_tokens_entrada,
             tokens_saida: conclusao.p_tokens_saida,
-            custo_estimado: conclusao.p_custo,
+            // Como a 0070: custo sem assinatura do servidor fica no teto por pergunta.
+            custo_estimado:
+              conclusao.p_assinatura_custo === assinar(`custo:${conclusao.p_id}:${conclusao.p_custo === null ? "" : conclusao.p_custo.toFixed(6)}`)
+                ? conclusao.p_custo
+                : tetoPorPergunta,
           });
           return { data: null, error: null };
         }

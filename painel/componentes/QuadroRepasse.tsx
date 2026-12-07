@@ -1,9 +1,6 @@
 import type { RepasseObra } from "@/lib/consultas/repasse";
-import { formatarReal } from "@/lib/formatar";
+import { formatarInteiro, formatarReal, formatarUmaCasa } from "@/lib/formatar";
 import { classeValorGrande } from "@/lib/valor-grande";
-
-const inteiro = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
-const umaCasa = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 function Etapa({ rotulo, quantidade, valor, destaque }: { rotulo: string; quantidade: number; valor: number; destaque?: boolean }) {
   return (
@@ -11,7 +8,7 @@ function Etapa({ rotulo, quantidade, valor, destaque }: { rotulo: string; quanti
       <p className="text-sm text-suave">{rotulo}</p>
       <p className={`${classeValorGrande} ${destaque ? "text-alerta" : ""}`}>{formatarReal(valor)}</p>
       <p className="text-sm text-suave">
-        {inteiro.format(quantidade)} {quantidade === 1 ? "contrato" : "contratos"}
+        {formatarInteiro(quantidade)} {quantidade === 1 ? "contrato" : "contratos"}
       </p>
     </div>
   );
@@ -47,12 +44,12 @@ export function QuadroRepasse({ repasse }: { repasse: RepasseObra }) {
         venceu no ERP; ele também aparece em análise ou assinado.
       </p>
       <dl className="quadro px-5 py-2">
-        <Linha rotulo="Contratos financiados no ERP" valor={inteiro.format(repasse.contratos_financiados_origem)} />
-        <Linha rotulo="Contratos com repasse no CRM" valor={inteiro.format(repasse.contratos_com_repasse)} />
-        <Linha rotulo="Financiados sem repasse aberto no CRM" valor={inteiro.format(repasse.contratos_sem_repasse)} />
+        <Linha rotulo="Contratos financiados no ERP" valor={formatarInteiro(repasse.contratos_financiados_origem)} />
+        <Linha rotulo="Contratos com repasse no CRM" valor={formatarInteiro(repasse.contratos_com_repasse)} />
+        <Linha rotulo="Financiados sem repasse aberto no CRM" valor={formatarInteiro(repasse.contratos_sem_repasse)} />
         <Linha
           rotulo="Dias médios da assinatura ao recurso liberado"
-          valor={dias === null ? "Nenhum repasse liberado ainda" : `${umaCasa.format(dias)} dias`}
+          valor={dias === null ? "Nenhum repasse liberado ainda" : `${formatarUmaCasa(dias)} dias`}
         />
         <Linha rotulo="Repasse a receber no ERP" valor={formatarReal(repasse.a_receber_repasse_origem)} />
         <Linha rotulo="Repasse vencido no ERP" valor={formatarReal(repasse.repasse_atrasado_origem)} />

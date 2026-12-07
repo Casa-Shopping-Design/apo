@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import { CarimboCarga } from "@/componentes/CarimboCarga";
 import { ChatAssistente } from "@/componentes/ChatAssistente";
+import { ConvitesRecebidos } from "@/componentes/ConvitesRecebidos";
 import { MenuLateral } from "@/componentes/MenuLateral";
 import { exigirIdentidade } from "@/lib/consultas/identidade";
 import { registrarPaginaPainel } from "@/lib/registro-requisicao";
@@ -39,7 +41,15 @@ export default async function LayoutPainel({ children }: LayoutProps<"/">) {
         <div className="border-b border-borda px-4 py-3 md:px-12 print:px-0">
           <CarimboCarga />
         </div>
-        <main className="flex flex-1 flex-col gap-10 px-4 py-6 md:px-12 md:py-9 print:p-0">{children}</main>
+        <main className="flex flex-1 flex-col gap-10 px-4 py-6 md:px-12 md:py-9 print:p-0">
+          {/* Convite de outra construtora aparece em qualquer tela; o operador entra pelo suporte e não recebe convite. */}
+          {codigoPerfil !== perfilOperador && (
+            <Suspense fallback={null}>
+              <ConvitesRecebidos />
+            </Suspense>
+          )}
+          {children}
+        </main>
         {/* O operador da plataforma não lê dado de negócio, então não recebe o assistente. */}
         {codigoPerfil !== perfilOperador && <ChatAssistente />}
       </div>
