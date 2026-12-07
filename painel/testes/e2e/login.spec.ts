@@ -128,6 +128,41 @@ test("diretor abre a DRE com as três obras e a gerente vê o aviso de tela rest
   await contextoGerente.close();
 });
 
+test("diretor abre a folha de conferência com as três obras e a gerente vê o aviso de tela restrita", async ({ browser }) => {
+  const contextoDiretor = await browser.newContext();
+  const paginaDiretor = await contextoDiretor.newPage();
+  await entrarComoDiretor(paginaDiretor);
+  await expect(paginaDiretor.getByRole("link", { name: "Conferência com o ERP" })).not.toHaveCount(0);
+  await paginaDiretor.goto("/conferencia");
+  await expect(paginaDiretor.getByRole("heading", { level: 1 })).toHaveText("Conferência com o ERP");
+  const aPagar = paginaDiretor.getByRole("table", { name: "A pagar por obra" });
+  for (const obra of ["Residencial Aurora", "Parque das Águas", "Torre Comercial Sul"]) {
+    await expect(aPagar.getByRole("rowheader", { name: new RegExp(obra) })).toBeVisible();
+  }
+  await expect(aPagar.getByRole("rowheader", { name: "Total" })).toBeVisible();
+  await expect(paginaDiretor.getByRole("table", { name: "Unidades por obra" })).toBeVisible();
+
+  // A demo tem finalidade demo: as perguntas com nome de obra continuam, junto das novas.
+  await paginaDiretor.goto("/assistente");
+  await expect(paginaDiretor.getByRole("button", { name: "Quanto cada obra tem a pagar neste mês?" })).toBeVisible();
+  await expect(paginaDiretor.getByRole("button", { name: "Quantas unidades disponíveis estão sem preço no ERP?" })).toBeVisible();
+  await expect(
+    paginaDiretor.getByRole("button", { name: "Quanto entra de repasse na Parque das Águas nos próximos 6 meses?" }),
+  ).toBeVisible();
+  await contextoDiretor.close();
+
+  const contextoGerente = await browser.newContext();
+  const paginaGerente = await contextoGerente.newPage();
+  await entrar(paginaGerente, gerente);
+  await expect(paginaGerente.getByRole("link", { name: "Conferência com o ERP" })).toHaveCount(0);
+  await paginaGerente.goto("/conferencia");
+  await expect(
+    paginaGerente.getByText("A conferência com o ERP é só para os perfis Diretor e Financeiro. Peça acesso ao administrador da construtora."),
+  ).toBeVisible();
+  await expect(paginaGerente.getByRole("table")).toHaveCount(0);
+  await contextoGerente.close();
+});
+
 // Cliente e textos de testes/e2e/outro-cliente.sql, que o CI carrega antes do Playwright.
 const clienteVizinho = "22222222-2222-4222-8222-222222222222";
 

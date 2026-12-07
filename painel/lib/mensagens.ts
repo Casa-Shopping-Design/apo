@@ -213,6 +213,12 @@ export const mensagens = {
     contaBloqueada: "Esta conta está bloqueada. Fale com o diretor da construtora.",
     indisponivel: "Não foi possível responder agora. Recarregue a página e tente de novo em alguns minutos.",
   },
+  conferencia: {
+    restrita: "A conferência com o ERP é só para os perfis Diretor e Financeiro. Peça acesso ao administrador da construtora.",
+    indisponivel: "Não foi possível carregar a conferência agora. Recarregue a página em alguns minutos.",
+    semCarga: "Nenhuma carga do ERP terminou ainda para esta construtora. A folha aparece depois da primeira carga completa.",
+    semObras: "Nenhuma obra liberada para o seu perfil.",
+  },
   paginas: {
     naoEncontradaTitulo: "Página não encontrada",
     naoEncontrada: "O endereço pode ter mudado ou ter sido digitado errado. Confira o endereço ou volte para a visão geral.",

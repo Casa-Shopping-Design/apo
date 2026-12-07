@@ -1,4 +1,5 @@
 import { perfilVeCarga, perfilVeMonitor } from "./carga-pedido";
+import { perfilVeConferencia } from "./consultas/resumo-origem";
 import { perfilVeEmpresas } from "./empresa";
 import { perfilOperador } from "./supabase/nivel-acesso";
 import { perfilVeAuditoria } from "./trilha-auditoria";
@@ -11,6 +12,7 @@ export type NomeIconeMenu =
   | "unidades"
   | "empresas"
   | "assistente"
+  | "conferencia"
   | "carga"
   | "monitor"
   | "auditoria"
@@ -29,6 +31,7 @@ const itensObra: ItemMenu[] = [
 
 const itemEmpresas: ItemMenu = { rotulo: "Empresas", destino: "/empresas", icone: "empresas" };
 const itemAssistente: ItemMenu = { rotulo: "Assistente", destino: "/assistente", icone: "assistente" };
+const itemConferencia: ItemMenu = { rotulo: "Conferência com o ERP", destino: "/conferencia", icone: "conferencia" };
 const itemCarga: ItemMenu = { rotulo: "Carga", destino: "/carga", icone: "carga" };
 const itemMonitor: ItemMenu = { rotulo: "Monitor", destino: "/monitor", icone: "monitor" };
 const itemAuditoria: ItemMenu = { rotulo: "Auditoria", destino: "/auditoria", icone: "auditoria" };
@@ -42,7 +45,11 @@ function montarGrupos(perfil: string | null): GrupoMenu[] {
   return [
     { chave: "obras", titulo: "Obras", itens: itensObra },
     { chave: "contabilidade", titulo: "Contabilidade", itens: perfilVeEmpresas(perfil) ? [itemEmpresas] : [] },
-    { chave: "analise", titulo: "Análise", itens: [itemAssistente] },
+    {
+      chave: "analise",
+      titulo: "Análise",
+      itens: [itemAssistente, ...(perfilVeConferencia(perfil) ? [itemConferencia] : [])],
+    },
     {
       chave: "administracao",
       titulo: "Administração",
