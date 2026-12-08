@@ -231,7 +231,12 @@ select is(
   'diretor lê o SQL de várias perguntas numa chamada'
 );
 
--- Limite por hora: o diretor já tem uma reserva; mais 29 passam, a 31ª é recusada
+-- Limite por hora: o diretor já tem uma reserva; mais 29 passam, a 31ª é recusada. Desde a 0075 a pendente
+-- conta no teto diário pelo teto por pergunta, então o teto sobe só neste trecho para isolar o limite por hora.
+reset role;
+update app.parametro_assistente set teto_diario_usd = 100;
+select set_config('request.jwt.claims', '{"sub": "0a000000-0000-4000-8000-00000000d101", "role": "authenticated", "aal": "aal2"}', true);
+set local role authenticated;
 select lives_ok(
   $$select app.reservar_pergunta(gen_random_uuid(), 'pergunta repetida') from generate_series(1, 29)$$,
   'diretor faz 30 perguntas na hora'
@@ -245,6 +250,7 @@ select throws_ok(
 
 -- Teto diário do tenant: as 30 perguntas do diretor custaram US$ 6, acima dos US$ 5 do parâmetro
 reset role;
+update app.parametro_assistente set teto_diario_usd = 5;
 update app.pergunta_assistente set custo_estimado = 0.2 where user_id = '0a000000-0000-4000-8000-00000000d101';
 select set_config('request.jwt.claims', '{"sub": "0a000000-0000-4000-8000-00000000c101", "role": "authenticated"}', true);
 set local role authenticated;

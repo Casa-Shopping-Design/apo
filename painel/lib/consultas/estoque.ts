@@ -7,7 +7,6 @@ export type EstoqueObra = {
   unidades_estoque: number;
   valor_estoque: number;
   unidades_vendidas: number;
-  preco_medio_estoque: number | null;
   vendas_media_6m: number | null;
   meses_para_vender_estoque: number | null;
   data_entrega: string | null;
@@ -52,7 +51,7 @@ export async function buscarEstoqueObra(centroCustoId: string): Promise<EstoqueO
     .schema("marts")
     .from("estoque_obra")
     .select(
-      "unidades_estoque, valor_estoque, unidades_vendidas, preco_medio_estoque, vendas_media_6m, meses_para_vender_estoque, data_entrega, meses_ate_entrega",
+      "unidades_estoque, valor_estoque, unidades_vendidas, vendas_media_6m, meses_para_vender_estoque, data_entrega, meses_ate_entrega",
     )
     .eq("centro_custo_id", centroCustoId)
     .maybeSingle<Record<string, unknown>>();
@@ -62,7 +61,6 @@ export async function buscarEstoqueObra(centroCustoId: string): Promise<EstoqueO
     unidades_estoque: numeroOuZero(data.unidades_estoque),
     valor_estoque: numeroOuZero(data.valor_estoque),
     unidades_vendidas: numeroOuZero(data.unidades_vendidas),
-    preco_medio_estoque: numeroOuNulo(data.preco_medio_estoque),
     vendas_media_6m: numeroOuNulo(data.vendas_media_6m),
     meses_para_vender_estoque: numeroOuNulo(data.meses_para_vender_estoque),
     data_entrega: data.data_entrega ? String(data.data_entrega) : null,

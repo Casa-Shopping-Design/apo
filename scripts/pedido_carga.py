@@ -33,6 +33,9 @@ class SemAcompanhamento:
     def concluir(self, erro_resumo=None):
         return True
 
+    def concluir_parcial(self, resumo):
+        return True
+
 
 class AcompanhamentoPedido:
     def __init__(self, conexao, pedido, intervalo_batimento=INTERVALO_BATIMENTO_SEGUNDOS, relogio=time.monotonic):
@@ -84,6 +87,13 @@ class AcompanhamentoPedido:
     def concluir(self, erro_resumo=None):
         """Devolve falso quando o pedido já estava fechado (expirado pelo controlador, por exemplo)."""
         fechado = self._executar("select app.concluir_pedido(%s, %s)", (self.pedido, erro_resumo))[0]
+        if not fechado:
+            log.warning("pedido %s já estava fechado quando a carga terminou", self.pedido)
+        return fechado
+
+    def concluir_parcial(self, resumo):
+        """Fecha como concluído com o resumo do que falta (0077): a carga parou só na cota e o ciclo segue amanhã."""
+        fechado = self._executar("select app.concluir_pedido_parcial(%s, %s)", (self.pedido, resumo))[0]
         if not fechado:
             log.warning("pedido %s já estava fechado quando a carga terminou", self.pedido)
         return fechado

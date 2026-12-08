@@ -198,9 +198,99 @@ describe("conferirSessaoNoAuth", () => {
     expect(await conferirSessaoNoAuth(clienteAuth({ data: { user: { id: idUsuario } }, error: null }), cookies)).toBeNull();
   });
 
+  const clienteComErro = (erro: { status?: number; code?: string }) =>
+    ({ auth: { getUser: async () => ({ data: { user: null }, error: erro }) } }) as unknown as SupabaseClient;
+
+  it("sem usuário e sem erro, o Auth recusou: apaga os cookies da sessão", async () => {
+    const cliente = { auth: { getUser: async () => ({ data: { user: null }, error: null }) } } as unknown as SupabaseClient;
+    expect((await conferirSessaoNoAuth(cliente, cookies))?.length).toBe(3);
+  });
+
+  it("recusa 4xx do Auth, como user_banned, apaga os cookies", async () => {
+    expect((await conferirSessaoNoAuth(clienteComErro({ status: 400, code: "user_banned" }), cookies))?.length).toBe(3);
+    expect((await conferirSessaoNoAuth(clienteComErro({ status: 403, code: "session_not_found" }), cookies))?.length).toBe(3);
+  });
+
+  it("5xx, falha de rede e limite de requisições não apagam os cookies, mas contam como sem usuário", async () => {
+    for (const erro of [{ status: 500 }, { status: 503 }, { status: 0 }, {}, { status: 429 }]) {
+      expect(await conferirSessaoNoAuth(clienteComErro(erro), cookies)).toEqual([]);
+    }
+  });
+
   it("apaga só os cookies da sessão de quem o Auth recusa, como a conta bloqueada", async () => {
-    const apagados = await conferirSessaoNoAuth(clienteAuth({ data: { user: null }, error: { code: "user_banned" } }), cookies);
+    const apagados = await conferirSessaoNoAuth(clienteComErro({ status: 400, code: "user_banned" }), cookies);
     expect(apagados?.map((cookie) => cookie.name)).toEqual(cookies.slice(0, 3));
     expect(apagados?.every((cookie) => cookie.value === "" && cookie.options?.maxAge === 0)).toBe(true);
+  });
+});
+
+describe("lerNivelSessao conferindo no banco (layout)", () => {
+  it("promovido de leitura para perfil que exige: o claim velho diz que não, o banco manda cadastrar o fator", async () => {
+    auth.perfilNoClaim = "leitura";
+    auth.exigeNoClaim = false;
+    banco.perfil = "financeiro";
+    banco.exige = true;
+    const nivel = await lerNivelSessao(clienteSimulado(), true);
+    expect(nivel).toMatchObject({ perfil: "financeiro", perfilLido: true, exigeSegundoFator: true, temFator: false });
+    expect(banco.consultas).toBe(2);
+  });
+
+  it("promovido que já tem o aplicativo cadastrado vai para a verificação", async () => {
+    auth.perfilNoClaim = "leitura";
+    auth.exigeNoClaim = false;
+    banco.perfil = "financeiro";
+    banco.exige = true;
+    auth.fatores = 1;
+    expect(await lerNivelSessao(clienteSimulado(), true)).toMatchObject({ exigeSegundoFator: true, temFator: true });
+  });
+
+  it("sem o parâmetro, confia no claim e não consulta o banco", async () => {
+    auth.perfilNoClaim = "leitura";
+    auth.exigeNoClaim = false;
+    banco.perfil = "financeiro";
+    banco.exige = true;
+    expect(await lerNivelSessao(clienteSimulado())).toMatchObject({ perfil: "leitura", exigeSegundoFator: false });
+    expect(banco.consultas).toBe(0);
+  });
+
+  it("em aal2 não consulta o banco", async () => {
+    auth.perfilNoClaim = "leitura";
+    auth.exigeNoClaim = false;
+    auth.aal = "aal2";
+    await lerNivelSessao(clienteSimulado(), true);
+    expect(banco.consultas).toBe(0);
+  });
+
+  it("claim que já exige não consulta o banco", async () => {
+    auth.perfilNoClaim = "diretor";
+    auth.exigeNoClaim = true;
+    await lerNivelSessao(clienteSimulado(), true);
+    expect(banco.consultas).toBe(0);
+  });
+
+  it("sem usuário não consulta o banco", async () => {
+    auth.logado = false;
+    await lerNivelSessao(clienteSimulado(), true);
+    expect(banco.consultas).toBe(0);
+  });
+
+  it("erro numa das consultas marca o perfil como não lido", async () => {
+    auth.perfilNoClaim = "leitura";
+    auth.exigeNoClaim = false;
+    banco.exigeFora = true;
+    banco.perfil = "financeiro";
+    auth.fatores = 1;
+    expect(await lerNivelSessao(clienteSimulado(), true)).toMatchObject({ perfil: null, perfilLido: false, temFator: true });
+    banco.exigeFora = false;
+    banco.fora = true;
+    expect(await lerNivelSessao(clienteSimulado(), true)).toMatchObject({ perfil: null, perfilLido: false });
+  });
+
+  it("banco que confirma que não exige mantém o painel liberado", async () => {
+    auth.perfilNoClaim = "leitura";
+    auth.exigeNoClaim = false;
+    banco.perfil = "leitura";
+    banco.exige = false;
+    expect(await lerNivelSessao(clienteSimulado(), true)).toMatchObject({ perfil: "leitura", exigeSegundoFator: false, temFator: false });
   });
 });

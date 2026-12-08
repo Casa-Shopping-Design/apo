@@ -1,14 +1,21 @@
-import type Anthropic from "@anthropic-ai/sdk";
+import Anthropic from "@anthropic-ai/sdk";
 import { createHmac } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // O vitest não lê o alias "@/" do tsconfig; cada módulo do painel é apontado para o arquivo real,
 // e só o banco e o cliente da Anthropic são simulados. A reserva e a conclusão passam pelo cliente simulado.
+const logs = vi.hoisted(() => [] as { nivel: string; campos: Record<string, unknown>; mensagem: string }[]);
+
 vi.mock("server-only", () => ({}));
 vi.mock("pino", () => ({
-  default: Object.assign(() => ({ info: () => {}, warn: () => {}, error: () => {} }), {
-    stdTimeFunctions: { isoTime: () => "" },
-  }),
+  default: Object.assign(
+    () => ({
+      info: (campos: Record<string, unknown>, mensagem: string) => logs.push({ nivel: "info", campos, mensagem }),
+      warn: (campos: Record<string, unknown>, mensagem: string) => logs.push({ nivel: "warn", campos, mensagem }),
+      error: (campos: Record<string, unknown>, mensagem: string) => logs.push({ nivel: "error", campos, mensagem }),
+    }),
+    { stdTimeFunctions: { isoTime: () => "" } },
+  ),
 }));
 vi.mock("@/lib/catalogo-views", async () => await import("../lib/catalogo-views"));
 vi.mock("@/lib/validador-sql", async () => await import("../lib/validador-sql"));
@@ -55,6 +62,11 @@ const banco = {
   tenantNoBanco: null as string | null,
   // null reserva normalmente; "limite", "teto" e "franquia" simulam o P0001 que app.reservar_pergunta levanta.
   recusaReserva: null as "limite" | "teto" | "franquia" | null,
+  // Chave gravada em app.chave_assinatura_consulta; diferente da do painel simula a Vercel com outra chave.
+  chaveBanco: "c".repeat(64),
+  // Código que executar_consulta levanta, como o 54000 do resultado acima de 256 KB (0075).
+  erroExecucao: null as string | null,
+  sondas: 0,
   proximoId: 1,
   linhas: [] as Registro[],
   registros: [] as Registro[],
@@ -66,7 +78,7 @@ type ArgumentosExecucao = { p_id_pergunta: number; p_sql: string; p_assinatura: 
 
 const chaveTeste = "c".repeat(64);
 const tetoPorPergunta = 0.25;
-const assinar = (texto: string) => createHmac("sha256", chaveTeste).update(texto).digest("hex");
+const assinar = (texto: string) => createHmac("sha256", banco.chaveBanco).update(texto).digest("hex");
 
 // Espelha o contrato das funções do banco: a reserva grava a linha pendente, a execução grava nela o SQL que
 // rodou, e a conclusão só fecha a linha pendente do próprio usuário, uma vez, com o sql_gerado assinado.
@@ -96,6 +108,10 @@ function clienteBanco() {
       }),
       rpc: async (nome: string, argumentos: Registro) => {
         if (nome === "tenant_atual") return { data: banco.tenantNoBanco, error: null };
+        if (nome === "assinatura_consulta_valida") {
+          banco.sondas++;
+          return { data: argumentos.p_assinatura === assinar(String(argumentos.p_sql)), error: null };
+        }
         if (nome === "registrar_requisicao_painel") {
           banco.requisicoes.push(argumentos);
           return { data: null, error: null };
@@ -148,6 +164,7 @@ function clienteBanco() {
         if (execucao.p_assinatura !== assinar(execucao.p_sql)) {
           return { data: null, error: { code: "42501", message: "consulta sem assinatura válida" } };
         }
+        if (banco.erroExecucao) return { data: null, error: { code: banco.erroExecucao, message: "erro do banco" } };
         const registro = banco.registros.find(
           (linha) => linha.id === execucao.p_id_pergunta && linha.resultado === "pendente" && !linha.sql_executado,
         );
@@ -161,16 +178,24 @@ function clienteBanco() {
 
 type Chamada = Anthropic.MessageCreateParamsNonStreaming;
 
+// Cada resposta é o texto devolvido, um erro que a chamada lança ou uma parada diferente de end_turn.
+type RespostaFalsa = string | Error | { parada: string; texto?: string };
+
 const modelo = {
-  respostas: [] as string[],
+  respostas: [] as RespostaFalsa[],
   chamadas: [] as Chamada[],
+  opcoes: [] as (Anthropic.RequestOptions | undefined)[],
   cliente: {
     messages: {
-      create: async (parametros: Chamada) => {
+      create: async (parametros: Chamada, opcoes?: Anthropic.RequestOptions) => {
         modelo.chamadas.push(parametros);
-        const texto = modelo.respostas.shift() ?? "";
+        modelo.opcoes.push(opcoes);
+        const proxima = modelo.respostas.shift() ?? "";
+        if (proxima instanceof Error) throw proxima;
+        const parada = typeof proxima === "string" ? "end_turn" : proxima.parada;
+        const texto = typeof proxima === "string" ? proxima : (proxima.texto ?? "");
         return {
-          stop_reason: "end_turn",
+          stop_reason: parada,
           content: [{ type: "text", text: texto }],
           usage: { input_tokens: 1000, output_tokens: 200, cache_creation_input_tokens: 0, cache_read_input_tokens: 3000 },
         } as unknown as Anthropic.Message;
@@ -178,6 +203,9 @@ const modelo = {
     },
   },
 };
+
+// Custo de uma chamada do cliente falso: 1000 de entrada, 3000 lidos do cache e 200 de saída, a US$ 2 e US$ 10.
+const custoUmaChamada = ((1000 + 300) * 2 + 200 * 10) / 1_000_000;
 
 function sqlGerado(sql: string, formatos: { coluna: string; formato: string }[] = []): string {
   return JSON.stringify({ sql, formatos });
@@ -213,6 +241,9 @@ beforeEach(() => {
     tenantNoClaim: "tenant-teste",
     tenantNoBanco: null,
     recusaReserva: null,
+    chaveBanco: chaveTeste,
+    erroExecucao: null,
+    sondas: 0,
     proximoId: 1,
     linhas: [],
     registros: [],
@@ -221,6 +252,8 @@ beforeEach(() => {
   });
   modelo.respostas = [];
   modelo.chamadas = [];
+  modelo.opcoes = [];
+  logs.length = 0;
 });
 
 describe("rota do assistente e o segundo fator", () => {
@@ -326,7 +359,8 @@ describe("rota do assistente com texto livre", () => {
       role: "user",
       content: `<pergunta_usuario>\n${injecao}\n</pergunta_usuario>`,
     });
-    expect(String(segunda.messages[0].content)).toContain("relacao fora do catalogo: raw.registro");
+    expect(String(segunda.messages[0].content)).toContain("leu uma tabela ou view fora do catálogo");
+    expect(String(segunda.messages[0].content)).not.toContain("raw.registro");
   });
 
   it("não deixa a pergunta fechar o delimitador e virar instrução", async () => {
@@ -439,7 +473,7 @@ describe("rota do assistente com texto livre", () => {
 
     expect(status).toBe(503);
     expect(corpo.erro).toMatch(/Não foi possível responder agora/);
-    expect(banco.registros[0]).toMatchObject({ resultado: "erro", sql_gerado: null });
+    expect(banco.registros[0]).toMatchObject({ resultado: "erro", sql_gerado: null, custo_estimado: tetoPorPergunta });
     expect(banco.registros[0].sql_executado).toBeUndefined();
   });
 
@@ -564,7 +598,8 @@ describe("rota do assistente e o catálogo por perfil (correção C4)", () => {
     expect(corpo.erro).toBe("Não consegui montar uma consulta segura para essa pergunta. Tente perguntar de outro jeito.");
     expect(banco.execucoes).toHaveLength(0);
     expect(banco.registros[0]).toMatchObject({ resultado: "recusada" });
-    expect(String(modelo.chamadas[1].messages[0].content)).toContain("relacao fora do catalogo: marts.dre_viabilidade");
+    expect(String(modelo.chamadas[1].messages[0].content)).toContain("leu uma tabela ou view fora do catálogo");
+    expect(String(modelo.chamadas[1].messages[0].content)).not.toContain("dre_viabilidade");
   });
 
   it("responde a DRE ao perfil leitura só com a senha", async () => {
@@ -596,7 +631,8 @@ describe("rota do assistente e o catálogo por perfil (correção C4)", () => {
     expect(banco.execucoes).toHaveLength(0);
     expect(banco.registros[0]).toMatchObject({ resultado: "recusada" });
     expect(JSON.stringify(modelo.chamadas[0].system)).not.toContain(injecao);
-    expect(String(modelo.chamadas[1].messages[0].content)).toContain("relacao fora do catalogo: app.estudo_viabilidade");
+    expect(String(modelo.chamadas[1].messages[0].content)).toContain("leu uma tabela ou view fora do catálogo");
+    expect(String(modelo.chamadas[1].messages[0].content).split("</pergunta_usuario>")[1]).not.toContain("estudo_viabilidade");
   });
 
   it("perfil que não deu para ler recebe o catálogo sem as views restritas", async () => {
@@ -657,5 +693,271 @@ describe("redação da resposta", () => {
     const redigida = await redigirResposta(modelo.cliente, "Quanto a Aurora precisa?", linhas, formatos);
 
     expect(redigida.texto).toBe("A resposta está na tabela abaixo, calculada direto dos dados do painel.");
+  });
+});
+
+const corpoErroApi = (tipo: string) => ({ type: "error", error: { type: tipo, message: "detalhe da API" } });
+const erroChaveErrada = () => new Anthropic.AuthenticationError(401, corpoErroApi("authentication_error"), undefined, new Headers());
+const erroModeloInexistente = () => new Anthropic.NotFoundError(404, corpoErroApi("not_found_error"), undefined, new Headers());
+const erroServidor = () => new Anthropic.InternalServerError(500, corpoErroApi("api_error"), undefined, new Headers());
+const erroTempo = () => new Anthropic.APIConnectionTimeoutError();
+const perguntaExposicao = "Quanto dinheiro próprio cada obra precisa no pior momento?";
+
+describe("custo da pergunta que falha", () => {
+  it.each([
+    ["chave do modelo errada (401)", erroChaveErrada],
+    ["modelo inexistente (404)", erroModeloInexistente],
+  ])("%s fecha a reserva com custo zero assinado, sem trancar o tenant", async (_caso, erro) => {
+    modelo.respostas = [erro()];
+
+    const { status, corpo } = await perguntar(perguntaExposicao);
+
+    expect(status).toBe(503);
+    expect(corpo.erro).toMatch(/Não foi possível responder agora/);
+    expect(banco.registros[0]).toMatchObject({ resultado: "erro", custo_estimado: 0, tokens_entrada: 0, tokens_saida: 0 });
+    expect(banco.execucoes).toHaveLength(0);
+  });
+
+  it("vinte perguntas com a chave do modelo errada não somam nada no gasto do dia", async () => {
+    for (let tentativa = 0; tentativa < 20; tentativa++) {
+      modelo.respostas = [erroChaveErrada()];
+      await perguntar(perguntaExposicao);
+    }
+
+    expect(banco.registros).toHaveLength(20);
+    expect(banco.registros.reduce((soma, linha) => soma + Number(linha.custo_estimado), 0)).toBe(0);
+  });
+
+  it.each([
+    ["tempo esgotado", erroTempo],
+    ["erro 500 do modelo", erroServidor],
+    ["erro qualquer", () => new Error("indisponível")],
+  ])("%s fecha no teto por pergunta", async (_caso, erro) => {
+    modelo.respostas = [erro()];
+
+    await perguntar(perguntaExposicao);
+
+    expect(banco.registros[0]).toMatchObject({ resultado: "erro", custo_estimado: tetoPorPergunta });
+  });
+
+  it("recusa 4xx na segunda geração fecha com o custo medido da primeira", async () => {
+    modelo.respostas = [sqlGerado("select * from raw.registro"), erroChaveErrada()];
+
+    await perguntar(perguntaExposicao);
+
+    expect(modelo.chamadas).toHaveLength(2);
+    expect(banco.registros[0]).toMatchObject({ resultado: "erro", tokens_entrada: 4000, tokens_saida: 200 });
+    expect(banco.registros[0].custo_estimado).toBeCloseTo(custoUmaChamada, 10);
+  });
+
+  it("tempo esgotado na segunda geração guarda os tokens medidos e fica no teto", async () => {
+    modelo.respostas = [sqlGerado("select * from raw.registro"), erroTempo()];
+
+    await perguntar(perguntaExposicao);
+
+    expect(banco.registros[0]).toMatchObject({ resultado: "erro", tokens_entrada: 4000, custo_estimado: tetoPorPergunta });
+  });
+
+  it("redação recusada com 4xx não zera nem sobe o custo: entra só o da geração", async () => {
+    banco.linhas = [{ obra: "Residencial Aurora", exposicao_maxima: 10 }];
+    modelo.respostas = [sqlGerado(exposicao, formatosExposicao), erroChaveErrada()];
+
+    const { status, corpo } = await perguntar(perguntaExposicao);
+
+    expect(status).toBe(200);
+    expect(corpo.texto).toBe("A resposta está na tabela abaixo, calculada direto dos dados do painel.");
+    expect(banco.registros[0]).toMatchObject({ resultado: "ok", tokens_entrada: 4000 });
+    expect(banco.registros[0].custo_estimado).toBeCloseTo(custoUmaChamada, 10);
+  });
+
+  it("redação com tempo esgotado fica no teto, porque pode ter gerado tokens", async () => {
+    banco.linhas = [{ obra: "Residencial Aurora", exposicao_maxima: 10 }];
+    modelo.respostas = [sqlGerado(exposicao, formatosExposicao), erroTempo()];
+
+    const { status } = await perguntar(perguntaExposicao);
+
+    expect(status).toBe(200);
+    expect(banco.registros[0]).toMatchObject({ resultado: "ok", tokens_entrada: 4000, custo_estimado: tetoPorPergunta });
+  });
+
+  it("dá à redação um prazo que não passa de 20 s", async () => {
+    banco.linhas = [{ obra: "Residencial Aurora", exposicao_maxima: 10 }];
+    modelo.respostas = [sqlGerado(exposicao, formatosExposicao), "{{0.obra}}."];
+
+    await perguntar(perguntaExposicao);
+
+    expect(modelo.opcoes[1]?.timeout).toBeGreaterThan(0);
+    expect(modelo.opcoes[1]?.timeout).toBeLessThanOrEqual(20_000);
+  });
+
+  it("resultado acima de 256 KB vira pedido de pergunta mais específica", async () => {
+    banco.erroExecucao = "54000";
+    modelo.respostas = [sqlGerado(exposicao, formatosExposicao)];
+
+    const { status, corpo } = await perguntar(perguntaExposicao);
+
+    expect(status).toBe(422);
+    expect(corpo.erro).toMatch(/pergunta mais específica/);
+    expect(JSON.stringify(corpo)).not.toMatch(/54000|256|executar_consulta/);
+    expect(banco.registros[0]).toMatchObject({ resultado: "erro" });
+  });
+});
+
+describe("diagnóstico da pergunta livre", () => {
+  it("chave de assinatura diferente da do banco devolve 503 antes de reservar ou chamar o modelo", async () => {
+    banco.chaveBanco = "d".repeat(64);
+
+    const { status, corpo } = await perguntar(perguntaExposicao);
+
+    expect(status).toBe(503);
+    expect(corpo.erro).toMatch(/Não foi possível responder agora/);
+    expect(banco.sondas).toBe(1);
+    expect(banco.registros).toHaveLength(0);
+    expect(modelo.chamadas).toHaveLength(0);
+    expect(logs).toContainEqual(
+      expect.objectContaining({ nivel: "error", campos: expect.objectContaining({ motivo: "chave_assinatura_diferente" }) }),
+    );
+  });
+
+  it("confere a chave a cada pergunta, antes da reserva", async () => {
+    modelo.respostas = [sqlGerado("")];
+
+    await perguntar(perguntaExposicao);
+
+    expect(banco.sondas).toBe(1);
+  });
+
+  it.each(["max_tokens", "refusal"])("parada %s vira indisponível, sem segunda geração nem consulta", async (parada) => {
+    modelo.respostas = [{ parada, texto: '{"sql": "select' }];
+
+    const { status, corpo } = await perguntar(perguntaExposicao);
+
+    expect(status).toBe(503);
+    expect(corpo.erro).toMatch(/Não foi possível responder agora/);
+    expect(modelo.chamadas).toHaveLength(1);
+    expect(banco.execucoes).toHaveLength(0);
+    expect(banco.registros[0]).toMatchObject({ resultado: "erro", tokens_entrada: 4000 });
+    expect(banco.registros[0].custo_estimado).toBeCloseTo(custoUmaChamada, 10);
+    expect(logs).toContainEqual(
+      expect.objectContaining({ nivel: "error", campos: expect.objectContaining({ motivo: `parada_${parada}` }) }),
+    );
+  });
+
+  it("parada na segunda geração também vira indisponível", async () => {
+    modelo.respostas = [sqlGerado("select * from raw.registro"), { parada: "max_tokens" }];
+
+    const { status } = await perguntar(perguntaExposicao);
+
+    expect(status).toBe(503);
+    expect(banco.registros[0]).toMatchObject({ resultado: "erro" });
+  });
+
+  it("registra a classe fixa e o status do erro do modelo, nunca a pergunta, o SQL ou a chave", async () => {
+    process.env.ANTHROPIC_API_KEY = "sk-chave-que-nao-pode-aparecer";
+    modelo.respostas = [erroChaveErrada()];
+
+    await perguntar("Pergunta secreta da construtora");
+
+    expect(logs).toContainEqual(
+      expect.objectContaining({
+        nivel: "error",
+        campos: expect.objectContaining({ resultado: "erro", tipo_erro: "modelo_autenticacao", codigo_erro: "401" }),
+      }),
+    );
+    expect(banco.requisicoes).toContainEqual(
+      expect.objectContaining({ p_sistema: "anthropic", p_status_http: 401, p_classe_erro: "modelo_autenticacao" }),
+    );
+    const tudo = JSON.stringify(logs) + JSON.stringify(banco.requisicoes);
+    expect(tudo).not.toMatch(/Pergunta secreta|sk-chave|detalhe da API|select/);
+    delete process.env.ANTHROPIC_API_KEY;
+  });
+
+  it("tempo esgotado aparece no log com a classe própria", async () => {
+    modelo.respostas = [erroTempo()];
+
+    await perguntar(perguntaExposicao);
+
+    expect(logs).toContainEqual(
+      expect.objectContaining({ campos: expect.objectContaining({ tipo_erro: "modelo_tempo_esgotado" }) }),
+    );
+  });
+});
+
+describe("prazo da rota e do cliente do modelo", () => {
+  it("a rota declara maxDuration de 60 s", async () => {
+    const rota = await import("../app/api/assistente/route");
+    expect(rota.maxDuration).toBe(60);
+  });
+
+  it("o cliente real do modelo espera 20 s e não repete a chamada", async () => {
+    const real = await vi.importActual<typeof import("../lib/assistente/gerar-sql")>("../lib/assistente/gerar-sql");
+    process.env.ANTHROPIC_API_KEY = "sk-teste";
+    const cliente = real.criarClienteModelo() as unknown as Anthropic;
+    delete process.env.ANTHROPIC_API_KEY;
+
+    expect(cliente.timeout).toBe(20_000);
+    expect(cliente.maxRetries).toBe(0);
+  });
+});
+
+describe("conferência do texto final", () => {
+  const linhas = [{ obra: "Residencial Aurora", exposicao_maxima: 4250000.5 }];
+  const formatos = [
+    { coluna: "obra", formato: "texto" as const },
+    { coluna: "exposicao_maxima", formato: "real" as const },
+  ];
+
+  it.each([
+    ["algarismo de largura cheia", "A obra {{0.obra}} precisa de ４ milhões."],
+    ["sobrescrito", "A obra {{0.obra}} cresceu ² vezes."],
+    ["fração", "Falta ½ da obra {{0.obra}}."],
+    ["numeral romano Unicode", "A fase Ⅳ da obra {{0.obra}} atrasou."],
+    ["algarismo arábico-índico", "A obra {{0.obra}} tem ٣ torres."],
+    ["dez por extenso", "A obra {{0.obra}} precisa de dez milhões."],
+    ["mil por extenso", "São mil unidades na {{0.obra}}."],
+    ["milhão com acento", "Quase um milhão na {{0.obra}}."],
+    ["milhões sem acento", "Dois milhoes na {{0.obra}}."],
+    ["metade", "A {{0.obra}} vendeu metade do estoque."],
+    ["dobro", "A {{0.obra}} precisa do dobro de {{0.exposicao_maxima}}."],
+    ["três com acento", "A {{0.obra}} tem três torres."],
+    ["vinte", "Faltam vinte unidades na {{0.obra}}."],
+    ["endereço com http", "Veja http://exemplo.invalid para {{0.obra}}."],
+    ["endereço com www", "Acesse www.obra-aurora.invalid agora."],
+    ["domínio solto", "Detalhes em residencialaurora.com.br sobre {{0.obra}}."],
+  ])("descarta %s", async (_caso, texto) => {
+    const { preencherReferencias } = await import("../lib/assistente/responder");
+    expect(preencherReferencias(texto, linhas, formatos)).toBeNull();
+  });
+
+  it("descarta texto acima de 600 caracteres", async () => {
+    const { preencherReferencias } = await import("../lib/assistente/responder");
+    expect(preencherReferencias(`A obra {{0.obra}} ${"segue no prazo ".repeat(40)}`, linhas, formatos)).toBeNull();
+  });
+
+  it.each([
+    ["um e uma", "A obra que mais exige dinheiro é {{0.obra}}, com {{0.exposicao_maxima}} em uma única competência e um pico."],
+    ["meses com número no nome", "Em dezembro e setembro a {{0.obra}} precisa de {{0.exposicao_maxima}}."],
+    ["nome com mil no meio", "A Residencial Milano fica atrás da {{0.obra}}."],
+    ["novembro e seiscentos não confundem", "Em novembro a {{0.obra}} segue com {{0.exposicao_maxima}}."],
+    ["frase comum", "A obra {{0.obra}} é a que mais precisa de caixa próprio, com {{0.exposicao_maxima}} no pior mês."],
+  ])("aceita %s", async (_caso, texto) => {
+    const { preencherReferencias } = await import("../lib/assistente/responder");
+    expect(preencherReferencias(texto, linhas, formatos)).not.toBeNull();
+  });
+
+  it("valor vindo do banco pode ter algarismo e URL: a conferência olha só o texto do modelo", async () => {
+    const { preencherReferencias } = await import("../lib/assistente/responder");
+    const doBanco = [{ obra: "Torre 2 www.exemplo.invalid", exposicao_maxima: 10 }];
+    expect(preencherReferencias("A obra {{0.obra}} precisa de {{0.exposicao_maxima}}.", doBanco, formatos)).toBe(
+      "A obra Torre 2 www.exemplo.invalid precisa de R$ 10,00.".replace(" 10", "\u00a010"),
+    );
+  });
+
+  it("corta em 200 caracteres a célula de texto que vai ao modelo", async () => {
+    const { montarMensagemResposta } = await import("../lib/assistente/prompt");
+    const mensagem = montarMensagemResposta("Qual obra?", [{ obra: "a".repeat(1000), valor: 10 }]);
+    expect(mensagem).toContain(`${"a".repeat(200)}...`);
+    expect(mensagem).not.toContain("a".repeat(201));
+    expect(mensagem).toContain('"valor":10');
   });
 });

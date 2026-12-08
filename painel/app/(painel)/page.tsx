@@ -14,13 +14,13 @@ import { buscarCarteira, listarAlertas, type PosicaoCarteira } from "@/lib/consu
 import { buscarResumoCarteira, listarResumoDre } from "@/lib/consultas/dre";
 import { listarEmpresas } from "@/lib/consultas/empresas";
 import { listarEmpresasDasObras, listarPosicaoObras, type PosicaoObra } from "@/lib/consultas/posicao";
-import { contarUnidadesSemPreco } from "@/lib/consultas/unidades";
+import { contarUnidadesSemValor } from "@/lib/consultas/unidades";
 import { percentualOuSemBase, type ResumoCarteiraDre, type ResumoDre } from "@/lib/dre";
 import type { ResumoEmpresa } from "@/lib/empresa";
 import { mesDe, rotuloMes } from "@/lib/empresa-periodo";
 import { formatarReal } from "@/lib/formatar";
 import { mensagens } from "@/lib/mensagens";
-import { somarSemPreco } from "@/lib/unidades-sem-preco";
+import { somarSemValor, semPendenciaDeValor, type UnidadesSemValor } from "@/lib/unidades-sem-preco";
 import { agruparPorEmpresa, obraComMovimento, type EmpresaCadastro, type EmpresaDaObra } from "@/lib/visao-geral";
 
 export const metadata: Metadata = { title: "Visão geral" };
@@ -33,17 +33,17 @@ async function carregarVisaoGeral(): Promise<{
   resultado: ResumoCarteiraDre | null;
   empresas: { vinculos: EmpresaDaObra[]; empresas: EmpresaCadastro[] } | null;
   contabilidade: ResumoEmpresa[];
-  semPreco: Record<string, number>;
+  semValor: Record<string, UnidadesSemValor>;
   margens: Map<string, ResumoDre>;
 }> {
-  const [obras, carteira, alertas, resultado, empresas, contabilidade, semPreco, margens] = await Promise.all([
+  const [obras, carteira, alertas, resultado, empresas, contabilidade, semValor, margens] = await Promise.all([
     listarPosicaoObras().catch(() => null),
     buscarCarteira().catch(() => null),
     listarAlertas().catch(() => null),
     buscarResumoCarteira().catch(() => null),
     listarEmpresasDasObras().catch(() => null),
     listarEmpresas().catch(() => []),
-    contarUnidadesSemPreco().catch(() => ({})),
+    contarUnidadesSemValor().catch(() => ({})),
     listarResumoDre().catch(() => [] as ResumoDre[]),
   ]);
   return {
@@ -53,7 +53,7 @@ async function carregarVisaoGeral(): Promise<{
     resultado,
     empresas,
     contabilidade,
-    semPreco,
+    semValor,
     margens: new Map(margens.map((linha) => [linha.centroCustoId, linha])),
   };
 }
@@ -96,12 +96,12 @@ function MargemObra({ margem, centroCustoId }: { margem: ResumoDre; centroCustoI
 function CartaoObra({
   obra,
   nivelTitulo,
-  semPreco,
+  semValor,
   margem,
 }: {
   obra: PosicaoObra;
   nivelTitulo: "h2" | "h3";
-  semPreco: number;
+  semValor: UnidadesSemValor;
   margem: ResumoDre | undefined;
 }) {
   const Titulo = nivelTitulo;
@@ -114,7 +114,7 @@ function CartaoObra({
       </Titulo>
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <div className="sm:col-span-2">
-          <IndicadorVgv valores={obra} semPreco={semPreco} />
+          <IndicadorVgv valores={obra} semValor={semValor} />
         </div>
         <IndicadoresObra posicao={obra} />
       </div>
@@ -158,7 +158,7 @@ function CentrosSemMovimento({ centros }: { centros: PosicaoObra[] }) {
 export default async function PaginaVisaoGeral() {
   // O operador da plataforma não lê dado de negócio: a tela dele é a de carga.
   if ((await lerAcessoCarga()).operador) redirect("/carga");
-  const { obras, carteira, alertas, resultado, empresas, contabilidade, semPreco, margens } = await carregarVisaoGeral();
+  const { obras, carteira, alertas, resultado, empresas, contabilidade, semValor, margens } = await carregarVisaoGeral();
   const resumoPorEmpresa = new Map(contabilidade.map((resumo) => [resumo.empresaId, resumo]));
   const comMovimento = obras?.filter(obraComMovimento) ?? [];
   const semMovimento = obras?.filter((obra) => !obraComMovimento(obra)) ?? [];
@@ -179,7 +179,7 @@ export default async function PaginaVisaoGeral() {
         <>
           {/* Centro de custo zerado não muda soma nenhuma, mas não conta como obra somada. */}
           {carteira && comMovimento.length > 1 && (
-            <FaixaCarteira carteira={{ ...carteira, obras: comMovimento.length }} semPreco={somarSemPreco(semPreco)} />
+            <FaixaCarteira carteira={{ ...carteira, obras: comMovimento.length }} semValor={somarSemValor(semValor)} />
           )}
           <SecaoAlertas alertas={alertas} mostrarObra={comMovimento.length > 1} />
           {comMovimento.length === 0 && <p>{mensagens.posicao.semObrasComValor}</p>}
@@ -200,7 +200,7 @@ export default async function PaginaVisaoGeral() {
                         <CartaoObra
                           obra={obra}
                           nivelTitulo="h3"
-                          semPreco={semPreco[obra.centro_custo_id] ?? 0}
+                          semValor={semValor[obra.centro_custo_id] ?? semPendenciaDeValor}
                           margem={margens.get(obra.centro_custo_id)}
                         />
                       </li>
@@ -215,7 +215,7 @@ export default async function PaginaVisaoGeral() {
                       <CartaoObra
                         obra={obra}
                         nivelTitulo="h2"
-                        semPreco={semPreco[obra.centro_custo_id] ?? 0}
+                        semValor={semValor[obra.centro_custo_id] ?? semPendenciaDeValor}
                         margem={margens.get(obra.centro_custo_id)}
                       />
                     </li>

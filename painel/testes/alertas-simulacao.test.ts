@@ -9,12 +9,15 @@ function semEspacoFixo(texto: string): string {
 }
 
 function alerta(parcial: Partial<AlertaObra> & Pick<AlertaObra, "tipo">): AlertaObra {
-  return { centro_custo_id: "obra-1", obra: "Residencial Aurora", valor: null, referencia: null, ...parcial };
+  return { centro_custo_id: "obra-1", obra: "Residencial Aurora", valor: null, referencia: null, data_entrega: null, ...parcial };
 }
 
 describe("texto dos alertas", () => {
   it("estoque que não acaba antes da entrega diz os dois prazos", () => {
-    const texto = textoAlerta(alerta({ tipo: "estoque_apos_entrega", valor: 9.7, referencia: 9 }));
+    const texto = textoAlerta(
+      alerta({ tipo: "estoque_apos_entrega", valor: 9.7, referencia: 9, data_entrega: "2027-09-15" }),
+      "2026-12-07",
+    );
     expect(texto.titulo).toBe("Estoque não acaba antes da entrega");
     expect(texto.detalhe).toContain("9,7 meses para vender");
     expect(texto.detalhe).toContain("daqui a 9 meses");
@@ -22,8 +25,20 @@ describe("texto dos alertas", () => {
   });
 
   it("obra já entregue com estoque troca o título", () => {
-    const texto = textoAlerta(alerta({ tipo: "estoque_apos_entrega", valor: 2.7, referencia: 0 }));
+    const texto = textoAlerta(
+      alerta({ tipo: "estoque_apos_entrega", valor: 2.7, referencia: 0, data_entrega: "2026-12-07" }),
+      "2026-12-07",
+    );
     expect(texto.titulo).toBe("Obra entregue com estoque");
+  });
+
+  it("no mês da entrega com a data por vir, a obra ainda não está entregue", () => {
+    const texto = textoAlerta(
+      alerta({ tipo: "estoque_apos_entrega", valor: 2.7, referencia: 0, data_entrega: "2026-12-20" }),
+      "2026-12-07",
+    );
+    expect(texto.titulo).toBe("Estoque não acaba antes da entrega");
+    expect(texto.detalhe).toContain("a entrega é neste mês, em 20/12/2026");
   });
 
   it("sem ritmo de venda o estoque aparece como parado, sem inventar prazo", () => {
@@ -56,7 +71,7 @@ describe("lista de alertas", () => {
       { centro_custo_id: "a", obra: "Obra A", tipo: "tipo_novo", valor: 1, referencia: null },
     ]);
     expect(lidos).toEqual([
-      { centro_custo_id: "a", obra: "Obra A", tipo: "repasse_atrasado", valor: 526203.86, referencia: null },
+      { centro_custo_id: "a", obra: "Obra A", tipo: "repasse_atrasado", valor: 526203.86, referencia: null, data_entrega: null },
     ]);
   });
 

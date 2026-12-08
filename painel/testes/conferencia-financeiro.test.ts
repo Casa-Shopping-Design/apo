@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { lerObraConferencia, obraTemMovimento, somarConferencia } from "../lib/conferencia-financeiro";
+import {
+  lerObraConferencia,
+  lerTotalConferencia,
+  linhasForaDasObras,
+  obraTemMovimento,
+  somarConferencia,
+  totaisDaFolha,
+} from "../lib/conferencia-financeiro";
 
 const linhaLeste = {
   centro_custo_id: "0c000000-0000-4000-8000-0000000072a1",
@@ -75,5 +82,32 @@ describe("obraTemMovimento", () => {
     expect(obraTemMovimento(lerObraConferencia(linhaLeste))).toBe(true);
     expect(obraTemMovimento(lerObraConferencia(linhaParada))).toBe(false);
     expect(obraTemMovimento(lerObraConferencia({ ...linhaParada, unidades: 1 }))).toBe(true);
+  });
+});
+
+describe("rodapé do contas a pagar", () => {
+  // Caso da 0073: título rateado em terços entre três obras, um só da Norte e um sem obra com saldo de 800.
+  const obras = [
+    lerObraConferencia({ ...linhaParada, obra: "Obra Norte", titulos_abertos: 2, a_pagar_aberto: "150.00" }),
+    lerObraConferencia({ ...linhaParada, obra: "Obra Sul", titulos_abertos: 1, a_pagar_aberto: "100.00" }),
+    lerObraConferencia({ ...linhaParada, obra: "Obra Centro", titulos_abertos: 1, a_pagar_aberto: "100.00" }),
+  ];
+  const total = lerTotalConferencia({ titulos_abertos: 2, titulos_sem_obra: 1, a_pagar_sem_obra: "800.10" });
+
+  it("conta o título rateado uma vez no total de títulos e mantém a soma dos valores", () => {
+    expect(somarConferencia(obras).titulosAbertos).toBe(4);
+    const totais = totaisDaFolha(obras, total);
+    expect(totais.titulosAbertos).toBe(2);
+    expect(totais.aPagarAberto).toBe(350);
+  });
+
+  it("mostra o que está fora das obras e o total que fecha com o ERP", () => {
+    const [fora, geral] = linhasForaDasObras(totaisDaFolha(obras, total), total);
+    expect(fora).toEqual({ rotulo: "Fora das obras", valores: { titulosAbertos: 1, aPagarAberto: 800.1 } });
+    expect(geral.valores).toEqual({ titulosAbertos: 3, aPagarAberto: 1150.1 });
+  });
+
+  it("sem linha no banco, o tenant não tem título em aberto", () => {
+    expect(lerTotalConferencia(null)).toEqual({ titulosAbertos: 0, titulosSemObra: 0, aPagarSemObra: 0 });
   });
 });

@@ -43,7 +43,7 @@ describe("perguntas prontas", () => {
     "%s passa no validador de SQL com o primeiro perfil dela e só lê views do catálogo desse perfil",
     (_id, pergunta) => {
       expect(validarSql(pergunta.sql, primeiroPerfil(pergunta)).ok).toBe(true);
-      const views = viewsDoSql(pergunta.sql).filter((nome) => nome !== "app.centro_custo");
+      const views = viewsDoSql(pergunta.sql).filter((nome) => nome !== "marts.obra_nome");
       expect(views.length).toBeGreaterThan(0);
       views.forEach((nome) => expect(colunasPorView.has(nome)).toBe(true));
       const doPerfil = new Set(catalogoDoPerfil(primeiroPerfil(pergunta)).map((view) => view.nome));
@@ -204,6 +204,6 @@ describe("perguntas prontas num cliente real", () => {
 
   it("deixam o a pagar do mês para qualquer perfil, pelo fluxo de caixa", () => {
     const pergunta = buscarPerguntaPronta("a-pagar-mes", "gerente_obra", "cliente");
-    expect(viewsDoSql(pergunta!.sql)).toEqual(["marts.fluxo_caixa_mensal", "app.centro_custo"]);
+    expect(viewsDoSql(pergunta!.sql)).toEqual(["marts.fluxo_caixa_mensal", "marts.obra_nome"]);
   });
 });

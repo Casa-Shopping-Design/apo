@@ -1,10 +1,15 @@
 import type { Metadata } from "next";
 import { TabelaFolhaConferencia, type ColunaFolha } from "@/componentes/TabelaFolhaConferencia";
-import { obraTemMovimento, somarConferencia } from "@/lib/conferencia-financeiro";
+import { linhasForaDasObras, obraTemMovimento, totaisDaFolha } from "@/lib/conferencia-financeiro";
 import { buscarUltimaCarga } from "@/lib/consultas/carga";
 import { podeVerConferencia } from "@/lib/consultas/conferencia";
-import { listarCaixaEmpresas, listarConferenciaFinanceiro } from "@/lib/consultas/conferencia-financeiro";
+import {
+  buscarTotalConferencia,
+  listarCaixaEmpresas,
+  listarConferenciaFinanceiro,
+} from "@/lib/consultas/conferencia-financeiro";
 import { formatarData, formatarMes, formatarReal } from "@/lib/formatar";
+import { textoTitulosLidos } from "@/lib/idade-carga";
 import { mensagens } from "@/lib/mensagens";
 
 export const metadata: Metadata = { title: "Conferência com o ERP" };
@@ -36,12 +41,13 @@ const colunasUnidades: readonly ColunaFolha[] = [
 
 async function carregar() {
   try {
-    const [obras, empresas, ultimaCarga] = await Promise.all([
+    const [obras, empresas, ultimaCarga, totalTenant] = await Promise.all([
       listarConferenciaFinanceiro(),
       listarCaixaEmpresas(),
       buscarUltimaCarga(),
+      buscarTotalConferencia(),
     ]);
-    return { obras, empresas, ultimaCarga };
+    return { obras, empresas, ultimaCarga, totalTenant };
   } catch {
     return null;
   }
@@ -70,25 +76,39 @@ export default async function PaginaConferencia() {
 
   const comMovimento = dados.obras.filter(obraTemMovimento);
   const semMovimento = dados.obras.filter((obra) => !obraTemMovimento(obra));
-  const totais = somarConferencia(comMovimento);
+  const totais = totaisDaFolha(comMovimento, dados.totalTenant);
+  const { incompleta, titulosLidos, titulosTotal, concluidaEm } = dados.ultimaCarga;
+  const titulosLidosTexto = textoTitulosLidos(titulosLidos, titulosTotal);
 
   return (
     <>
       <header className="flex flex-col gap-2">
         <h1 className="font-serif text-[28px] font-semibold">{titulo}</h1>
         <p className="max-w-3xl text-suave">
-          Números da carga terminada em {formatarData(dados.ultimaCarga)}. Para conferir, tire os relatórios do ERP com a
+          {incompleta ? "Números da parte da carga gravada em" : "Números da carga terminada em"}{" "}
+          {formatarData(concluidaEm)}. Para conferir, tire os relatórios do ERP com a
           mesma data de corte e compare primeiro as quantidades, depois os valores. Divergência volta para o suporte do
           APO com a obra e a linha.
         </p>
+        {incompleta && (
+          <div role="alert" className="max-w-3xl rounded-lg border border-alerta bg-alerta-claro px-4 py-3">
+            <p className="font-semibold text-alerta">{mensagens.carga.parcial}</p>
+            <p>
+              {titulosLidosTexto ? `${titulosLidosTexto} ` : ""}
+              {mensagens.conferencia.parcial}
+            </p>
+          </div>
+        )}
       </header>
 
       <TabelaFolhaConferencia
         titulo="A pagar"
-        ondeConferir="No ERP: contas a pagar em aberto por centro de custo. O painel conta títulos, não parcelas, e divide o título rateado entre obras pela fração de cada uma; despesa sem obra no rateio não entra. Vencido é o título cuja primeira parcela em aberto já venceu."
+        ondeConferir="No ERP: contas a pagar em aberto por centro de custo. O painel conta títulos, não parcelas, e divide o título rateado entre obras pela fração de cada uma; despesa sem obra no rateio fica na linha Fora das obras, que só separa quantidade e saldo. O total de títulos conta uma vez o título rateado entre obras. Vencido é o título cuja primeira parcela em aberto já venceu."
         colunas={colunasPagar}
         obras={comMovimento}
         totais={totais}
+        rotuloTotal="Total das obras"
+        linhasExtras={linhasForaDasObras(totais, dados.totalTenant)}
       />
 
       <TabelaFolhaConferencia

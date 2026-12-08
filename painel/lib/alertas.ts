@@ -1,6 +1,8 @@
 // Texto dos alertas de marts.alertas_obra (migration 0024). O banco decide o que disparou e manda os
 // números; aqui só se escolhe a frase e a tela que explica o alerta.
-import { formatarMeses as meses, formatarPercentual, formatarReal } from "./formatar";
+import { situacaoEntrega } from "./entrega";
+import { formatarData, formatarMeses as meses, formatarPercentual, formatarReal } from "./formatar";
+import { hojeSaoPaulo } from "./periodo-filtro";
 import { numeroOuNulo } from "./consultas/resumo-origem";
 
 export const tiposAlerta = [
@@ -19,11 +21,13 @@ export type AlertaObra = {
   tipo: TipoAlerta;
   valor: number | null;
   referencia: number | null;
+  // Só no estoque_apos_entrega (migration 0074); decide se a obra já foi entregue.
+  data_entrega: string | null;
 };
 
 export type TextoAlerta = { titulo: string; detalhe: string; tela: string };
 
-export function textoAlerta(alerta: AlertaObra): TextoAlerta {
+export function textoAlerta(alerta: AlertaObra, hoje: string = hojeSaoPaulo(new Date())): TextoAlerta {
   const valor = alerta.valor;
   const referencia = alerta.referencia;
   switch (alerta.tipo) {
@@ -33,7 +37,7 @@ export function textoAlerta(alerta: AlertaObra): TextoAlerta {
         detalhe: `${formatarReal(valor ?? 0)} de repasse já venceu e não entrou.`,
         tela: "vendas",
       };
-    case "estoque_apos_entrega":
+    case "estoque_apos_entrega": {
       if (valor === null) {
         return {
           titulo: "Estoque parado",
@@ -41,10 +45,18 @@ export function textoAlerta(alerta: AlertaObra): TextoAlerta {
           tela: "estoque",
         };
       }
-      if (referencia === 0) {
+      const entrega = alerta.data_entrega ? situacaoEntrega(alerta.data_entrega, hoje) : "futura";
+      if (entrega === "entregue") {
         return {
           titulo: "Obra entregue com estoque",
           detalhe: `No ritmo dos últimos 6 meses, o que sobrou leva ${meses(valor)} para vender.`,
+          tela: "estoque",
+        };
+      }
+      if (entrega === "neste_mes" && alerta.data_entrega) {
+        return {
+          titulo: "Estoque não acaba antes da entrega",
+          detalhe: `No ritmo dos últimos 6 meses, o estoque leva ${meses(valor)} para vender; a entrega é neste mês, em ${formatarData(alerta.data_entrega.slice(0, 10))}.`,
           tela: "estoque",
         };
       }
@@ -53,6 +65,7 @@ export function textoAlerta(alerta: AlertaObra): TextoAlerta {
         detalhe: `No ritmo dos últimos 6 meses, o estoque leva ${meses(valor)} para vender; a entrega é daqui a ${meses(referencia ?? 0)}.`,
         tela: "estoque",
       };
+    }
     case "estouro_orcamento":
       return {
         titulo: "Custo acima do orçamento",
@@ -93,5 +106,6 @@ export function lerAlertas(linhas: Record<string, unknown>[]): AlertaObra[] {
       tipo: linha.tipo as TipoAlerta,
       valor: numeroOuNulo(linha.valor),
       referencia: numeroOuNulo(linha.referencia),
+      data_entrega: linha.data_entrega ? String(linha.data_entrega) : null,
     }));
 }

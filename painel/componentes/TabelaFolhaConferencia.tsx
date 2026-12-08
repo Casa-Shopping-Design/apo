@@ -1,4 +1,4 @@
-import type { ObraConferencia, TotaisConferencia } from "@/lib/conferencia-financeiro";
+import type { LinhaExtraFolha, ObraConferencia, TotaisConferencia } from "@/lib/conferencia-financeiro";
 import { formatarInteiro, formatarReal } from "@/lib/formatar";
 
 export type ColunaFolha = { rotulo: string; campo: keyof TotaisConferencia; formato: "inteiro" | "real" };
@@ -15,12 +15,16 @@ export function TabelaFolhaConferencia({
   colunas,
   obras,
   totais,
+  rotuloTotal = "Total",
+  linhasExtras = [],
 }: {
   titulo: string;
   ondeConferir: string;
   colunas: readonly ColunaFolha[];
   obras: readonly ObraConferencia[];
   totais: TotaisConferencia;
+  rotuloTotal?: string;
+  linhasExtras?: readonly LinhaExtraFolha[];
 }) {
   const idTitulo = `folha-${titulo.toLowerCase().replace(/[^a-z]+/g, "-")}`;
   return (
@@ -61,7 +65,7 @@ export function TabelaFolhaConferencia({
           <tfoot>
             <tr className="font-semibold">
               <th scope="row" className="px-3 py-2 text-left">
-                Total
+                {rotuloTotal}
               </th>
               {colunas.map((coluna) => (
                 <td key={coluna.campo} className={celula}>
@@ -69,6 +73,21 @@ export function TabelaFolhaConferencia({
                 </td>
               ))}
             </tr>
+            {linhasExtras.map((linha) => (
+              <tr key={linha.rotulo} className="border-t border-borda">
+                <th scope="row" className="px-3 py-2 text-left font-normal">
+                  {linha.rotulo}
+                </th>
+                {colunas.map((coluna) => {
+                  const numero = linha.valores[coluna.campo];
+                  return (
+                    <td key={coluna.campo} className={`${celula} font-normal`}>
+                      {numero === undefined ? "sem dado" : valor(numero, coluna.formato)}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
           </tfoot>
         </table>
       </div>

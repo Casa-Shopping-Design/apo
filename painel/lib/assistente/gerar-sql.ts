@@ -2,6 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import type { UsoModelo } from "@/lib/assistente/executar";
 import { registrarRequisicaoPainel, rotaModelo } from "@/lib/registro-requisicao";
+import type { MotivoRecusa } from "@/lib/validador-sql";
 import {
   calcularUso,
   formatosColuna,
@@ -12,14 +13,21 @@ import {
 } from "@/lib/assistente/prompt";
 
 export type ClienteModelo = {
-  messages: { create(parametros: Anthropic.MessageCreateParamsNonStreaming): Promise<Anthropic.Message> };
+  messages: {
+    create(parametros: Anthropic.MessageCreateParamsNonStreaming, opcoes?: Anthropic.RequestOptions): Promise<Anthropic.Message>;
+  };
 };
+
+// Prazo de uma chamada ao modelo, em milissegundos; sem ele vale o do cliente.
+export type OpcoesChamada = { timeout?: number };
 
 export type FormatoDevolvido = { coluna: string; formato: FormatoColunaLivre };
 
+// parada é o stop_reason quando o modelo não terminou a resposta (refusal, max_tokens): a falha é do modelo, e
+// não do catálogo. Nula quer dizer resposta completa que o catálogo não cobre.
 export type SqlGerado =
   | { ok: true; sql: string; formatos: FormatoDevolvido[]; uso: UsoModelo }
-  | { ok: false; uso: UsoModelo };
+  | { ok: false; uso: UsoModelo; parada: string | null };
 
 const esquemaSaida = {
   type: "object",
@@ -42,16 +50,40 @@ const esquemaSaida = {
   additionalProperties: false,
 };
 
+// Prazo da chamada sem retentativa: duas gerações e a redação cabem nos 60 s da rota (conta em route.ts).
+export const prazoChamadaModeloMs = 20_000;
+
 // Chave só no servidor; sem ela o assistente de texto livre fica fora do ar e as perguntas prontas seguem.
 export function criarClienteModelo(): ClienteModelo | null {
   const chave = process.env.ANTHROPIC_API_KEY;
   if (!chave) return null;
-  return new Anthropic({ apiKey: chave, timeout: 30_000, maxRetries: 1 });
+  return new Anthropic({ apiKey: chave, timeout: prazoChamadaModeloMs, maxRetries: 0 });
 }
 
 // Status da resposta que falhou; sem resposta (rede, tempo esgotado) fica nulo e a classe do erro diz o que foi.
-function statusDoErro(erro: unknown): number | null {
+export function statusDoErro(erro: unknown): number | null {
   return erro instanceof Anthropic.APIError && typeof erro.status === "number" ? erro.status : null;
+}
+
+// Nome fixo para o log: o SDK não define name nas classes de erro, e todas chegavam como "Error".
+export function classificarErro(erro: unknown): string {
+  if (erro instanceof Anthropic.APIConnectionTimeoutError) return "modelo_tempo_esgotado";
+  if (erro instanceof Anthropic.APIUserAbortError) return "modelo_cancelado";
+  if (erro instanceof Anthropic.APIConnectionError) return "modelo_conexao";
+  if (erro instanceof Anthropic.AuthenticationError) return "modelo_autenticacao";
+  if (erro instanceof Anthropic.PermissionDeniedError) return "modelo_permissao";
+  if (erro instanceof Anthropic.NotFoundError) return "modelo_nao_encontrado";
+  if (erro instanceof Anthropic.RateLimitError) return "modelo_limite";
+  if (erro instanceof Anthropic.BadRequestError) return "modelo_requisicao_invalida";
+  if (erro instanceof Anthropic.APIError) return "modelo_api";
+  return "interno";
+}
+
+// Resposta 4xx quer dizer que a API recusou a chamada antes de gerar: nada foi cobrado. Tempo esgotado, rede e
+// 5xx podem ter gerado tokens, e a conta fica no teto por pergunta.
+export function falhaSemCusto(erro: unknown): boolean {
+  const status = statusDoErro(erro);
+  return status !== null && status >= 400 && status < 500;
 }
 
 // Uma chamada ao modelo com a linha de saída no monitor: rota fixa, status, duração e classe do erro, nunca o
@@ -59,11 +91,12 @@ function statusDoErro(erro: unknown): number | null {
 export async function criarMensagemRegistrada(
   cliente: ClienteModelo,
   parametros: Anthropic.MessageCreateParamsNonStreaming,
+  opcoes?: OpcoesChamada,
 ): Promise<Anthropic.Message> {
   const inicio = performance.now();
   const registro = { sistema: "anthropic", direcao: "saida", metodo: "POST", rota: rotaModelo } as const;
   try {
-    const resposta = await cliente.messages.create(parametros);
+    const resposta = opcoes?.timeout ? await cliente.messages.create(parametros, { timeout: opcoes.timeout }) : await cliente.messages.create(parametros);
     registrarRequisicaoPainel({ ...registro, statusHttp: 200, duracaoMs: Math.round(performance.now() - inicio) });
     return resposta;
   } catch (erro) {
@@ -71,7 +104,7 @@ export async function criarMensagemRegistrada(
       ...registro,
       statusHttp: statusDoErro(erro),
       duracaoMs: Math.round(performance.now() - inicio),
-      classeErro: erro instanceof Error ? erro.name : "desconhecido",
+      classeErro: classificarErro(erro),
     });
     throw erro;
   }
@@ -106,7 +139,8 @@ export async function gerarSql(
   cliente: ClienteModelo,
   pergunta: string,
   perfil: string | null,
-  motivoRecusa?: string,
+  motivoRecusa?: MotivoRecusa,
+  opcoes?: OpcoesChamada,
 ): Promise<SqlGerado> {
   const resposta = await criarMensagemRegistrada(cliente, {
     model: modeloAssistente,
@@ -114,9 +148,10 @@ export async function gerarSql(
     system: [{ type: "text", text: montarSistemaGeracaoSql(perfil), cache_control: { type: "ephemeral" } }],
     output_config: { effort: "low", format: { type: "json_schema", schema: esquemaSaida } },
     messages: [{ role: "user", content: montarMensagemGeracao(pergunta, motivoRecusa) }],
-  });
+  }, opcoes);
   const uso = calcularUso(resposta.usage);
+  if (resposta.stop_reason !== "end_turn") return { ok: false, uso, parada: resposta.stop_reason ?? "sem_parada" };
   const saida = lerSaida(lerTexto(resposta));
-  if (!saida || saida.sql === "") return { ok: false, uso };
+  if (!saida || saida.sql === "") return { ok: false, uso, parada: null };
   return { ok: true, sql: saida.sql, formatos: saida.formatos, uso };
 }

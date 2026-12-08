@@ -1,6 +1,7 @@
 // Leitura e destaque do comparativo entre obras (marts.comparativo_obras, migration 0027). Sem acesso ao
 // banco, para o vitest provar o destaque do pior valor sem Supabase.
 import { numeroOuNulo, numeroOuZero } from "./consultas/resumo-origem";
+import { temOrcamento } from "./orcamento";
 
 export type LinhaComparativo = {
   centro_custo_id: string;
@@ -22,6 +23,7 @@ export type LinhaComparativo = {
   pct_financeiro: number | null;
   diferenca_financeiro_fisico: number | null;
   alertas: number;
+  custo_orcado: number;
 };
 
 export function lerComparativo(linhas: Record<string, unknown>[]): LinhaComparativo[] {
@@ -45,6 +47,7 @@ export function lerComparativo(linhas: Record<string, unknown>[]): LinhaComparat
     pct_financeiro: numeroOuNulo(linha.pct_financeiro),
     diferenca_financeiro_fisico: numeroOuNulo(linha.diferenca_financeiro_fisico),
     alertas: numeroOuZero(linha.alertas),
+    custo_orcado: numeroOuZero(linha.custo_orcado),
   }));
 }
 
@@ -75,19 +78,31 @@ export const piorQuando = {
 
 export type ColunaComparada = keyof typeof piorQuando;
 
+// Sem orçamento, o resultado desconta só o custo lançado e sai melhor do que é; fica fora da comparação.
+const colunasQuePedemOrcamento: readonly ColunaComparada[] = ["resultado_projetado", "margem_projetada"];
+
+function valorComparavel(linha: LinhaComparativo, coluna: ColunaComparada): number | null {
+  if (colunasQuePedemOrcamento.includes(coluna) && !temOrcamento(linha.custo_orcado)) return null;
+  return linha[coluna];
+}
+
+export function detalheSemOrcamento(linha: LinhaComparativo): string | null {
+  return temOrcamento(linha.custo_orcado) ? null : "sem orçamento: só o custo lançado";
+}
+
 // O(c x o), c colunas e o obras (dezenas). Empate marca todas as empatadas; coluna com valor igual em
 // todas as obras, ou com menos de duas obras com número, não marca nada, porque não há o que comparar.
 export function pioresValores(linhas: LinhaComparativo[]): Record<ColunaComparada, Set<string>> {
   const piores = {} as Record<ColunaComparada, Set<string>>;
   for (const coluna of Object.keys(piorQuando) as ColunaComparada[]) {
-    const comNumero = linhas.filter((linha) => linha[coluna] !== null);
-    const valores = comNumero.map((linha) => linha[coluna] as number);
+    const comNumero = linhas.filter((linha) => valorComparavel(linha, coluna) !== null);
+    const valores = comNumero.map((linha) => valorComparavel(linha, coluna) as number);
     const pior = piorQuando[coluna] === "maior" ? Math.max(...valores) : Math.min(...valores);
     const melhor = piorQuando[coluna] === "maior" ? Math.min(...valores) : Math.max(...valores);
     piores[coluna] =
       comNumero.length < 2 || pior === melhor
         ? new Set()
-        : new Set(comNumero.filter((linha) => linha[coluna] === pior).map((linha) => linha.centro_custo_id));
+        : new Set(comNumero.filter((linha) => valorComparavel(linha, coluna) === pior).map((linha) => linha.centro_custo_id));
   }
   return piores;
 }

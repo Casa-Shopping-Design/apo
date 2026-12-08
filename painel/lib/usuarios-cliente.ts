@@ -115,6 +115,7 @@ const mensagemPorDica: Record<string, string> = {
   proprio: mensagens.usuarios.proprio,
   ultimo_diretor: mensagens.usuarios.ultimoDiretor,
   outro_cliente: mensagens.usuarios.outroCliente,
+  limite_envio: mensagens.usuarios.limiteConvitesHora,
 };
 
 export function mensagemRecusa(erro: ErroBanco): string {

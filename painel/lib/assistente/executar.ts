@@ -9,11 +9,14 @@ export type LinhaConsulta = Record<string, unknown>;
 export type UsoModelo = { tokensEntrada: number; tokensSaida: number; custoEstimado: number };
 
 // Roda com as linhas antes da conclusão, para o registro trazer tokens e custo da resposta também:
-// a reserva é fechada uma vez só.
-export type ComplementoUso = (linhas: LinhaConsulta[]) => Promise<UsoModelo>;
+// a reserva é fechada uma vez só. Nulo quer dizer custo desconhecido, e a conclusão vai sem custo (teto).
+export type ComplementoUso = (linhas: LinhaConsulta[]) => Promise<UsoModelo | null>;
 
 // O código da falha é traduzido para texto na borda, por lib/mensagens.ts; SQL e erro do banco nunca saem daqui.
-export type FalhaExecucao = "sem_usuario" | "recusada" | "execucao" | "configuracao";
+export type FalhaExecucao = "sem_usuario" | "recusada" | "execucao" | "configuracao" | "resultado_grande";
+
+// executar_consulta levanta 54000 quando o resultado passa de 256 KB (migration 0075).
+const codigoResultadoGrande = "54000";
 
 export type ResultadoExecucao =
   | { ok: true; linhas: LinhaConsulta[]; totalLinhas: number; duracaoMs: number; idRequisicao: string }
@@ -29,6 +32,8 @@ export type ConclusaoPergunta = {
   linhas: number | null;
   duracaoMs: number | null;
   uso: UsoModelo | undefined;
+  // Chamada ao modelo que falhou sem dizer quanto gastou: os tokens medidos vão, o custo fica no teto.
+  custoNoTeto?: boolean;
 };
 
 type CamposBase = Pick<CamposLog, "id_requisicao" | "rota" | "user_id" | "tenant_id">;
@@ -41,12 +46,12 @@ export function assinarSqlGerado(chave: string | null, idPergunta: number, sqlGe
 }
 
 // Sem a assinatura o banco grava o teto por pergunta (migration 0070). Seis casas dos dois lados: o banco assina
-// round(p_custo, 6)::text, e toFixed(6) dá o mesmo texto para qualquer custo que a rota calcula.
+// round(p_custo, 6)::text, e toFixed(6) dá o mesmo texto para qualquer custo que a rota calcula. Custo nulo é
+// custo desconhecido e vai sem assinatura, para o teto não depender de least(null, teto).
 export function assinarCusto(chave: string | null, idPergunta: number, custo: number | null) {
-  const custoArredondado = custo === null ? null : Number(custo.toFixed(6));
-  const textoCusto = custo === null ? "" : custo.toFixed(6);
-  const assinatura = chave ? assinarTexto(chave, `custo:${idPergunta}:${textoCusto}`) : null;
-  return { custo: custoArredondado, assinatura };
+  if (custo === null) return { custo: null, assinatura: null };
+  const assinatura = chave ? assinarTexto(chave, `custo:${idPergunta}:${custo.toFixed(6)}`) : null;
+  return { custo: Number(custo.toFixed(6)), assinatura };
 }
 
 function somarUso(base: UsoModelo | undefined, extra: UsoModelo): UsoModelo {
@@ -63,7 +68,7 @@ function somarUso(base: UsoModelo | undefined, extra: UsoModelo): UsoModelo {
 export async function concluirPergunta(supabase: Cliente, conclusao: ConclusaoPergunta, campos: CamposBase): Promise<boolean> {
   const chave = lerChaveAssinatura();
   const sqlGerado = assinarSqlGerado(chave, conclusao.idPergunta, conclusao.sqlGerado);
-  const custo = assinarCusto(chave, conclusao.idPergunta, conclusao.uso?.custoEstimado ?? null);
+  const custo = assinarCusto(chave, conclusao.idPergunta, conclusao.custoNoTeto ? null : (conclusao.uso?.custoEstimado ?? null));
   const { error } = await supabase.schema("app").rpc("concluir_pergunta", {
     p_id: conclusao.idPergunta,
     p_sql_gerado: sqlGerado.sql,
@@ -135,15 +140,16 @@ export async function executarConsultaValidada(
   if (error) {
     anotar("error", "falha ao executar consulta do assistente", "erro", { duracao_ms: duracaoMs, codigo_erro: error.code });
     await concluirPergunta(supabase, { ...execucao, resultado: "erro" }, campos);
-    return { ok: false, falha: "execucao", idRequisicao };
+    return { ok: false, falha: error.code === codigoResultadoGrande ? "resultado_grande" : "execucao", idRequisicao };
   }
 
   const linhas: LinhaConsulta[] = Array.isArray(data) ? data : [];
-  const usoTotal = complementarUso ? somarUso(uso, await complementarUso(linhas)) : uso;
+  const usoComplemento = complementarUso ? await complementarUso(linhas) : undefined;
+  const usoTotal = usoComplemento ? somarUso(uso, usoComplemento) : uso;
   // Resposta sem registro não sai: a rastreabilidade de quem perguntou o quê vale mais que a resposta.
   const registrou = await concluirPergunta(
     supabase,
-    { ...execucao, uso: usoTotal, resultado: "ok", linhas: linhas.length },
+    { ...execucao, uso: usoTotal, custoNoTeto: usoComplemento === null, resultado: "ok", linhas: linhas.length },
     campos,
   );
   if (!registrou) return { ok: false, falha: "execucao", idRequisicao };

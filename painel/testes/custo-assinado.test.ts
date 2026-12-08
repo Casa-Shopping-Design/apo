@@ -16,8 +16,8 @@ describe("assinatura do custo da pergunta", () => {
     expect(assinarCusto(chave, 41, 0)).toEqual({ custo: 0, assinatura: hmac("custo:41:0.000000") });
   });
 
-  it("custo nulo assina texto vazio", () => {
-    expect(assinarCusto(chave, 7, null)).toEqual({ custo: null, assinatura: hmac("custo:7:") });
+  it("custo nulo vai sem assinatura, e o banco grava o teto", () => {
+    expect(assinarCusto(chave, 7, null)).toEqual({ custo: null, assinatura: null });
   });
 
   it("sem chave não assina, e o banco grava o teto", () => {

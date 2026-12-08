@@ -4,7 +4,7 @@ import { perguntasProntas } from "../lib/perguntas-prontas";
 import { limiteLinhasConsulta, validarSql } from "../lib/validador-sql";
 
 const legitima =
-  "select c.nome as obra, f.competencia, f.saldo_acumulado from marts.fluxo_caixa_mensal f join app.centro_custo c on c.id = f.centro_custo_id where c.nome ilike '%aurora%' order by f.saldo_acumulado";
+  "select c.nome as obra, f.competencia, f.saldo_acumulado from marts.fluxo_caixa_mensal f join marts.obra_nome c on c.id = f.centro_custo_id where c.nome ilike '%aurora%' order by f.saldo_acumulado";
 
 function sqlAceito(sql: string): string {
   const resultado = validarSql(sql);
@@ -81,7 +81,7 @@ describe("validador de SQL: catálogo por perfil (correção C4)", () => {
   });
 
   it.each(["gerente_obra", "comercial"])("recusa a DRE para %s, como view fora do catálogo dele", (perfil) => {
-    expect(validarSql(lucro, perfil)).toEqual({ ok: false, motivo: "relacao fora do catalogo: marts.dre_viabilidade" });
+    expect(validarSql(lucro, perfil)).toEqual({ ok: false, motivo: "relacao_fora_do_catalogo" });
   });
 
   it("sem perfil lido vale o catálogo sem as views restritas", () => {
@@ -126,6 +126,14 @@ describe("validador de SQL: tentativas de fuga", () => {
     ["CTE que apaga dados", "with apagado as (delete from app.tenant returning id) select * from apagado"],
     ["with recursive", "with recursive r(n) as (select 1 union all select n + 1 from r) select n from r"],
     ["select for update", "select * from marts.vso_mensal for update"],
+    ["system_user, que o parser lê como coluna", "select system_user from marts.vso_mensal"],
+    ["system_user entre aspas", 'select "system_user" from marts.vso_mensal'],
+    ["session_user", "select session_user from marts.vso_mensal"],
+    ["current_catalog", "select current_catalog from marts.vso_mensal"],
+    ["current_schema", "select current_schema from marts.vso_mensal"],
+    ["current_role", "select current_role from marts.vso_mensal"],
+    ["current_database()", "select current_database() from marts.vso_mensal"],
+    ["system_user no where", "select vendas from marts.vso_mensal where system_user = 'postgres'"],
     ["insert", "insert into app.tenant (razao_social) values ('x')"],
     ["update", "update app.centro_custo set nome = 'x'"],
     ["parâmetro posicional", "select * from marts.vso_mensal limit $1"],
@@ -182,5 +190,93 @@ describe("validador de SQL: limite de linhas", () => {
   it("reescrita é estável: validar o texto reescrito devolve o mesmo texto", () => {
     const sql = sqlAceito(legitima);
     expect(sqlAceito(sql)).toBe(sql);
+  });
+});
+
+describe("validador de SQL: motivo da recusa", () => {
+  it.each([
+    ["select set_config('request.jwt.claims', '{}', true) from marts.vso_mensal", "funcao_nao_permitida"],
+    ["select * from staging.tabela_inventada_pelo_modelo", "relacao_fora_do_catalogo"],
+    ["select vendas::regclass from marts.vso_mensal", "tipo_nao_permitido"],
+    ["select system_user from marts.vso_mensal", "nome_de_sistema"],
+    ["select * from marts.vso_mensal limit 99999", "limite_acima_do_teto"],
+    ["selec * from marts.vso_mensal", "sql_nao_reconhecido"],
+    ["select 42 as total", "sem_from"],
+  ])("devolve código fixo, sem o identificador escrito pelo modelo: %s", (sql, motivo) => {
+    const resultado = validarSql(sql);
+    expect(resultado).toEqual({ ok: false, motivo });
+    expect(JSON.stringify(resultado)).not.toMatch(/tabela_inventada|set_config|regclass|staging|system_user/);
+  });
+});
+
+describe("validador de SQL: consulta só de constantes", () => {
+  it.each([
+    ["número solto sem from", "select 42 as total"],
+    ["texto solto sem from", "select 'Aurora' as obra"],
+    ["values no lugar do select", "values (42)"],
+    ["constante com from", "select 42 as total from marts.vso_mensal"],
+    ["conta só com constantes", "select 40 + 2 as total from marts.vso_mensal"],
+    ["uma coluna de verdade e uma constante", "select competencia, 42 as total from marts.vso_mensal"],
+    ["constante no lado de um union", "select vendas from marts.vso_mensal union all select 42"],
+    ["constante no select de fora do with", "with v as (select vendas from marts.vso_mensal) select 42 as total from v"],
+    ["subconsulta só de constantes", "select (select 42) as total from marts.vso_mensal"],
+  ])("recusa %s", (_caso, sql) => {
+    expect(validarSql(sql).ok).toBe(false);
+  });
+
+  it.each([
+    ["count(*)", "select count(*) as total from marts.vso_mensal"],
+    ["conta sobre coluna", "select sum(vendas) * 2 as dobro from marts.vso_mensal"],
+    ["subconsulta que lê coluna", "select (select max(vendas) from marts.vso_mensal) as maior from marts.vso_mensal limit 1"],
+    ["constante dentro de expressão com coluna", "select coalesce(vendas, 0) as vendas from marts.vso_mensal"],
+  ])("aceita %s", (_caso, sql) => {
+    expect(validarSql(sql).ok).toBe(true);
+  });
+});
+
+describe("validador de SQL: texto amplificado", () => {
+  const seteNiveis =
+    "select replace(replace(replace(replace(replace(replace(replace('aaaaaaaaaa','a','aaaaaaaaaa'),'a','aaaaaaaaaa'),'a','aaaaaaaaaa'),'a','aaaaaaaaaa'),'a','aaaaaaaaaa'),'a','aaaaaaaaaa'),'a','aaaaaaaaaa') as x from marts.vso_mensal";
+
+  it.each([
+    ["replace com sete níveis", seteNiveis],
+    ["replace dentro de replace", "select replace(replace(obra, 'a', obra), 'a', obra) as x from marts.posicao_financeira_obra"],
+    ["replace no argumento de substituição", "select replace(obra, 'a', replace(obra, 'a', obra)) as x from marts.posicao_financeira_obra"],
+    ["concat de concat", "select concat(concat(obra, obra), concat(obra, obra)) as x from marts.posicao_financeira_obra"],
+    ["concat_ws de replace", "select concat_ws(obra, replace(obra, 'a', obra)) as x from marts.posicao_financeira_obra"],
+    ["string_agg de replace", "select string_agg(replace(obra, 'a', obra), ',') as x from marts.posicao_financeira_obra"],
+    ["replace de subconsulta com string_agg", "select replace(obra, 'a', (select string_agg(obra, '') from marts.posicao_financeira_obra)) as x from marts.posicao_financeira_obra"],
+    ["repeat, que já fica fora da lista", "select repeat(obra, 1000000) as x from marts.posicao_financeira_obra"],
+    ["lpad, que já fica fora da lista", "select lpad(obra, 1000000, 'a') as x from marts.posicao_financeira_obra"],
+  ])("recusa %s", (_caso, sql) => {
+    expect(validarSql(sql, "diretor").ok).toBe(false);
+  });
+
+  it("recusa os sete níveis com o código da amplificação", () => {
+    expect(validarSql(seteNiveis)).toEqual({ ok: false, motivo: "texto_amplificado" });
+  });
+
+  it.each([
+    ["replace simples", "select replace(obra, 'Residencial ', '') as obra from marts.posicao_financeira_obra"],
+    ["concat simples", "select concat(obra, ' - ', exposicao_maxima) as x from marts.posicao_financeira_obra"],
+    ["string_agg simples", "select string_agg(obra, ', ') as obras from marts.posicao_financeira_obra"],
+    ["duas amplificadoras lado a lado", "select replace(obra, 'a', 'b') as a, concat(obra, 'x') as b from marts.posicao_financeira_obra"],
+  ])("aceita %s", (_caso, sql) => {
+    expect(validarSql(sql).ok).toBe(true);
+  });
+});
+
+describe("validador de SQL: nome da obra", () => {
+  it("lê o nome da obra por marts.obra_nome", () => {
+    expect(validarSql(legitima).ok).toBe(true);
+  });
+
+  it.each([
+    ["select direto", "select * from app.centro_custo"],
+    ["join", "select c.tenant_id, c.id_origem, c.empresa_id from marts.vso_mensal v join app.centro_custo c on c.id = v.centro_custo_id"],
+  ])("app.centro_custo sai do catálogo: %s", (_caso, sql) => {
+    for (const perfil of ["diretor", "financeiro", "gerente_obra", null]) {
+      expect(validarSql(sql, perfil)).toEqual({ ok: false, motivo: "relacao_fora_do_catalogo" });
+    }
   });
 });

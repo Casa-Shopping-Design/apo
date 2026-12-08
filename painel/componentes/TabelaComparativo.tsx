@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ExplicacaoIndicador } from "@/componentes/ExplicacaoIndicador";
-import { pioresValores, type ColunaComparada, type LinhaComparativo } from "@/lib/comparativo";
+import { detalheSemOrcamento, pioresValores, type ColunaComparada, type LinhaComparativo } from "@/lib/comparativo";
 import type { ChaveExplicacao } from "@/lib/explicacoes";
 import { formatarDecimal, formatarPercentual, formatarReal } from "@/lib/formatar";
 
@@ -49,12 +49,14 @@ const colunas: Coluna[] = [
     explicacao: "resultado_projetado",
     destaque: "resultado_projetado",
     valor: (linha) => formatarReal(linha.resultado_projetado),
+    detalhe: detalheSemOrcamento,
   },
   {
     rotulo: "Margem",
     explicacao: "margem_projetada",
     destaque: "margem_projetada",
     valor: (linha) => percentualOu(linha.margem_projetada, "sem VGV"),
+    detalhe: detalheSemOrcamento,
   },
   {
     rotulo: "Maior déficit de caixa",

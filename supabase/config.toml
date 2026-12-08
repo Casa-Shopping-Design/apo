@@ -438,3 +438,12 @@ max_frequency = "60s"
 
 [remotes.producao.db.seed]
 enabled = false
+
+# Demo (xwqw, Ohio). Sem confirmação o Auth troca o e-mail da conta sem verificar a caixa nova, e
+# app.responder_convite confia em email_confirmed_at. URL do site e cadastro da demo seguem no Dashboard e não
+# estão aqui: um config push na demo antes de declarar site_url levaria o endereço local para lá.
+[remotes.demo]
+project_id = "xwqwjawlbzvqpkxtqfld"
+
+[remotes.demo.auth.email]
+enable_confirmations = true

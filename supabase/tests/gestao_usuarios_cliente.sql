@@ -4,7 +4,7 @@
 -- isolamento entre clientes e os eventos que ficam na trilha. Cria os próprios dados.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(81);
+select plan(82);
 
 insert into app.tenant (id, razao_social, conta_origem) values
   ('0e000000-0000-4000-8000-0000000071a0', 'Construtora Usuários A', 'usuarios-a'),
@@ -332,6 +332,17 @@ set local role authenticated;
 select throws_ok($$select * from app.listar_usuarios_cliente()$$, '42501', NULL, 'financeiro não abre a lista');
 select throws_ok($$select app.convidar_usuario('outro.usuarios@teste.invalid', 'leitura')$$, '42501', NULL,
   'financeiro não convida');
+reset role;
+
+-- Teto da 0076: o 21º convite do cliente na mesma hora é recusado, com o aviso de limite de envio
+select set_config('request.jwt.claims', '{"sub": "0a000000-0000-4000-8000-00000000d71a", "role": "authenticated", "aal": "aal2"}', true);
+insert into app.evento_auditoria (tenant_id, evento, ator_papel)
+select '0e000000-0000-4000-8000-0000000071a0', 'convite', 'usuario'
+from generate_series(1, greatest(0, 20 - (select count(*)::integer from app.evento_auditoria
+  where tenant_id = '0e000000-0000-4000-8000-0000000071a0' and evento = 'convite' and registrado_em > now() - interval '1 hour')));
+set local role authenticated;
+select throws_ok($$select app.convidar_usuario('teto.usuarios@teste.invalid', 'leitura')$$, 'PT429', NULL,
+  'o 21º convite na mesma hora é recusado');
 reset role;
 
 select * from finish();

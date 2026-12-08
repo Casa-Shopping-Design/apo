@@ -1,9 +1,9 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { situacoesAVenda } from "@/lib/unidades-sem-preco";
 import { IndicadorVgv } from "@/componentes/IndicadorVgv";
 import type { ValoresVgv } from "@/lib/consultas/posicao";
 import { formatarData, formatarReal } from "@/lib/formatar";
+import type { UnidadesSemValor } from "@/lib/unidades-sem-preco";
 import {
   enderecoFiltroSituacao,
   filtrarGrade,
@@ -181,11 +181,11 @@ function FiltroSituacao({
 function TotaisObra({
   totais,
   vgv,
-  semPreco,
+  semValor,
 }: {
   totais: Record<SituacaoUnidade, number>;
   vgv: ValoresVgv | null;
-  semPreco: number;
+  semValor: UnidadesSemValor;
 }) {
   return (
     <section
@@ -195,7 +195,7 @@ function TotaisObra({
       <h2 id="titulo-totais" className="font-serif text-xl font-semibold">
         Totais da obra
       </h2>
-      {vgv ? <IndicadorVgv valores={vgv} semPreco={semPreco} /> : <p className="text-sm text-suave">VGV sem valor para esta obra.</p>}
+      {vgv ? <IndicadorVgv valores={vgv} semValor={semValor} /> : <p className="text-sm text-suave">VGV sem valor para esta obra.</p>}
       <dl className="grid grid-cols-1 gap-x-8 gap-y-1.5 border-t border-borda pt-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-1">
         {situacoesUnidade.map((situacao) => (
           <div key={situacao} className="flex items-center justify-between gap-3">
@@ -220,17 +220,16 @@ export function MapaUnidades({
   vgv,
   base,
   filtro,
+  semValor,
 }: {
   unidades: UnidadeMapa[];
   vgv: ValoresVgv | null;
   base: string;
   filtro: SituacaoUnidade[];
+  semValor: UnidadesSemValor;
 }) {
   const grade = montarGrade(unidades);
   const visiveis = filtrarGrade(grade, filtro);
-  const semPreco = unidades.filter(
-    (unidade) => unidade.valor === null && (situacoesAVenda as readonly string[]).includes(unidade.situacao),
-  ).length;
 
   // Em tela larga os totais ficam ao lado da grade e acompanham a rolagem, no lugar da faixa vazia à direita.
   return (
@@ -313,7 +312,7 @@ export function MapaUnidades({
         )}
       </div>
 
-      <TotaisObra totais={grade.totais} vgv={vgv} semPreco={semPreco} />
+      <TotaisObra totais={grade.totais} vgv={vgv} semValor={semValor} />
     </div>
   );
 }

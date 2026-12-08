@@ -14,8 +14,6 @@ periódica confere se a base passou a usar.
 from dataclasses import dataclass, replace
 from datetime import date
 
-from cliente_origem import ErroOrigem
-
 # Vai no lugar do endpoint no fluxo da estratégia; o lote para nele e guarda a Retomada que vem junto, se vier.
 FIM_DE_FATIA = object()
 
@@ -29,13 +27,14 @@ class Retomada:
 
 # O(u) em unidades; em memória só os registros de uma unidade por vez.
 def em_fatias(unidades, ler, ponto, por_fatia):
-    """Entrega os registros de cada unidade só depois de ela vir inteira. A cota ou outra falha da origem no
-    meio de uma unidade fecha a fatia das anteriores antes de o erro seguir, para o que já veio não se perder."""
+    """Entrega os registros de cada unidade só depois de ela vir inteira. Qualquer falha no meio de uma unidade
+    (cota, rede, resposta ilegível) fecha a fatia das anteriores antes de o erro seguir, para o que já veio e
+    gastou cota não se perder."""
     sem_confirmar = 0
     for unidade in unidades:
         try:
             registros = ler(unidade)
-        except ErroOrigem:
+        except Exception:
             if sem_confirmar:
                 yield FIM_DE_FATIA, ponto()
             raise

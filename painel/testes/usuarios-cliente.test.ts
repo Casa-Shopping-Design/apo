@@ -77,6 +77,7 @@ describe("regras da tela de usuários", () => {
     expect(mensagemRecusa({ code: "42501" })).toBe(mensagens.usuarios.semPermissao);
     expect(mensagemRecusa({ code: "42501", hint: "obra" })).toBe(mensagens.usuarios.obraInvalida);
     expect(mensagemRecusa({ code: "PT409", hint: "ultimo_diretor" })).toBe(mensagens.usuarios.ultimoDiretor);
+    expect(mensagemRecusa({ code: "PT429", hint: "limite_envio" })).toBe(mensagens.usuarios.limiteConvitesHora);
     expect(mensagemRecusa({ code: "PT409", hint: "desconhecida" })).toBe(mensagens.usuarios.indisponivel);
     expect(mensagemRecusa({ code: "08006" })).toBe(mensagens.usuarios.indisponivel);
     expect(resultadoRecusa({ code: "42501" })).toBe("negado");

@@ -1,6 +1,6 @@
 -- Folha de conferência com caso conhecido: título rateado 60/40 conta nas duas obras, título quitado e título
 -- sem rateio ficam fora do aberto, parcela de distrato não entra, unidade disponível sem valor é contada à
--- parte, obra sem movimento aparece zerada, o gerente só vê a obra dele e nada vaza do outro tenant.
+-- parte, obra sem movimento aparece zerada, o gerente de obra não lê a folha (0073) e nada vaza do outro tenant.
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(12);
@@ -126,16 +126,8 @@ reset role;
 select set_config('request.jwt.claims', '{"sub": "0a000000-0000-4000-8000-0000000072c1", "role": "authenticated", "aal": "aal2"}', true);
 set local role authenticated;
 
-select results_eq(
-  'select centro_custo_id from marts.conferencia_financeiro',
-  $$values ('0c000000-0000-4000-8000-0000000072a1'::uuid)$$,
-  'gerente vê só a obra dele'
-);
-select is(
-  (select a_pagar_aberto from marts.conferencia_financeiro),
-  900::numeric,
-  'gerente vê a parte da obra dele no título rateado'
-);
+select is((select count(*) from marts.conferencia_financeiro), 0::bigint, 'gerente não lê nenhuma linha da folha');
+select is((select count(*) from marts.conferencia_financeiro_total), 0::bigint, 'gerente não lê o rodapé da folha');
 
 -- Diretor do vizinho não existe; usuário sem vínculo não vê nada.
 reset role;
@@ -144,7 +136,9 @@ set local role authenticated;
 
 select is((select count(*) from marts.conferencia_financeiro), 0::bigint, 'usuário sem vínculo não vê obra nenhuma');
 
+-- Dono do banco, sem usuário na sessão.
 reset role;
+select set_config('request.jwt.claims', '', true);
 select is(
   (select count(*) from marts.conferencia_financeiro where tenant_id = '0e000000-0000-4000-8000-0000000072a2'),
   1::bigint,

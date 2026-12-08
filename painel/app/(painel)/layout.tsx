@@ -14,7 +14,7 @@ import { lerNivelSessao } from "@/lib/supabase/sessao";
 // Devolve o código do perfil já lido, que o menu usa para decidir os itens sem outra consulta.
 async function exigirSegundoFator(): Promise<string | null> {
   const supabase = await criarClienteServidor();
-  const nivel = await lerNivelSessao(supabase);
+  const nivel = await lerNivelSessao(supabase, true);
   const destino = decidirDestino({ ...nivel, caminho: "/" });
   if (destino !== "liberado") redirect(caminhosAcesso[destino]);
   return nivel.perfil;

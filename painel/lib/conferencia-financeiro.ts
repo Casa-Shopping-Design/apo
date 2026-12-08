@@ -85,3 +85,38 @@ export function somarConferencia(obras: readonly ObraConferencia[]): TotaisConfe
 export function obraTemMovimento(obra: ObraConferencia): boolean {
   return obra.titulosAbertos + obra.pago + obra.parcelasAbertas + obra.recebido + obra.unidades > 0;
 }
+
+// Rodapé por tenant (marts.conferencia_financeiro_total). Sem linha, o tenant não tem título a pagar em aberto.
+export type TotalTenantConferencia = { titulosAbertos: number; titulosSemObra: number; aPagarSemObra: number };
+
+export const colunasConferenciaTotal = "titulos_abertos, titulos_sem_obra, a_pagar_sem_obra";
+
+export function lerTotalConferencia(linha: Record<string, unknown> | null): TotalTenantConferencia {
+  return {
+    titulosAbertos: numeroOuZero(linha?.titulos_abertos),
+    titulosSemObra: numeroOuZero(linha?.titulos_sem_obra),
+    aPagarSemObra: numeroOuZero(linha?.a_pagar_sem_obra),
+  };
+}
+
+// O título rateado entre obras aparece em cada uma delas, então a soma da coluna conta ele mais de uma vez. O total
+// de títulos sai do banco, contado uma vez por título; os valores continuam a soma das obras, já divididos pela fração.
+export function totaisDaFolha(obras: readonly ObraConferencia[], total: TotalTenantConferencia): TotaisConferencia {
+  return { ...somarConferencia(obras), titulosAbertos: total.titulosAbertos };
+}
+
+// Linhas do rodapé do contas a pagar: o que não tem obra no rateio e o total que fecha com o relatório do ERP.
+export function linhasForaDasObras(totais: TotaisConferencia, total: TotalTenantConferencia) {
+  return [
+    { rotulo: "Fora das obras", valores: { titulosAbertos: total.titulosSemObra, aPagarAberto: total.aPagarSemObra } },
+    {
+      rotulo: "Total com o que está fora das obras",
+      valores: {
+        titulosAbertos: totais.titulosAbertos + total.titulosSemObra,
+        aPagarAberto: (Math.round(totais.aPagarAberto * 100) + Math.round(total.aPagarSemObra * 100)) / 100,
+      },
+    },
+  ] satisfies readonly LinhaExtraFolha[];
+}
+
+export type LinhaExtraFolha = { rotulo: string; valores: Partial<Record<keyof TotaisConferencia, number>> };

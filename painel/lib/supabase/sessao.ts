@@ -24,13 +24,25 @@ export type SessaoRenovada = NivelSessao & {
 
 // Lê sub, perfil, exigência do segundo fator e aal do JWT validado por getClaims. listFactors chama o Auth,
 // então só roda para quem ainda precisa do segundo fator; nos outros casos a resposta não muda o destino.
-export async function lerNivelSessao(supabase: SupabaseClient): Promise<NivelSessao> {
+// O claim fica velho até o JWT vencer: quem foi promovido a um perfil que exige o segundo fator passaria sem
+// ele e veria todas as telas vazias. Com conferirNoBanco (o layout, não o proxy), quem está em aal1 e cujo
+// claim diz que não exige pergunta ao banco, que é quem o RLS usa.
+export async function lerNivelSessao(supabase: SupabaseClient, conferirNoBanco = false): Promise<NivelSessao> {
   const { data } = await supabase.auth.getClaims();
   const claims = data?.claims;
   const usuarioId = claims?.sub ?? null;
   const aal = typeof claims?.aal === "string" ? claims.aal : null;
   const appMetadata = claims?.app_metadata as { perfil?: unknown; exige_segundo_fator?: unknown } | undefined;
-  const { perfil, perfilLido, exigeSegundoFator } = await lerVinculo(supabase, usuarioId, appMetadata);
+  let vinculo = await lerVinculo(supabase, usuarioId, appMetadata);
+  if (
+    conferirNoBanco &&
+    usuarioId !== null &&
+    aal !== "aal2" &&
+    !sessaoExigeSegundoFator(vinculo.perfil, vinculo.perfilLido, vinculo.exigeSegundoFator)
+  ) {
+    vinculo = await conferirVinculoNoBanco(supabase, vinculo);
+  }
+  const { perfil, perfilLido, exigeSegundoFator } = vinculo;
 
   const precisaConsultarFator =
     usuarioId !== null && sessaoExigeSegundoFator(perfil, perfilLido, exigeSegundoFator) && aal !== "aal2";
@@ -68,6 +80,19 @@ async function lerVinculo(
   return { perfil: operador.data === true ? perfilOperador : null, perfilLido: true, exigeSegundoFator: null };
 }
 
+// Perfil e exigência vigentes no banco, para o claim que ficou velho. Erro em qualquer das duas consultas
+// marca o perfil como não lido, e a barreira fecha. Banco sem perfil (vínculo removido) mantém o do claim.
+async function conferirVinculoNoBanco(supabase: SupabaseClient, claim: VinculoSessao): Promise<VinculoSessao> {
+  const [perfilBanco, exigenciaBanco] = await Promise.all([
+    supabase.schema("app").rpc("perfil_atual"),
+    supabase.schema("app").rpc("exige_segundo_fator"),
+  ]);
+  if (perfilBanco.error || exigenciaBanco.error) return { perfil: null, perfilLido: false, exigeSegundoFator: null };
+  const perfil = typeof perfilBanco.data === "string" && perfilBanco.data !== "" ? perfilBanco.data : claim.perfil;
+  const exigeSegundoFator = typeof exigenciaBanco.data === "boolean" ? exigenciaBanco.data : null;
+  return { perfil, perfilLido: true, exigeSegundoFator };
+}
+
 // Sem resposta do Auth, assume que há fator: manda verificar em vez de abrir o cadastro de outro aparelho.
 async function temFatorVerificado(supabase: SupabaseClient): Promise<boolean> {
   const { data, error } = await supabase.auth.mfa.listFactors();
@@ -76,17 +101,25 @@ async function temFatorVerificado(supabase: SupabaseClient): Promise<boolean> {
 }
 
 // Cookies da sessão do Auth: o token, os pedaços .0, .1 quando ele é grande e o verificador do PKCE.
-const padraoCookieSessao = /^sb-.+-auth-token(-code-verifier)?(\.\d+)?$/;
+export const padraoCookieSessao = /^sb-.+-auth-token(-code-verifier)?(\.\d+)?$/;
+
+export function apagarCookiesSessao(nomesCookies: string[]): CookieRenovado[] {
+  return nomesCookies
+    .filter((nome) => padraoCookieSessao.test(nome))
+    .map((name) => ({ name, value: "", options: { ...opcoesCookieSessao, maxAge: 0 } }));
+}
 
 // getClaims só confere a assinatura, e o JWT de quem foi bloqueado ou excluído segue válido até vencer. Na
 // entrada o proxy pergunta ao Auth antes de mandar a pessoa ao painel; sem isso o layout, que usa getUser,
 // devolve para /entrar e o proxy para /, em laço. Recusada, a sessão sai dos cookies e a tela de entrada abre.
+// Devolve null quando o Auth confirma. Falha de rede ou 5xx do Auth não prova que a sessão é inválida: a
+// requisição segue sem usuário (lista vazia) e os cookies ficam, para a pessoa não refazer senha e segundo fator.
 export async function conferirSessaoNoAuth(supabase: SupabaseClient, nomesCookies: string[]): Promise<CookieRenovado[] | null> {
   const { data, error } = await supabase.auth.getUser();
   if (!error && data.user) return null;
-  return nomesCookies
-    .filter((nome) => padraoCookieSessao.test(nome))
-    .map((name) => ({ name, value: "", options: { ...opcoesCookieSessao, maxAge: 0 } }));
+  const status = error?.status;
+  const recusada = !error || (typeof status === "number" && status >= 400 && status < 500 && status !== 429);
+  return recusada ? apagarCookiesSessao(nomesCookies) : [];
 }
 
 // Renova o token vencido antes de a página renderizar. getClaims valida a assinatura do JWT;
@@ -121,7 +154,7 @@ export async function renovarSessao(request: NextRequest, conferirNoAuth = false
     const cookiesApagados = await conferirSessaoNoAuth(supabase, request.cookies.getAll().map((cookie) => cookie.name));
     if (cookiesApagados) {
       Object.assign(sessao, { usuarioId: null, perfil: null, exigeSegundoFator: null, aal: null, temFator: false });
-      sessao.cookiesRenovados = cookiesApagados;
+      if (cookiesApagados.length > 0) sessao.cookiesRenovados = cookiesApagados;
     }
   }
   return sessao;

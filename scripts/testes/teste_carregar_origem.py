@@ -124,6 +124,7 @@ class RepositorioFalso:
         self.obras = list(obras)
         self.recargas = 0
         self.competencias_fechadas = {}
+        self.pendencias = {}
 
     def ler_estado(self, tenant):
         marcas = {e: d for (t, e), d in self.marcas.items() if t == tenant}
@@ -148,7 +149,7 @@ class RepositorioFalso:
                 continue
             troca = chave is not None and (endpoint, chave) in lote.vigentes and hash_atual not in lote.vigentes[(endpoint, chave)]
             fora = endpoint in completos and hash_atual not in hashes.get(endpoint, set())
-            if troca or fora:
+            if troca or fora or endpoint in lote.esvaziar:
                 del raw[(t, endpoint, hash_atual)]
                 substituidos[endpoint] += 1
         self.raw = raw
@@ -162,6 +163,18 @@ class RepositorioFalso:
 
     def ler_retomadas(self, tenant):
         return {e: r for (t, e), r in self.retomadas.items() if t == tenant}
+
+    def ler_lista_ciclo(self, tenant):
+        return {int(c): p for (t, e, _), (c, p) in self.raw.items() if t == tenant and e == "bills/lista-ciclo"}
+
+    def ler_titulos_em_raw(self, tenant):
+        com_parcelas = {int(c) for (t, e, _), (c, _) in self.raw.items() if t == tenant and e == "bills/installments"}
+        hashes = {c: h for (t, e, h), (c, _) in self.raw.items() if t == tenant and e == "bills"}
+        return hashes, com_parcelas
+
+    def gravar_pendencias(self, tenant, pendencias):
+        self.pendencias = {(t, e): v for (t, e), v in self.pendencias.items() if t != tenant}
+        self.pendencias.update({(tenant, e): (lidos, total) for e, lidos, total in pendencias})
 
     def ler_sub_recursos(self, tenant):
         return {s: replace(estado) for (t, s), estado in self.sub_recursos.items() if t == tenant}
@@ -333,10 +346,12 @@ class TesteCarga(unittest.TestCase):
         income = api.chamadas("bulk", "income")[0]["consulta"]
         self.assertEqual(income["changeStartDate"], HOJE.isoformat())
         contratos = api.chamadas("rest", "sales-contracts")[0]["consulta"]
-        self.assertEqual(contratos["modifiedAfter"], HOJE.isoformat())
+        self.assertEqual(contratos["modifiedAfter"], (HOJE - timedelta(days=1)).isoformat(),
+                         "um dia de sobreposição antes da marca")
         outcome = api.chamadas("bulk", "outcome")[0]["consulta"]
         self.assertEqual((outcome["selectionType"], outcome["startDate"]), ("P", (amanha - timedelta(days=7)).isoformat()))
-        self.assertEqual(api.chamadas("rest", "bills/by-change-date")[0]["consulta"]["startDate"], HOJE.isoformat())
+        self.assertEqual(api.chamadas("rest", "bills/by-change-date")[0]["consulta"]["startDate"],
+                         (HOJE - timedelta(days=1)).isoformat())
         self.assertEqual(api.chamadas("bulk", "outcome/by-bills")[0]["consulta"]["billsIds"], "20")
 
         saldos = sorted((p["billId"], p["installmentId"], p["balanceAmount"]) for p in repo.payloads("income"))

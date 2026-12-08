@@ -2,7 +2,8 @@
 
 Imita: Basic Auth e OAuth (group/v2), paginação limit/offset com resultSetMetadata, Bulk síncrono
 ({"data": [...]}), Bulk assíncrono com polling e chunks, 404 da API para consulta vazia, 403 de
-pacote sem Bulk e 429 com Retry-After. Dados de cada recurso são lista ou função da consulta.
+pacote sem Bulk, 429 com ou sem Retry-After, corpo cortado (CORPO_CORTADO) e página HTML (bytes). Dados de
+cada recurso são lista ou função da consulta.
 
     with ApiFalsa(rest={"units": [...]}, bulk={"income": [...]}) as api:
         api.url_base  # vai em ORIGEM_URL_BASE
@@ -21,6 +22,8 @@ PREFIXOS = (
     ("/group/v2/", "rest"),
 )
 TOKEN_OAUTH = "token-falso-de-teste"
+# Resposta de rota que corta o corpo no meio, como o gateway que derruba a conexão.
+CORPO_CORTADO = object()
 
 
 class ApiFalsa:
@@ -91,9 +94,18 @@ class ApiFalsa:
         with self._trava:
             self.requisicoes.append({"metodo": metodo, "tipo": tipo, "caminho": caminho, "consulta": consulta})
         status, resposta, cabecalhos = self._responder(metodo, tipo, caminho, consulta, corpo, autorizacao)
-        conteudo = json.dumps(resposta).encode()
+        if resposta is CORPO_CORTADO:
+            # Content-Length maior que o corpo e conexão fechada: o cliente recebe IncompleteRead.
+            manipulador.send_response(status)
+            manipulador.send_header("Content-Type", "application/json")
+            manipulador.send_header("Content-Length", "1000")
+            manipulador.end_headers()
+            manipulador.wfile.write(b'{"results": [')
+            manipulador.close_connection = True
+            return
+        conteudo = resposta if isinstance(resposta, bytes) else json.dumps(resposta).encode()
         manipulador.send_response(status)
-        manipulador.send_header("Content-Type", "application/json")
+        manipulador.send_header("Content-Type", "text/html" if isinstance(resposta, bytes) else "application/json")
         manipulador.send_header("Content-Length", str(len(conteudo)))
         for chave, valor in cabecalhos.items():
             manipulador.send_header(chave, valor)
@@ -113,7 +125,7 @@ class ApiFalsa:
         with self._trava:
             if self.falhas_429.get(caminho, 0) > 0:
                 self.falhas_429[caminho] -= 1
-                return 429, {"status": 429}, {"Retry-After": self.retry_after}
+                return 429, {"status": 429}, {} if self.retry_after is None else {"Retry-After": self.retry_after}
         if tipo == "bulk":
             return self._bulk(caminho, consulta)
         if tipo == "rest":

@@ -104,7 +104,8 @@ def ler_configuracao(conexao, tenant):
         linha = cur.fetchone()
     if linha is None:
         raise SemConfiguracao(
-            f"tenant {tenant} não tem linha em app.origem_configuracao; rode "
+            # Sem o id do tenant: a mensagem sai no log do Actions, que é público.
+            "o tenant pedido não tem linha em app.origem_configuracao; rode "
             "python scripts/cadastrar_cliente.py --conta-origem <base> --razao-social <nome> antes da carga")
     grupos = {"opcoes": {}, "limites": {}}
     for variavel, valor in zip(VARIAVEIS.values(), linha):
