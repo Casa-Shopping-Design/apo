@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { caixaEmail, caminhoDoUltimoLink } from "./caixa-email";
-import { caminhoCadastrar, caminhoVerificar, passarSegundoFator } from "./segundo-fator";
+import { caminhoCadastrar, caminhoDepoisDaSenha, caminhoVerificar, passarSegundoFator } from "./segundo-fator";
 
 // Usuários do Supabase local, criados pelo CI a cada execução. Nunca apontar para o projeto remoto.
 const diretor = { email: process.env.E2E_EMAIL_DIRETOR ?? "", senha: process.env.E2E_SENHA_DIRETOR ?? "" };
@@ -40,12 +40,13 @@ test("senha errada mostra o que fazer, sem detalhe técnico", async ({ page }) =
 });
 
 test("diretor só com a senha não chega ao painel nem ao assistente", async ({ page }) => {
+  const segundoFator = new RegExp(`${caminhoDepoisDaSenha()}$`);
   await entrar(page, diretor);
-  await expect(page).toHaveURL(new RegExp(`${caminhoCadastrar}$`));
+  await expect(page).toHaveURL(segundoFator);
 
   for (const caminho of ["/", "/obras", "/assistente"]) {
     await page.goto(caminho);
-    await expect(page).toHaveURL(new RegExp(`${caminhoCadastrar}$`));
+    await expect(page).toHaveURL(segundoFator);
   }
 
   const resposta = await page.request.post("/api/assistente", {
@@ -139,7 +140,10 @@ test("diretor abre a folha de conferência com as três obras e a gerente vê o 
   for (const obra of ["Residencial Aurora", "Parque das Águas", "Torre Comercial Sul"]) {
     await expect(aPagar.getByRole("rowheader", { name: new RegExp(obra) })).toBeVisible();
   }
-  await expect(aPagar.getByRole("rowheader", { name: "Total" })).toBeVisible();
+  // A folha a pagar tem duas linhas de total: só as obras e com o que está fora delas.
+  for (const linha of ["Total das obras", "Fora das obras", "Total com o que está fora das obras"]) {
+    await expect(aPagar.getByRole("rowheader", { name: linha, exact: true })).toBeVisible();
+  }
   await expect(paginaDiretor.getByRole("table", { name: "Unidades por obra" })).toBeVisible();
 
   // A demo tem finalidade demo: as perguntas com nome de obra continuam, junto das novas.
