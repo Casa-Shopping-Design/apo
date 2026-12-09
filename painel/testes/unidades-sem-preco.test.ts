@@ -1,16 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { avisoSemPreco, contarSemPrecoPorObra, somarSemPreco } from "@/lib/unidades-sem-preco";
+import { avisoSemPreco, avisoVendidaSemValor, somarSemValor } from "@/lib/unidades-sem-preco";
 
-describe("unidades sem preço", () => {
-  it("conta por obra e soma a carteira", () => {
-    const contagem = contarSemPrecoPorObra([
-      { centro_custo_id: "obra-a" },
-      { centro_custo_id: "obra-b" },
-      { centro_custo_id: "obra-a" },
-    ]);
-    expect(contagem).toEqual({ "obra-a": 2, "obra-b": 1 });
-    expect(somarSemPreco(contagem)).toBe(3);
-    expect(somarSemPreco({})).toBe(0);
+describe("unidades sem valor", () => {
+  it("soma as obras da carteira", () => {
+    expect(
+      somarSemValor({
+        "obra-a": { semPreco: 2, vendidasSemValor: 0 },
+        "obra-b": { semPreco: 1, vendidasSemValor: 3 },
+      }),
+    ).toEqual({ semPreco: 3, vendidasSemValor: 3 });
+    expect(somarSemValor({})).toEqual({ semPreco: 0, vendidasSemValor: 0 });
   });
 
   it("só avisa quando há unidade sem preço, com singular e plural", () => {
@@ -20,6 +19,16 @@ describe("unidades sem preço", () => {
     );
     expect(avisoSemPreco(66)).toBe(
       "66 unidades à venda estão sem preço de tabela no ERP e não entram no VGV nem no % vendido.",
+    );
+  });
+
+  it("avisa da vendida sem valor de contrato, com singular e plural", () => {
+    expect(avisoVendidaSemValor(0)).toBeNull();
+    expect(avisoVendidaSemValor(1)).toBe(
+      "1 unidade vendida está sem valor de contrato carregado e não entra no VGV vendido.",
+    );
+    expect(avisoVendidaSemValor(1203)).toBe(
+      "1203 unidades vendidas estão sem valor de contrato carregado e não entram no VGV vendido.",
     );
   });
 });

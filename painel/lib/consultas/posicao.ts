@@ -33,16 +33,19 @@ export type ValoresVgv = Pick<PosicaoObra, "vgv_total" | "vgv_vendido" | "estoqu
 
 export class ErroConsulta extends Error {}
 
-// Uma linha por obra liberada ao usuário; o RLS filtra, a consulta não repete o filtro.
+// Uma linha por obra liberada ao usuário; o RLS filtra, a consulta não repete o filtro. A lista é somada na
+// tela, então resposta cortada pelo teto da API vira erro em vez de soma pela metade.
 export async function listarPosicaoObras(): Promise<PosicaoObra[]> {
   const supabase = await criarClienteServidor();
-  const { data, error } = await supabase
+  const { data, error, count } = await supabase
     .schema("marts")
     .from("posicao_financeira_obra")
-    .select("*")
+    .select("*", { count: "exact" })
     .order("obra");
   if (error) throw new ErroConsulta(error.code);
-  return data as PosicaoObra[];
+  const linhas = data as PosicaoObra[];
+  if (count !== null && linhas.length < count) throw new ErroConsulta("leitura_incompleta");
+  return linhas;
 }
 
 // Obra de outro tenant ou fora das obras do usuário volta nula pelo RLS, igual a uma obra que não existe.

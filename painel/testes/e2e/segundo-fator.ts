@@ -25,6 +25,11 @@ function gravarChave(chave: string) {
   writeFileSync(arquivoChave(), chave, { mode: 0o600 });
 }
 
+// No modo serial a repetição refaz o arquivo inteiro, e o aparelho cadastrado na primeira volta continua no banco.
+export function caminhoDepoisDaSenha(): string {
+  return lerChave() === null ? caminhoCadastrar : caminhoVerificar;
+}
+
 export async function cadastrarAparelho(pagina: Page) {
   await expect(pagina).toHaveURL(new RegExp(`${caminhoCadastrar}$`));
   await pagina.getByRole("button", { name: "Gerar código QR" }).click();

@@ -7,20 +7,20 @@ const resumo = (perfil: string | null) =>
 const destinos = (perfil: string | null) => gruposMenu(perfil).flatMap((grupo) => grupo.itens.map((item) => item.destino));
 
 describe("gruposMenu", () => {
-  it("diretor vê os quatro grupos, com Carga, Monitor, Auditoria e Usuários na administração", () => {
+  it("diretor vê os quatro grupos, com a conferência na análise e Carga, Monitor, Auditoria e Usuários na administração", () => {
     expect(resumo("diretor")).toEqual([
       ["Obras", ["/", "/dre", "/obras", "/unidades"]],
       ["Contabilidade", ["/empresas"]],
-      ["Análise", ["/assistente"]],
+      ["Análise", ["/assistente", "/conferencia"]],
       ["Administração", ["/carga", "/monitor", "/auditoria", "/usuarios"]],
     ]);
   });
 
-  it("financeiro vê Carga na administração, mas não Monitor nem Auditoria", () => {
+  it("financeiro vê a conferência e Carga na administração, mas não Monitor nem Auditoria", () => {
     expect(resumo("financeiro")).toEqual([
       ["Obras", ["/", "/dre", "/obras", "/unidades"]],
       ["Contabilidade", ["/empresas"]],
-      ["Análise", ["/assistente"]],
+      ["Análise", ["/assistente", "/conferencia"]],
       ["Administração", ["/carga"]],
     ]);
   });

@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   avisoSessoesEncerradas,
@@ -218,5 +220,31 @@ describe("avisos", () => {
     expect(avisoSessoesEncerradas(1)).toContain("1 sessão encerrada.");
     expect(avisoSessoesEncerradas(3)).toContain("3 sessões encerradas.");
     expect(avisoSessoesEncerradas(0)).toContain("até uma hora");
+  });
+});
+
+describe("rótulos contra o check do banco", () => {
+  // Lê a migration mais recente que redefine evento_auditoria_evento_check, para a próxima não esquecer rótulo.
+  it("todo evento do check mais recente tem rótulo, e todo rótulo (menos o do assistente) está no check", () => {
+    const pasta = join(__dirname, "..", "..", "supabase", "migrations");
+    const arquivos = readdirSync(pasta).filter((nome) => nome.endsWith(".sql")).sort();
+    const definicoes = arquivos
+      .map((nome) => ({ nome, texto: readFileSync(join(pasta, nome), "utf8") }))
+      .filter(({ texto }) => /add constraint evento_auditoria_evento_check check \(evento in \(/.test(texto));
+    const maisRecente = definicoes[definicoes.length - 1];
+    expect(maisRecente).toBeDefined();
+    const trecho = maisRecente.texto.split(/add constraint evento_auditoria_evento_check check \(evento in \(/)[1].split("));")[0];
+    const noBanco = [...trecho.matchAll(/'([a-z_]+)'/g)].map((achado) => achado[1]);
+    expect(noBanco.length).toBeGreaterThan(20);
+    const faltam = noBanco.filter((evento) => !(eventosTrilha as string[]).includes(evento));
+    expect(faltam).toEqual([]);
+    const sobram = eventosTrilha.filter((evento) => evento !== "pergunta_assistente" && !noBanco.includes(evento));
+    expect(sobram).toEqual([]);
+  });
+
+  it("os convites aceito, recusado e cancelado têm rótulo legível", () => {
+    expect(rotuloEvento("convite_aceito")).toBe("Convite aceito");
+    expect(rotuloEvento("convite_recusado")).toBe("Convite recusado");
+    expect(rotuloEvento("convite_cancelado")).toBe("Convite cancelado");
   });
 });

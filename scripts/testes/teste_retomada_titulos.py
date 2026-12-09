@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import carregar_origem  # noqa: E402
 from api_falsa import ApiFalsa  # noqa: E402
-from carregar_origem import RATEIO_OBRA, RepositorioBanco, executar, resumo_do_pedido  # noqa: E402
+from carregar_origem import LISTA_CICLO, RATEIO_OBRA, RepositorioBanco, executar, resumo_do_pedido  # noqa: E402
 from retomada_carga import (  # noqa: E402
     AMOSTRA_REVERIFICACAO, AUSENTE, DIAS_REVERIFICAR_SUB_RECURSO, PRESENTE, SONDANDO, VAZIOS_PARA_SUSPENDER,
     Retomada, SondagemSubRecurso, SubRecurso,
@@ -71,12 +71,17 @@ def rodar(origem, repo, hoje=HOJE, cota=5000, rotas=None, tenant=TENANT):
 
 def cota_para(origem, repo, hoje, chamadas_de_titulos):
     """Teto que deixa passar tudo o que vem antes dos títulos, a lista deles e mais tantas chamadas de
-    sub-recurso. O ensaio roda numa cópia do repositório, com a mesma base sem título nenhum."""
+    sub-recurso. O ensaio roda numa cópia do repositório, com a mesma base sem título nenhum e sem a lista guardada
+    pelo ciclo; com ela guardada, a execução de verdade não paga a lista."""
     ensaio = copy.copy(origem)
     ensaio.ids = []
-    _, api = rodar(ensaio, copy.deepcopy(repo), hoje)
+    copia = copy.deepcopy(repo)
+    guardada = {k for k in copia.raw if k[1] == LISTA_CICLO}
+    for chave in guardada:
+        del copia.raw[chave]
+    _, api = rodar(ensaio, copia, hoje)
     antes = next(i for i, r in enumerate(api.requisicoes) if r["caminho"] in LISTAS_DE_TITULOS)
-    return antes + 1 + chamadas_de_titulos
+    return antes + (0 if guardada else 1) + chamadas_de_titulos
 
 
 def sub_chamadas(api, sub):
@@ -128,7 +133,8 @@ class TesteCotaNoMeio(unittest.TestCase):
         self.assertNotIn("títulos lidos no ciclo", relatorio.texto())
 
         _, api = rodar(self.origem, self.repo, hoje=AMANHA + timedelta(days=1))
-        self.assertEqual(api.chamadas("rest", "bills/by-change-date")[0]["consulta"]["startDate"], HOJE.isoformat())
+        self.assertEqual(api.chamadas("rest", "bills/by-change-date")[0]["consulta"]["startDate"],
+                         (HOJE - timedelta(days=1)).isoformat(), "um dia de sobreposição antes da marca")
 
     def test_repetir_no_mesmo_dia_e_nos_seguintes_nao_duplica(self):
         rodar(self.origem, self.repo, cota=cota_para(self.origem, self.repo, HOJE, 3))

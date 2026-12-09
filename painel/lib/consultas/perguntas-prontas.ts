@@ -1,6 +1,7 @@
 import "server-only";
 import { criarClienteServidor } from "@/lib/supabase/servidor";
 import { ErroConsulta } from "@/lib/consultas/posicao";
+import { consultasConferencia } from "@/lib/consultas/perguntas-conferencia";
 import { consultasEmpresa } from "@/lib/consultas/perguntas-empresa";
 import { rotuloLinha } from "@/lib/dre";
 import { limiteLinhasConsulta } from "@/lib/validador-sql";
@@ -345,6 +346,7 @@ const consultas: Record<IdPerguntaPronta, ConsultaPergunta> = {
   },
 
   ...consultasEmpresa,
+  ...consultasConferencia,
 };
 
 export type RespostaPerguntaPronta = { linhas: LinhaResposta[]; consultadoEm: string };

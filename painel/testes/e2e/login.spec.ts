@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { caixaEmail, caminhoDoUltimoLink } from "./caixa-email";
-import { caminhoCadastrar, caminhoVerificar, passarSegundoFator } from "./segundo-fator";
+import { caminhoCadastrar, caminhoDepoisDaSenha, caminhoVerificar, passarSegundoFator } from "./segundo-fator";
 
 // Usuários do Supabase local, criados pelo CI a cada execução. Nunca apontar para o projeto remoto.
 const diretor = { email: process.env.E2E_EMAIL_DIRETOR ?? "", senha: process.env.E2E_SENHA_DIRETOR ?? "" };
@@ -40,12 +40,13 @@ test("senha errada mostra o que fazer, sem detalhe técnico", async ({ page }) =
 });
 
 test("diretor só com a senha não chega ao painel nem ao assistente", async ({ page }) => {
+  const segundoFator = new RegExp(`${caminhoDepoisDaSenha()}$`);
   await entrar(page, diretor);
-  await expect(page).toHaveURL(new RegExp(`${caminhoCadastrar}$`));
+  await expect(page).toHaveURL(segundoFator);
 
   for (const caminho of ["/", "/obras", "/assistente"]) {
     await page.goto(caminho);
-    await expect(page).toHaveURL(new RegExp(`${caminhoCadastrar}$`));
+    await expect(page).toHaveURL(segundoFator);
   }
 
   const resposta = await page.request.post("/api/assistente", {
@@ -125,6 +126,44 @@ test("diretor abre a DRE com as três obras e a gerente vê o aviso de tela rest
     paginaGerente.getByText("O seu perfil não abre a DRE de viabilidade. Peça ao diretor da construtora para liberar."),
   ).toBeVisible();
   await expect(paginaGerente.getByRole("link", { name: "Residencial Aurora" })).toHaveCount(0);
+  await contextoGerente.close();
+});
+
+test("diretor abre a folha de conferência com as três obras e a gerente vê o aviso de tela restrita", async ({ browser }) => {
+  const contextoDiretor = await browser.newContext();
+  const paginaDiretor = await contextoDiretor.newPage();
+  await entrarComoDiretor(paginaDiretor);
+  await expect(paginaDiretor.getByRole("link", { name: "Conferência com o ERP" })).not.toHaveCount(0);
+  await paginaDiretor.goto("/conferencia");
+  await expect(paginaDiretor.getByRole("heading", { level: 1 })).toHaveText("Conferência com o ERP");
+  const aPagar = paginaDiretor.getByRole("table", { name: "A pagar por obra" });
+  for (const obra of ["Residencial Aurora", "Parque das Águas", "Torre Comercial Sul"]) {
+    await expect(aPagar.getByRole("rowheader", { name: new RegExp(obra) })).toBeVisible();
+  }
+  // A folha a pagar tem duas linhas de total: só as obras e com o que está fora delas.
+  for (const linha of ["Total das obras", "Fora das obras", "Total com o que está fora das obras"]) {
+    await expect(aPagar.getByRole("rowheader", { name: linha, exact: true })).toBeVisible();
+  }
+  await expect(paginaDiretor.getByRole("table", { name: "Unidades por obra" })).toBeVisible();
+
+  // A demo tem finalidade demo: as perguntas com nome de obra continuam, junto das novas.
+  await paginaDiretor.goto("/assistente");
+  await expect(paginaDiretor.getByRole("button", { name: "Quanto cada obra tem a pagar neste mês?" })).toBeVisible();
+  await expect(paginaDiretor.getByRole("button", { name: "Quantas unidades disponíveis estão sem preço no ERP?" })).toBeVisible();
+  await expect(
+    paginaDiretor.getByRole("button", { name: "Quanto entra de repasse na Parque das Águas nos próximos 6 meses?" }),
+  ).toBeVisible();
+  await contextoDiretor.close();
+
+  const contextoGerente = await browser.newContext();
+  const paginaGerente = await contextoGerente.newPage();
+  await entrar(paginaGerente, gerente);
+  await expect(paginaGerente.getByRole("link", { name: "Conferência com o ERP" })).toHaveCount(0);
+  await paginaGerente.goto("/conferencia");
+  await expect(
+    paginaGerente.getByText("A conferência com o ERP é só para os perfis Diretor e Financeiro. Peça acesso ao administrador da construtora."),
+  ).toBeVisible();
+  await expect(paginaGerente.getByRole("table")).toHaveCount(0);
   await contextoGerente.close();
 });
 

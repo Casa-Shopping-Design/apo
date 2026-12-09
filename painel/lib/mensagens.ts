@@ -60,6 +60,8 @@ export const mensagens = {
     indisponivel: "Não foi possível carregar o mapa de unidades agora. Recarregue a página em alguns minutos.",
     obraNaoEncontrada: "Obra não encontrada ou sem permissão para o seu perfil.",
     semUnidades: "Esta obra ainda não tem unidades carregadas. Elas aparecem depois da próxima carga de dados.",
+    semObrasComUnidades:
+      "Nenhuma das suas obras tem unidades carregadas ainda. Elas aparecem depois da próxima carga de dados.",
   },
   assistente: {
     indisponivel: "Não foi possível responder agora. Tente de novo em alguns minutos.",
@@ -74,6 +76,8 @@ export const mensagens = {
     franquia:
       "A construtora usou toda a franquia mensal do assistente do plano contratado. As perguntas prontas continuam disponíveis; o assistente volta no próximo mês.",
     consultaInsegura: "Não consegui montar uma consulta segura para essa pergunta. Tente perguntar de outro jeito.",
+    resultadoGrande:
+      "A resposta ficou grande demais para mostrar aqui. Faça uma pergunta mais específica, por obra ou por período.",
     foraDoCatalogo:
       "Não encontrei nos dados do painel como responder a essa pergunta. Pergunte sobre caixa, recebimentos, pagamentos, vendas ou estoque das obras.",
     execucao: "Não consegui executar essa pergunta. Tente reformular.",
@@ -87,6 +91,9 @@ export const mensagens = {
     atrasada: "Atenção: a carga prevista não rodou.",
     numerosDe: "Os números são de",
     carregadaEm: "Dados carregados em",
+    parcial: "A carga do ERP ainda não terminou. Os números abaixo estão incompletos e mudam na próxima carga.",
+    titulosLidos: "títulos a pagar lidos.",
+    parcialDesde: "Parte carregada até",
     avisoDemo: "Dados da demo: valores gerados para demonstração, sem relação com uma construtora real.",
   },
   segundoFator: {
@@ -194,6 +201,7 @@ export const mensagens = {
     ultimoDiretor: "A construtora precisa de pelo menos um diretor ativo. Promova outra pessoa antes.",
     outroCliente: "Esta pessoa também tem acesso a outra construtora no APO, e o bloqueio da conta fica com o suporte.",
     limiteEnvio: "O convite ficou registrado, mas saíram muitos e-mails em pouco tempo. Envie de novo daqui a alguns minutos.",
+    limiteConvitesHora: "Muitos convites na última hora. Tente de novo mais tarde.",
     conviteIndisponivel: "O convite ficou registrado, mas o e-mail não saiu agora. Envie de novo em alguns minutos; se continuar, avise o suporte.",
     conviteEnviado:
       "Convite enviado. Quem ainda não tem conta no APO recebe um e-mail para criar a senha. O acesso começa quando a pessoa aceitar o convite no painel, em até 7 dias.",
@@ -212,6 +220,13 @@ export const mensagens = {
     contaEquipe: "Contas da equipe do APO entram pelo acesso de suporte e não aceitam convite.",
     contaBloqueada: "Esta conta está bloqueada. Fale com o diretor da construtora.",
     indisponivel: "Não foi possível responder agora. Recarregue a página e tente de novo em alguns minutos.",
+  },
+  conferencia: {
+    restrita: "A conferência com o ERP é só para os perfis Diretor e Financeiro. Peça acesso ao administrador da construtora.",
+    indisponivel: "Não foi possível carregar a conferência agora. Recarregue a página em alguns minutos.",
+    semCarga: "Nenhuma carga do ERP terminou ainda para esta construtora. A folha aparece depois da primeira carga completa.",
+    semObras: "Nenhuma obra liberada para o seu perfil.",
+    parcial: "Não compare com o ERP ainda: a carga parou no meio e os totais desta folha estão incompletos. Espere a próxima carga terminar.",
   },
   paginas: {
     naoEncontradaTitulo: "Página não encontrada",

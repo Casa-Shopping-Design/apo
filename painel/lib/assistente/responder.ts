@@ -1,6 +1,12 @@
 import "server-only";
 import type { LinhaConsulta, UsoModelo } from "@/lib/assistente/executar";
-import { criarMensagemRegistrada, lerTexto, type ClienteModelo, type FormatoDevolvido } from "@/lib/assistente/gerar-sql";
+import {
+  criarMensagemRegistrada,
+  lerTexto,
+  type ClienteModelo,
+  type FormatoDevolvido,
+  type OpcoesChamada,
+} from "@/lib/assistente/gerar-sql";
 import {
   calcularUso,
   modeloAssistente,
@@ -21,6 +27,34 @@ const usoZerado: UsoModelo = { tokensEntrada: 0, tokensSaida: 0, custoEstimado: 
 const formatoInteiro = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
 const formatoDecimal = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
 const referencia = /\{\{(\d+)\.([a-z_][a-z0-9_]*)\}\}/g;
+
+export const maximoCaracteresResposta = 600;
+
+// Qualquer algarismo Unicode: ASCII, largura cheia, sobrescrito, fração, numeral romano.
+const algarismo = /\p{N}/u;
+
+// Número por extenso que um texto do banco (nome de obra, origem de lead) poderia levar o modelo a escrever.
+// "um" e "uma" ficam de fora: são artigo em quase toda frase. Borda por letra, não por \b, para "dez" não
+// casar com "dezembro" e o acento não quebrar a palavra.
+const numeroPorExtenso = new RegExp(
+  `(?<!\\p{L})(?:${[
+    "zero", "dois", "duas", "tr[eê]s", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez", "onze", "doze",
+    "treze", "quatorze", "catorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove", "vinte", "trinta",
+    "quarenta", "cinquenta", "sessenta", "setenta", "oitenta", "noventa", "cem", "cento", "duzent[oa]s",
+    "trezent[oa]s", "quatrocent[oa]s", "quinhent[oa]s", "seiscent[oa]s", "setecent[oa]s", "oitocent[oa]s",
+    "novecent[oa]s", "mil", "milhares", "milhar", "milh[aã]o", "milh[oõ]es", "bilh[aã]o", "bilh[oõ]es",
+    "trilh[aã]o", "trilh[oõ]es", "metade", "dobro", "triplo", "qu[aá]druplo", "ter[cç]o", "dezenas?", "d[uú]zias?",
+    "centenas?",
+  ].join("|")})(?!\\p{L})`,
+  "iu",
+);
+
+const endereco = /https?:\/\/|www\.|(?<!\p{L})[a-z0-9-]+\.(?:com|br|net|org|io|app|dev|info|xyz|me|co)(?!\p{L})/iu;
+
+// O texto sem as referências não pode trazer número de outra fonte que não seja o banco, nem endereço.
+function textoLivreAceito(semReferencias: string): boolean {
+  return !algarismo.test(semReferencias) && !numeroPorExtenso.test(semReferencias) && !endereco.test(semReferencias);
+}
 
 export function formatarValor(valor: unknown, formato: FormatoColunaLivre): string {
   if (valor === null || valor === undefined || valor === "") return "sem valor";
@@ -77,14 +111,15 @@ export function montarTabela(linhas: readonly LinhaConsulta[], formatos: readonl
   return { colunas, linhas: linhasTabela };
 }
 
-// Troca cada {{linha.coluna}} pelo valor formatado. Algarismo escrito pelo modelo fora de uma referência,
-// ou referência a linha ou coluna que não existe, descarta o texto: número só entra se veio do banco.
+// Troca cada {{linha.coluna}} pelo valor formatado. Algarismo ou número por extenso escrito pelo modelo fora de
+// uma referência, endereço, texto longo demais ou referência a linha ou coluna que não existe descarta o texto:
+// número só entra se veio do banco.
 export function preencherReferencias(
   modelo: string,
   linhas: readonly LinhaConsulta[],
   formatos: readonly FormatoDevolvido[],
 ): string | null {
-  if (/\d/.test(modelo.replace(referencia, ""))) return null;
+  if (!textoLivreAceito(modelo.replace(referencia, " "))) return null;
   const formatoPorColuna = new Map(formatos.map(({ coluna, formato }) => [coluna, formato]));
   let valida = true;
   const texto = modelo.replace(referencia, (_trecho, indice: string, coluna: string) => {
@@ -95,7 +130,8 @@ export function preencherReferencias(
     }
     return formatarValor(linha[coluna], formatoPorColuna.get(coluna) ?? "texto");
   });
-  return valida ? texto.trim() : null;
+  const final = texto.trim();
+  return valida && final.length <= maximoCaracteresResposta ? final : null;
 }
 
 // Segunda chamada: linhas como dado na mensagem do usuário, nunca no bloco de sistema.
@@ -105,6 +141,7 @@ export async function redigirResposta(
   pergunta: string,
   linhas: readonly LinhaConsulta[],
   formatos: readonly FormatoDevolvido[],
+  opcoes?: OpcoesChamada,
 ): Promise<RespostaRedigida> {
   if (linhas.length === 0) return { texto: mensagens.assistente.semDados, uso: usoZerado };
 
@@ -114,7 +151,7 @@ export async function redigirResposta(
     system: sistemaResposta,
     output_config: { effort: "low" },
     messages: [{ role: "user", content: montarMensagemResposta(pergunta, linhas) }],
-  });
+  }, opcoes);
   const modelo = lerTexto(resposta);
   const texto = modelo ? preencherReferencias(modelo, linhas, formatos) : null;
   return { texto: texto || mensagens.assistente.respostaSoTabela, uso: calcularUso(resposta.usage) };

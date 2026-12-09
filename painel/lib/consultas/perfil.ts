@@ -13,3 +13,12 @@ export const lerPerfilAtual = cache(async (): Promise<string | null> => {
   if (error) return null;
   return typeof data === "string" ? data : null;
 });
+
+// Finalidade do cliente ativo (cliente, demo ou teste). O RLS de app.tenant deixa ler só a linha do tenant da
+// sessão. Falha de leitura devolve nulo, tratado como cliente real.
+export const lerFinalidadeTenant = cache(async (): Promise<string | null> => {
+  const supabase = await criarClienteServidor();
+  const { data, error } = await supabase.schema("app").from("tenant").select("finalidade").maybeSingle<{ finalidade: string }>();
+  if (error) return null;
+  return data?.finalidade ?? null;
+});

@@ -50,7 +50,7 @@ export async function buscarCarteira(): Promise<PosicaoCarteira | null> {
 // Sem obra, a lista vem da carteira inteira que o usuário vê; com obra, só dela.
 export async function listarAlertas(centroCustoId?: string): Promise<AlertaObra[]> {
   const supabase = await criarClienteServidor();
-  let consulta = supabase.schema("marts").from("alertas_obra").select("centro_custo_id, obra, tipo, valor, referencia");
+  let consulta = supabase.schema("marts").from("alertas_obra").select("centro_custo_id, obra, tipo, valor, referencia, data_entrega");
   if (centroCustoId) consulta = consulta.eq("centro_custo_id", centroCustoId);
   const { data, error } = await consulta;
   if (error) throw new ErroConsulta(error.code);

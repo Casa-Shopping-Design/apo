@@ -4,6 +4,7 @@
 
 import type { TipoAlerta } from "./alertas";
 import { perfisDre } from "./dre";
+import { perfisConferencia } from "./consultas/resumo-origem";
 import { perfisEmpresa } from "./empresa";
 
 export type FormatoColuna = "texto" | "real" | "inteiro" | "percentual" | "mes" | "data" | "area";
@@ -18,6 +19,8 @@ export type PerguntaPronta = {
   semResultado: string;
   // Sem perfis, qualquer perfil vê a pergunta; com perfis, só eles. Mesmo critério do catálogo das views.
   perfis?: readonly string[];
+  // Cita obra ou unidade da demo pelo nome: num cliente real a resposta viria sempre vazia.
+  soDemo?: true;
 };
 
 const semObraDre = "Nenhuma obra com estudo de viabilidade liberada para o seu perfil.";
@@ -27,24 +30,26 @@ export const perguntasProntas = [
   {
     id: "repasse-parque-6-meses",
     pergunta: "Quanto entra de repasse na Parque das Águas nos próximos 6 meses?",
-    sql: "select c.nome as obra, f.competencia, f.repasse_previsto from marts.fluxo_caixa_mensal f join app.centro_custo c on c.id = f.centro_custo_id where c.nome ilike '%parque%' and f.competencia between date_trunc('month', current_date) and current_date + interval '6 months' order by f.competencia",
+    sql: "select c.nome as obra, f.competencia, f.repasse_previsto from marts.fluxo_caixa_mensal f join marts.obra_nome c on c.id = f.centro_custo_id where c.nome ilike '%parque%' and f.competencia between date_trunc('month', current_date) and current_date + interval '6 months' order by f.competencia",
     colunas: [
       { chave: "obra", rotulo: "Obra", formato: "texto" },
       { chave: "competencia", rotulo: "Mês", formato: "mes" },
       { chave: "repasse_previsto", rotulo: "Repasse previsto", formato: "real" },
     ],
     semResultado: "Nenhum repasse previsto para a Parque das Águas nos próximos 6 meses, ou a obra não está liberada para o seu perfil.",
+    soDemo: true,
   },
   {
     id: "mes-mais-negativo-aurora",
     pergunta: "Em que mês o caixa da Aurora fica mais negativo?",
-    sql: "select c.nome as obra, f.competencia, f.saldo_acumulado from marts.fluxo_caixa_mensal f join app.centro_custo c on c.id = f.centro_custo_id where c.nome ilike '%aurora%' order by f.saldo_acumulado limit 1",
+    sql: "select c.nome as obra, f.competencia, f.saldo_acumulado from marts.fluxo_caixa_mensal f join marts.obra_nome c on c.id = f.centro_custo_id where c.nome ilike '%aurora%' order by f.saldo_acumulado limit 1",
     colunas: [
       { chave: "obra", rotulo: "Obra", formato: "texto" },
       { chave: "competencia", rotulo: "Mês", formato: "mes" },
       { chave: "saldo_acumulado", rotulo: "Saldo acumulado", formato: "real" },
     ],
     semResultado: "A Residencial Aurora não tem fluxo de caixa carregado ou não está liberada para o seu perfil.",
+    soDemo: true,
   },
   {
     id: "a-receber-aurora",
@@ -58,6 +63,7 @@ export const perguntasProntas = [
       { chave: "vencido_direto", rotulo: "Vencido do comprador", formato: "real" },
     ],
     semResultado: "A Residencial Aurora não está liberada para o seu perfil.",
+    soDemo: true,
   },
   {
     id: "exposicao-maxima",
@@ -85,7 +91,7 @@ export const perguntasProntas = [
   {
     id: "distratos-ano",
     pergunta: "Quantos distratos houve neste ano?",
-    sql: "select c.nome as obra, v.competencia, v.distratos from marts.vso_mensal v join app.centro_custo c on c.id = v.centro_custo_id where v.competencia >= date_trunc('year', current_date) and v.distratos > 0 order by v.competencia, c.nome",
+    sql: "select c.nome as obra, v.competencia, v.distratos from marts.vso_mensal v join marts.obra_nome c on c.id = v.centro_custo_id where v.competencia >= date_trunc('year', current_date) and v.distratos > 0 order by v.competencia, c.nome",
     colunas: [
       { chave: "obra", rotulo: "Obra", formato: "texto" },
       { chave: "competencia", rotulo: "Mês", formato: "mes" },
@@ -96,7 +102,7 @@ export const perguntasProntas = [
   {
     id: "unidades-disponiveis",
     pergunta: "Quantas unidades disponíveis cada obra tem hoje, por tipologia?",
-    sql: "select c.nome as obra, e.tipologia, e.disponiveis, e.total from marts.estoque_atual e join app.centro_custo c on c.id = e.centro_custo_id order by c.nome, e.tipologia",
+    sql: "select c.nome as obra, e.tipologia, e.disponiveis, e.total from marts.estoque_atual e join marts.obra_nome c on c.id = e.centro_custo_id order by c.nome, e.tipologia",
     colunas: [
       { chave: "obra", rotulo: "Obra", formato: "texto" },
       { chave: "tipologia", rotulo: "Tipologia", formato: "texto" },
@@ -108,7 +114,7 @@ export const perguntasProntas = [
   {
     id: "preco-unidade-3q-0202-parque",
     pergunta: "Quanto custa hoje a unidade 3Q-0202 da Parque das Águas?",
-    sql: "select c.nome as obra, m.unidade, m.valor, m.valor_m2, m.indice_referencia from marts.mapa_unidades m join app.centro_custo c on c.id = m.centro_custo_id where c.nome ilike '%parque%' and m.unidade = '3Q-0202'",
+    sql: "select c.nome as obra, m.unidade, m.valor, m.valor_m2, m.indice_referencia from marts.mapa_unidades m join marts.obra_nome c on c.id = m.centro_custo_id where c.nome ilike '%parque%' and m.unidade = '3Q-0202'",
     colunas: [
       { chave: "obra", rotulo: "Obra", formato: "texto" },
       { chave: "unidade", rotulo: "Unidade", formato: "texto" },
@@ -117,11 +123,12 @@ export const perguntasProntas = [
       { chave: "indice_referencia", rotulo: "Índice de", formato: "data" },
     ],
     semResultado: "A unidade 3Q-0202 não foi encontrada ou a Parque das Águas não está liberada para o seu perfil.",
+    soDemo: true,
   },
   {
     id: "disponiveis-aurora",
     pergunta: "Quais unidades da Aurora estão disponíveis e quanto vale cada uma hoje?",
-    sql: "select c.nome as obra, m.unidade, m.tipologia, m.area_privativa, m.valor from marts.mapa_unidades m join app.centro_custo c on c.id = m.centro_custo_id where c.nome ilike '%aurora%' and m.situacao = 'disponivel' order by m.tipologia, m.unidade",
+    sql: "select c.nome as obra, m.unidade, m.tipologia, m.area_privativa, m.valor from marts.mapa_unidades m join marts.obra_nome c on c.id = m.centro_custo_id where c.nome ilike '%aurora%' and m.situacao = 'disponivel' order by m.tipologia, m.unidade",
     colunas: [
       { chave: "obra", rotulo: "Obra", formato: "texto" },
       { chave: "unidade", rotulo: "Unidade", formato: "texto" },
@@ -130,6 +137,7 @@ export const perguntasProntas = [
       { chave: "valor", rotulo: "Valor hoje", formato: "real" },
     ],
     semResultado: "Nenhuma unidade disponível na Residencial Aurora, ou a obra não está liberada para o seu perfil.",
+    soDemo: true,
   },
   {
     id: "cobertura-parque",
@@ -142,6 +150,7 @@ export const perguntasProntas = [
       { chave: "unidades_para_cobrir", rotulo: "Vendas que faltam", formato: "inteiro" },
     ],
     semResultado: "A Parque das Águas não está liberada para o seu perfil.",
+    soDemo: true,
   },
   {
     id: "a-receber-banco",
@@ -213,7 +222,7 @@ export const perguntasProntas = [
   {
     id: "estoque-tipologia-preco-hoje",
     pergunta: "Quanto vale o estoque de cada tipologia a preço de hoje?",
-    sql: "select c.nome as obra, e.tipologia, e.disponiveis, e.reservadas, e.propostas, e.valor_estoque, e.preco_m2_estoque from marts.estoque_tipologia e join app.centro_custo c on c.id = e.centro_custo_id order by c.nome, e.tipologia",
+    sql: "select c.nome as obra, e.tipologia, e.disponiveis, e.reservadas, e.propostas, e.valor_estoque, e.preco_m2_estoque from marts.estoque_tipologia e join marts.obra_nome c on c.id = e.centro_custo_id order by c.nome, e.tipologia",
     colunas: [
       { chave: "obra", rotulo: "Obra", formato: "texto" },
       { chave: "tipologia", rotulo: "Tipologia", formato: "texto" },
@@ -252,6 +261,7 @@ export const perguntasProntas = [
     ],
     semResultado: "A Parque das Águas não tem linha desfavorável ao estudo, ou não está liberada para o seu perfil.",
     perfis: perfisDre,
+    soDemo: true,
   },
   {
     id: "margem-perdida-obras",
@@ -332,6 +342,43 @@ export const perguntasProntas = [
     semResultado: "Todas as empresas liberadas para o seu perfil fecham com o caixa e não têm conta sem mapa.",
     perfis: perfisEmpresa,
   },
+  {
+    id: "a-pagar-mes",
+    pergunta: "Quanto cada obra tem a pagar neste mês?",
+    sql: "select c.nome as obra, f.competencia, f.saida_prevista, f.saida_vencida from marts.fluxo_caixa_mensal f join marts.obra_nome c on c.id = f.centro_custo_id where f.competencia = date_trunc('month', current_date) and f.saida_prevista + f.saida_vencida > 0 order by c.nome",
+    colunas: [
+      { chave: "obra", rotulo: "Obra", formato: "texto" },
+      { chave: "competencia", rotulo: "Mês", formato: "mes" },
+      { chave: "saida_prevista", rotulo: "A vencer no mês", formato: "real" },
+      { chave: "saida_vencida", rotulo: "Venceu no mês e está em aberto", formato: "real" },
+    ],
+    semResultado: "Nenhum título a pagar neste mês nas obras liberadas para o seu perfil.",
+  },
+  {
+    id: "a-pagar-vencido-obras",
+    pergunta: "Quanto cada obra tem a pagar em aberto e quanto disso já venceu?",
+    sql: "select obra, titulos_abertos, a_pagar_aberto, a_pagar_vencido from marts.conferencia_financeiro where a_pagar_aberto > 0 order by a_pagar_vencido desc, obra",
+    colunas: [
+      { chave: "obra", rotulo: "Obra", formato: "texto" },
+      { chave: "titulos_abertos", rotulo: "Títulos em aberto", formato: "inteiro" },
+      { chave: "a_pagar_aberto", rotulo: "A pagar em aberto", formato: "real" },
+      { chave: "a_pagar_vencido", rotulo: "Dos quais vencidos", formato: "real" },
+    ],
+    semResultado: "Nenhum título a pagar em aberto nas obras liberadas para o seu perfil.",
+    perfis: perfisConferencia,
+  },
+  {
+    id: "disponiveis-sem-preco",
+    pergunta: "Quantas unidades disponíveis estão sem preço no ERP?",
+    sql: "select obra, unidades_disponiveis, disponiveis_sem_valor from marts.conferencia_financeiro where disponiveis_sem_valor > 0 order by disponiveis_sem_valor desc, obra",
+    colunas: [
+      { chave: "obra", rotulo: "Obra", formato: "texto" },
+      { chave: "unidades_disponiveis", rotulo: "Disponíveis", formato: "inteiro" },
+      { chave: "disponiveis_sem_valor", rotulo: "Sem preço", formato: "inteiro" },
+    ],
+    semResultado: "Todas as unidades disponíveis das obras liberadas para o seu perfil têm preço.",
+    perfis: perfisConferencia,
+  },
 ] as const satisfies readonly PerguntaPronta[];
 
 // Rótulo de cada tipo de marts.alertas_obra na pergunta "obras-pedem-atencao". Tem de ser igual ao case do sql dela.
@@ -346,13 +393,24 @@ export const rotulosAlerta: Record<TipoAlerta, string> = {
 type PerguntaDoCatalogo = (typeof perguntasProntas)[number];
 export type IdPerguntaPronta = PerguntaDoCatalogo["id"];
 
-// perfil é o valor cru de app.perfil_atual; sem perfil lido ficam só as perguntas sem restrição.
-export function perguntasProntasDoPerfil(perfil: string | null): readonly PerguntaDoCatalogo[] {
+// Finalidades de app.tenant com os dados fictícios da demo, onde as perguntas com nome de obra fazem sentido.
+const finalidadesComDemo = new Set(["demo", "teste"]);
+
+// perfil é o valor cru de app.perfil_atual; sem perfil lido ficam só as perguntas sem restrição. finalidade é a
+// de app.tenant; sem finalidade lida o tenant é tratado como cliente e as perguntas da demo somem.
+export function perguntasProntasDoPerfil(perfil: string | null, finalidade: string | null): readonly PerguntaDoCatalogo[] {
+  const baseDemo = finalidade !== null && finalidadesComDemo.has(finalidade);
   return perguntasProntas.filter(
-    (pergunta) => !("perfis" in pergunta) || (perfil !== null && pergunta.perfis.some((permitido) => permitido === perfil)),
+    (pergunta) =>
+      (baseDemo || !("soDemo" in pergunta)) &&
+      (!("perfis" in pergunta) || (perfil !== null && pergunta.perfis.some((permitido) => permitido === perfil))),
   );
 }
 
-export function buscarPerguntaPronta(id: string | undefined, perfil: string | null): PerguntaDoCatalogo | undefined {
-  return perguntasProntasDoPerfil(perfil).find((pergunta) => pergunta.id === id);
+export function buscarPerguntaPronta(
+  id: string | undefined,
+  perfil: string | null,
+  finalidade: string | null,
+): PerguntaDoCatalogo | undefined {
+  return perguntasProntasDoPerfil(perfil, finalidade).find((pergunta) => pergunta.id === id);
 }

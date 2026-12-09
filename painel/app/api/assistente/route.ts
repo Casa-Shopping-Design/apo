@@ -5,9 +5,18 @@ import {
   type LinhaConsulta,
   type UsoModelo,
 } from "@/lib/assistente/executar";
-import { criarClienteModelo, gerarSql, type ClienteModelo, type SqlGerado } from "@/lib/assistente/gerar-sql";
+import {
+  classificarErro,
+  criarClienteModelo,
+  falhaSemCusto,
+  gerarSql,
+  prazoChamadaModeloMs,
+  statusDoErro,
+  type ClienteModelo,
+  type SqlGerado,
+} from "@/lib/assistente/gerar-sql";
 import { reservarPergunta } from "@/lib/assistente/limite";
-import { lerChaveAssinatura } from "@/lib/chave-assinatura";
+import { assinarTexto, lerChaveAssinatura } from "@/lib/chave-assinatura";
 import { montarTabela, redigirResposta } from "@/lib/assistente/responder";
 import { registrar, type CamposLog, type ResultadoLog } from "@/lib/log";
 import { mensagens } from "@/lib/mensagens";
@@ -20,7 +29,29 @@ import { validarSql } from "@/lib/validador-sql";
 const tamanhoMinimo = 3;
 const tamanhoMaximo = 500;
 
+// Pior caso, com o cliente do modelo a 20 s e sem retentativa: entrada (sessão, perfil, sonda da chave e reserva)
+// + primeira geração (20 s) + segunda geração (20 s, só se começar até 24 s) + consulta (8 s, statement_timeout do
+// PostgREST) + redação com o prazo que sobra até 55 s + conclusão. Termina perto de 56 s se a entrada levar até
+// uns 30 s; acima disso a redação é pulada e a resposta sai só com a tabela.
+export const maxDuration = 60;
+const prazoRespostaMs = 55_000;
+const inicioMaximoSegundaGeracaoMs = 24_000;
+const prazoMinimoRedacaoMs = 2_000;
+
+// Texto fixo assinado pelo servidor e conferido pelo banco antes da reserva: a chave da Vercel diferente da
+// gravada no banco aparecia só depois de pagar a geração, como "tente reformular". Não é SQL, então a assinatura
+// dele não serve para executar_consulta.
+const textoSondaChave = "sonda:chave_assinatura";
+
+const usoZerado: UsoModelo = { tokensEntrada: 0, tokensSaida: 0, custoEstimado: 0 };
+
 type CamposBase = Pick<CamposLog, "id_requisicao" | "rota" | "user_id" | "tenant_id">;
+
+// Classe fixa e status da API, nunca a mensagem: a mensagem do SDK pode repetir trecho da requisição.
+function camposErroModelo(erro: unknown): Partial<CamposLog> {
+  const status = statusDoErro(erro);
+  return { tipo_erro: classificarErro(erro), ...(status === null ? {} : { codigo_erro: String(status) }) };
+}
 
 function somar(a: UsoModelo, b: UsoModelo): UsoModelo {
   return {
@@ -55,18 +86,27 @@ async function lerPergunta(request: Request): Promise<string | null> {
   }
 }
 
-// Até duas gerações: a segunda recebe o motivo da recusa. O validador é o mesmo que o executor usa, com o
-// mesmo perfil.
-async function gerarSqlValido(cliente: ClienteModelo, pergunta: string, perfil: string | null) {
-  const primeira: SqlGerado = await gerarSql(cliente, pergunta, perfil);
-  if (!primeira.ok) return { geracao: primeira, valido: false, uso: primeira.uso };
+// Até duas gerações: a segunda recebe o código da recusa e só começa se ainda couber no prazo. O validador é o
+// mesmo que o executor usa, com o mesmo perfil. O uso de cada chamada entra em medido assim que ela volta, para
+// a falha da chamada seguinte ainda fechar a reserva com o que foi gasto.
+async function gerarSqlValido(
+  cliente: ClienteModelo,
+  pergunta: string,
+  perfil: string | null,
+  medido: { uso: UsoModelo },
+  segundaCabe: () => boolean,
+): Promise<{ geracao: SqlGerado; valido: boolean }> {
+  const primeira = await gerarSql(cliente, pergunta, perfil);
+  medido.uso = somar(medido.uso, primeira.uso);
+  if (!primeira.ok) return { geracao: primeira, valido: false };
   const validacao = validarSql(primeira.sql, perfil);
-  if (validacao.ok) return { geracao: primeira, valido: true, uso: primeira.uso };
+  if (validacao.ok) return { geracao: primeira, valido: true };
+  if (!segundaCabe()) return { geracao: primeira, valido: false };
 
   const segunda = await gerarSql(cliente, pergunta, perfil, validacao.motivo);
-  const uso = somar(primeira.uso, segunda.uso);
-  if (!segunda.ok) return { geracao: primeira, valido: false, uso };
-  return { geracao: segunda, valido: validarSql(segunda.sql, perfil).ok, uso };
+  medido.uso = somar(medido.uso, segunda.uso);
+  if (!segunda.ok) return { geracao: segunda.parada ? segunda : primeira, valido: false };
+  return { geracao: segunda, valido: validarSql(segunda.sql, perfil).ok };
 }
 
 function responderErro(status: number, erro: string, idRequisicao: string): Response {
@@ -173,13 +213,27 @@ async function responderPergunta(
 
   // Sem a chave de assinatura nada executa nem grava, e sem chave do modelo nada é gerado: conferir
   // antes da reserva evita abrir registro que ninguém vai fechar.
-  if (!lerChaveAssinatura()) {
+  const chave = lerChaveAssinatura();
+  if (!chave) {
     anotar("indisponivel", { motivo: "sem_chave_assinatura" }, "error");
     return responderErro(503, mensagens.assistente.indisponivel, idRequisicao);
   }
   const cliente = criarClienteModelo();
   if (!cliente) {
     anotar("indisponivel", { motivo: "sem_chave_modelo" }, "error");
+    return responderErro(503, mensagens.assistente.indisponivel, idRequisicao);
+  }
+
+  const sonda = await supabase.schema("app").rpc("assinatura_consulta_valida", {
+    p_sql: textoSondaChave,
+    p_assinatura: assinarTexto(chave, textoSondaChave),
+  });
+  if (sonda.error) {
+    anotar("indisponivel", { motivo: "sonda_chave", codigo_erro: sonda.error.code }, "error");
+    return responderErro(503, mensagens.assistente.indisponivel, idRequisicao);
+  }
+  if (sonda.data !== true) {
+    anotar("indisponivel", { motivo: "chave_assinatura_diferente" }, "error");
     return responderErro(503, mensagens.assistente.indisponivel, idRequisicao);
   }
 
@@ -197,24 +251,47 @@ async function responderPergunta(
     return responderErro(503, mensagens.assistente.indisponivel, idRequisicao);
   }
 
+  const medido = { uso: usoZerado };
+  const decorrido = () => performance.now() - inicio;
   try {
-    const { geracao, valido, uso } = await gerarSqlValido(cliente, pergunta, perfil);
+    const { geracao, valido } = await gerarSqlValido(
+      cliente,
+      pergunta,
+      perfil,
+      medido,
+      () => decorrido() <= inicioMaximoSegundaGeracaoMs,
+    );
+    if (!geracao.ok && geracao.parada) {
+      // refusal ou max_tokens: o modelo não terminou, e dizer "fora do catálogo" esconderia a causa.
+      anotar("indisponivel", { motivo: `parada_${geracao.parada}` }, "error");
+      await concluirPergunta(
+        supabase,
+        { idPergunta, sqlGerado: "", resultado: "erro", linhas: null, duracaoMs: null, uso: medido.uso },
+        campos,
+      );
+      return responderErro(503, mensagens.assistente.indisponivel, idRequisicao);
+    }
     if (!geracao.ok) {
-      await executarConsultaValidada("", idRequisicao, idPergunta, perfil, uso);
+      await executarConsultaValidada("", idRequisicao, idPergunta, perfil, medido.uso);
       anotar("fora_do_catalogo");
       return responderErro(422, mensagens.assistente.foraDoCatalogo, idRequisicao);
     }
 
     let texto: string = mensagens.assistente.respostaSoTabela;
-    // A redação roda antes da conclusão do registro para ele levar o custo das duas chamadas.
-    const complementar = async (linhas: LinhaConsulta[]) => {
+    // A redação roda antes da conclusão do registro para ele levar o custo das duas chamadas. Sem prazo para
+    // ela, a resposta sai só com a tabela; falha que pode ter gasto devolve nulo e a conclusão vai no teto.
+    const complementar = async (linhas: LinhaConsulta[]): Promise<UsoModelo | null> => {
+      const restante = prazoRespostaMs - decorrido();
+      if (restante < prazoMinimoRedacaoMs) return usoZerado;
       try {
-        const redigida = await redigirResposta(cliente, pergunta, linhas, geracao.formatos);
+        const redigida = await redigirResposta(cliente, pergunta, linhas, geracao.formatos, {
+          timeout: Math.min(prazoChamadaModeloMs, Math.floor(restante)),
+        });
         texto = redigida.texto;
         return redigida.uso;
-      } catch {
-        anotar("erro_redacao", {}, "warn");
-        return { tokensEntrada: 0, tokensSaida: 0, custoEstimado: 0 };
+      } catch (erro) {
+        anotar("erro_redacao", camposErroModelo(erro), "warn");
+        return falhaSemCusto(erro) ? usoZerado : null;
       }
     };
 
@@ -223,13 +300,17 @@ async function responderPergunta(
       idRequisicao,
       idPergunta,
       perfil,
-      uso,
+      medido.uso,
       valido ? complementar : undefined,
     );
     if (!execucao.ok) {
       if (execucao.falha === "recusada") {
         anotar("recusada");
         return responderErro(422, mensagens.assistente.consultaInsegura, idRequisicao);
+      }
+      if (execucao.falha === "resultado_grande") {
+        anotar("erro", { motivo: "resultado_grande" }, "warn");
+        return responderErro(422, mensagens.assistente.resultadoGrande, idRequisicao);
       }
       if (execucao.falha === "sem_usuario") {
         anotar("negado", { motivo: "sem_usuario" });
@@ -259,11 +340,20 @@ async function responderPergunta(
       { headers: { "cache-control": "no-store" } },
     );
   } catch (erro) {
-    anotar("erro", { tipo_erro: erro instanceof Error ? erro.name : "desconhecido" }, "error");
-    // A reserva não fica aberta: fecha como erro, sem SQL, para o registro dizer que a pergunta falhou.
+    anotar("erro", { motivo: "excecao", ...camposErroModelo(erro) }, "error");
+    // A reserva não fica aberta: fecha como erro, sem SQL, com o uso medido até aqui. Recusa 4xx da API não
+    // gastou nada e fecha só com o medido, que pode ser zero; tempo esgotado, rede e 5xx ficam no teto.
     await concluirPergunta(
       supabase,
-      { idPergunta, sqlGerado: "", resultado: "erro", linhas: null, duracaoMs: null, uso: undefined },
+      {
+        idPergunta,
+        sqlGerado: "",
+        resultado: "erro",
+        linhas: null,
+        duracaoMs: null,
+        uso: medido.uso,
+        custoNoTeto: !falhaSemCusto(erro),
+      },
       campos,
     );
     return responderErro(503, mensagens.assistente.indisponivel, idRequisicao);

@@ -224,6 +224,10 @@ def _montar_arvore(caminhos):
     return arvore
 
 
+# Cópia da lista de títulos guardada no começo do ciclo (carregar_origem.LISTA_CICLO). O staging não lê este
+# endpoint, e a cópia sai de raw na transação que fecha o ciclo.
+CAMPOS_PERMITIDOS["bills/lista-ciclo"] = CAMPOS_PERMITIDOS["bills"]
+
 ARVORES = {endpoint: _montar_arvore(caminhos) for endpoint, caminhos in CAMPOS_PERMITIDOS.items()}
 
 

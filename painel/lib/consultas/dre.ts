@@ -20,6 +20,7 @@ import {
   type VersaoEstudo,
 } from "@/lib/dre";
 import { hojeEmBrasilia } from "@/lib/estudo-digitado";
+import { ErroPagina, lerEmPaginas } from "@/lib/paginar";
 import {
   inicioJanela,
   lerLinhaTendenciaObra,
@@ -163,16 +164,33 @@ export async function listarTendenciaMensal(centroCustoId: string): Promise<Pont
   return recortarSerie((data as Record<string, unknown>[]).map(lerPontoTendencia));
 }
 
-// Uma consulta para todas as obras da lista; o RLS filtra tenant e obra, e a janela corta o histórico antigo.
+// Até 400 obras com a janela cheia; acima disso a tela mostra erro em vez de miniatura faltando.
+const tetoLinhasTendencia = 10_000;
+
+// Obras vezes meses da janela passa das 1000 linhas da API com 42 obras; lê em páginas, a primeira com o count
+// exato. O RLS filtra tenant e obra e a janela corta o histórico antigo.
 export async function listarTendenciaCarteira(): Promise<LinhaTendenciaObra[]> {
   const supabase = await criarClienteServidor();
-  const { data, error } = await supabase
-    .schema("marts")
-    .from("tendencia_resultado_mensal")
-    .select("centro_custo_id, competencia, margem_operacional_viabilidade, margem_operacional_tendencia")
-    .gte("competencia", inicioJanela())
-    .order("centro_custo_id")
-    .order("competencia");
-  if (error) throw new ErroConsulta(error.code);
-  return (data as Record<string, unknown>[]).map(lerLinhaTendenciaObra);
+  const inicio = inicioJanela();
+  try {
+    const { linhas, total } = await lerEmPaginas<Record<string, unknown>>(
+      (de, ate, contar) =>
+        supabase
+          .schema("marts")
+          .from("tendencia_resultado_mensal")
+          .select(
+            "centro_custo_id, competencia, margem_operacional_viabilidade, margem_operacional_tendencia",
+            contar ? { count: "exact" } : undefined,
+          )
+          .gte("competencia", inicio)
+          .order("centro_custo_id")
+          .order("competencia")
+          .range(de, ate),
+      tetoLinhasTendencia,
+    );
+    if (linhas.length < total) throw new ErroPagina("acima_do_teto");
+    return linhas.map(lerLinhaTendenciaObra);
+  } catch (erro) {
+    throw new ErroConsulta(erro instanceof ErroPagina ? erro.codigo : undefined);
+  }
 }

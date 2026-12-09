@@ -6,6 +6,7 @@ import { ExplicacaoIndicador } from "@/componentes/ExplicacaoIndicador";
 import type { PosicaoObra } from "@/lib/consultas/posicao";
 import type { ChaveExplicacao } from "@/lib/explicacoes";
 import { formatarReal } from "@/lib/formatar";
+import { colunaDoOrcamento, temOrcamento, textoSemOrcamento } from "@/lib/orcamento";
 
 type ColunaValor = Extract<keyof PosicaoObra, ChaveExplicacao>;
 type ColunaOrdem = ColunaValor | "obra";
@@ -38,13 +39,24 @@ const rotulosOrdem: Record<ColunaOrdem, string> = {
   ...Object.fromEntries(colunas.map((coluna) => [coluna.chave, coluna.rotulo])),
 } as Record<ColunaOrdem, string>;
 
+function semValorNaColuna(obra: PosicaoObra, coluna: ColunaOrdem): boolean {
+  return colunaDoOrcamento(coluna) && !temOrcamento(obra.custo_orcado);
+}
+
+// Obra sem orçamento vai para o fim nas colunas de orçamento, nos dois sentidos: não tem número para comparar.
 function ordenar(obras: PosicaoObra[], coluna: ColunaOrdem, direcao: Direcao): PosicaoObra[] {
   const sinal = direcao === "asc" ? 1 : -1;
-  return [...obras].sort((a, b) =>
-    coluna === "obra"
-      ? sinal * a.obra.localeCompare(b.obra, "pt-BR")
-      : sinal * (Number(a[coluna]) - Number(b[coluna])),
-  );
+  return [...obras].sort((a, b) => {
+    if (coluna === "obra") return sinal * a.obra.localeCompare(b.obra, "pt-BR");
+    const vazioA = semValorNaColuna(a, coluna);
+    const vazioB = semValorNaColuna(b, coluna);
+    if (vazioA !== vazioB) return vazioA ? 1 : -1;
+    return sinal * (Number(a[coluna]) - Number(b[coluna]));
+  });
+}
+
+function valorCelula(obra: PosicaoObra, coluna: ColunaValor): string {
+  return semValorNaColuna(obra, coluna) ? textoSemOrcamento : formatarReal(Number(obra[coluna]));
 }
 
 function LinkObra({ obra }: { obra: PosicaoObra }) {
@@ -129,7 +141,7 @@ export function TabelaObras({ obras }: { obras: PosicaoObra[] }) {
                 </th>
                 {colunas.map((item) => (
                   <td key={item.chave} className="px-4 py-3 text-right whitespace-nowrap">
-                    {formatarReal(Number(obra[item.chave]))}
+                    {valorCelula(obra, item.chave)}
                   </td>
                 ))}
               </tr>
@@ -173,7 +185,7 @@ export function TabelaObras({ obras }: { obras: PosicaoObra[] }) {
                 {colunas.map((item) => (
                   <div key={item.chave} className="flex flex-wrap justify-between gap-x-3">
                     <dt className="text-suave">{item.rotulo}</dt>
-                    <dd className="font-medium tabular-nums">{formatarReal(Number(obra[item.chave]))}</dd>
+                    <dd className="font-medium tabular-nums">{valorCelula(obra, item.chave)}</dd>
                   </div>
                 ))}
               </dl>

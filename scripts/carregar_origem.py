@@ -6,7 +6,9 @@ passa pela lista de campos permitidos antes de virar hash e payload, então dado
 ao banco. No fim recarrega o staging do tenant.
 
 Títulos a pagar, parcelas a receber e balancete gravam em fatias. Quando a cota acaba, o que foi lido fica em
-raw, a execução seguinte lê só o que falta e a marca só avança no fim do ciclo (ADR 0025).
+raw, a execução seguinte lê só o que falta e a marca só avança no fim do ciclo (ADR 0025). No fim de cada execução
+app.carga_pendencia (0073) fica com as tarefas que não terminaram; a agenda (0077) cria o pedido do dia seguinte
+enquanto houver pendência, e o pedido que parou só na cota fecha como concluído, com saída 0.
 
 Antes do plano, os IDs avisados pelo webhook (app.evento_origem) são reconsultados na API e os
 eventos saem da fila na mesma transação que grava o que veio. Fila vazia não muda nada.
@@ -34,8 +36,9 @@ import sys
 import urllib.parse
 from collections import Counter
 from dataclasses import dataclass, field, replace
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -61,10 +64,28 @@ RAIZ = Path(__file__).resolve().parent.parent
 TAMANHO_LOTE = 1000
 TITULOS_POR_CHAMADA = 100
 DATA_MINIMA = "2000-01-01"
-# Uma transação a cada tantos títulos: a queda no meio perde no máximo uma fatia, cerca de 2 minutos de chamadas
-# no limite de 200 por minuto.
-TITULOS_POR_FATIA = 200
+# Uma transação a cada tantos títulos: a queda no meio perde no máximo uma fatia, cerca de 100 chamadas de cota.
+TITULOS_POR_FATIA = 50
 RATEIO_OBRA = "bills/buildings-cost"
+# A cota do ERP e a agenda contam o dia de São Paulo; o runner do Actions roda em UTC.
+FUSO_ORIGEM = ZoneInfo("America/Sao_Paulo")
+# A consulta por alteração volta um dia antes da marca: a hora da alteração no ERP não entra na marca, que é data.
+DIAS_SOBREPOSICAO = 1
+# Cópia da lista de títulos do ciclo em raw, que o staging não lê: a execução seguinte do ciclo não paga a lista de
+# novo (24 chamadas para 4.612 títulos). Sai de raw na transação que fecha o ciclo.
+LISTA_CICLO = "bills/lista-ciclo"
+# Com um ciclo longo aberto, cadastro e medição lidos hoje ou ontem não são relidos: a cota vai para o ciclo.
+DIAS_RELEITURA_COM_CICLO = 2
+ESTRATEGIAS_POUPADAS_NO_CICLO = ("cadastro", "medicoes_obra")
+
+
+def hoje_origem(agora=None):
+    """Dia corrente em São Paulo. Às 22:00 de SP o date.today() do runner já é o dia seguinte."""
+    return (agora or datetime.now(timezone.utc)).astimezone(FUSO_ORIGEM).date()
+
+
+def inicio_incremental(marca):
+    return (marca - timedelta(days=DIAS_SOBREPOSICAO)).isoformat()
 
 
 @dataclass(frozen=True)
@@ -101,6 +122,7 @@ CHAVES = {
     "outcome": Chave(("billId", "installmentId")),
     "building-cost-estimation-items": Chave(("id",)),
     "bills": Chave(("id",)),
+    LISTA_CICLO: Chave(("id",)),
     "bills/installments": Chave(("billId",), grupo=True),
     "bills/buildings-cost": Chave(("billId",), grupo=True),
     "accounts-statements": Chave(("id",)),
@@ -181,11 +203,14 @@ class Contexto:
     retomadas: dict = field(default_factory=dict)
     sondagens: dict = field(default_factory=dict)
     titulos_sem_rateio: set = field(default_factory=set)
+    lista_ciclo: dict = field(default_factory=dict)
+    hashes_titulos: dict = field(default_factory=dict)
+    titulos_com_parcelas: set = field(default_factory=set)
     andamento: dict = field(default_factory=dict)
     avisos: list = field(default_factory=list)
 
-    def inicio_janela(self):
-        return (self.hoje - timedelta(days=self.janela_dias)).isoformat()
+    def inicio_janela(self, base=None):
+        return ((base or self.hoje) - timedelta(days=self.janela_dias)).isoformat()
 
     def fim_horizonte(self):
         return (self.hoje + timedelta(days=self.horizonte_dias)).isoformat()
@@ -204,7 +229,7 @@ def cadastro(ctx, tarefa, marca):
 def contratos_alterados(ctx, tarefa, marca):
     alteradas = ctx.compartilhado.setdefault("obras_venda_alterada", set())
     titulos = ctx.compartilhado.setdefault("titulos_receber_alterados", set())
-    parametros = {"modifiedAfter": marca.isoformat()} if marca else {}
+    parametros = {"modifiedAfter": inicio_incremental(marca)} if marca else {}
     for pagina in ctx.cliente.listar(tarefa.recurso, parametros):
         for registro in pagina:
             alteradas.add(registro.get("enterpriseId"))
@@ -255,7 +280,8 @@ def pagar_alterados(ctx, tarefa, marca):
         for registro in bloco:
             yield tarefa.endpoint, registro
     titulos = set()
-    for pagina in ctx.cliente.listar("bills/by-change-date", {"startDate": marca.isoformat(), "endDate": ctx.hoje.isoformat()}):
+    for pagina in ctx.cliente.listar("bills/by-change-date", {"startDate": inicio_incremental(marca),
+                                                              "endDate": ctx.hoje.isoformat()}):
         titulos.update(t["id"] for t in pagina if t.get("id") is not None)
     ordenados = sorted(titulos)
     for inicio in range(0, len(ordenados), TITULOS_POR_CHAMADA):
@@ -306,12 +332,39 @@ def _ler_titulo(ctx, id_titulo, rateio):
     return registros
 
 
-# O(p + t x s) chamadas: p páginas da lista, t títulos que faltam no ciclo, s sub-recursos pedidos (1 ou 2). Memória O(T).
+def _listar_titulos(ctx, marca, inicio_ciclo):
+    """A janela da primeira carga conta do dia em que o ciclo começou: contada do hoje de cada execução, ela
+    deslizaria e o título da borda, já lido, ficaria sem cabeçalho no fim do ciclo."""
+    if marca:
+        recurso, parametros = "bills/by-change-date", {"startDate": inicio_incremental(marca),
+                                                       "endDate": ctx.hoje.isoformat()}
+    else:
+        recurso, parametros = "bills", {"startDate": ctx.inicio_janela(inicio_ciclo), "endDate": ctx.hoje.isoformat()}
+    titulos = {}
+    for pagina in ctx.cliente.listar(recurso, parametros):
+        for titulo in pagina:
+            for id_titulo in _inteiros(titulo.get("id"))[:1]:
+                titulos[id_titulo] = titulo
+    return titulos
+
+
+# O(n) nos títulos da lista, com o hash de cada cabeçalho; os hashes de raw vêm de uma consulta só (executar).
+def titulos_sem_mudanca(ctx, titulos, ids):
+    """Título cujo cabeçalho é igual ao de raw e que já tem parcelas lá não precisa de detalhe. Sem changedDate
+    no cabeçalho o hash não mostra alteração de parcela, e o título é lido."""
+    return {id_titulo for id_titulo in ids
+            if id_titulo in ctx.titulos_com_parcelas and titulos[id_titulo].get("changedDate")
+            and ctx.hashes_titulos.get(str(id_titulo)) == hash_registro(filtrar("bills", titulos[id_titulo]))}
+
+
+# O(p + t x s) chamadas: p páginas da lista (zero quando o ciclo já guardou a lista), t títulos que faltam no ciclo e
+# s sub-recursos pedidos (1 ou 2). Memória O(T).
 def titulos_rest(ctx, tarefa, marca):
     """Títulos a pagar com parcelas e rateio de obra, um título por vez (o caminho só REST não tem lote).
 
-    A lista vem inteira e é percorrida em ordem crescente de código, a partir do último título gravado no
-    ciclo. Cada título só entra no fluxo depois de lido por inteiro (em_fatias).
+    A lista é lida uma vez por ciclo: a primeira execução a guarda em raw (LISTA_CICLO) junto com a primeira
+    fatia, e as seguintes leem de lá. É percorrida em ordem crescente de código, a partir do último título gravado
+    no ciclo. Cada título só entra no fluxo depois de lido por inteiro (em_fatias).
 
     Na primeira carga o cabeçalho de cada título só é gravado no fim, com a marca. O staging monta o a pagar
     a partir do cabeçalho, e com parte dos títulos mostraria um total menor que o do ERP.
@@ -319,21 +372,20 @@ def titulos_rest(ctx, tarefa, marca):
     retomada = ctx.retomadas.get(tarefa.endpoint)
     inicio_ciclo = retomada.iniciada_em if retomada else ctx.hoje
     cursor = retomada.ultimo_id if retomada else 0
-    if marca:
-        recurso, parametros = "bills/by-change-date", {"startDate": marca.isoformat(), "endDate": ctx.hoje.isoformat()}
-    else:
-        recurso, parametros = "bills", {"startDate": ctx.inicio_janela(), "endDate": ctx.hoje.isoformat()}
-    titulos = {}
-    for pagina in ctx.cliente.listar(recurso, parametros):
-        for titulo in pagina:
-            for id_titulo in _inteiros(titulo.get("id"))[:1]:
-                titulos[id_titulo] = titulo
+    guardada = bool(retomada and ctx.lista_ciclo)
+    titulos = dict(ctx.lista_ciclo) if guardada else _listar_titulos(ctx, marca, inicio_ciclo)
     rateio = ctx.sondagens.setdefault(RATEIO_OBRA, SondagemSubRecurso(None, ctx.hoje))
     pendentes = sorted(id_titulo for id_titulo in titulos if id_titulo > cursor)
+    if marca:
+        sem_mudanca = titulos_sem_mudanca(ctx, titulos, pendentes)
+        pendentes = [id_titulo for id_titulo in pendentes if id_titulo not in sem_mudanca]
     # Título já em raw sem grupo de rateio foi lido com o sub-recurso suspenso; com ele de volta, falta só o rateio.
     so_rateio = sorted(ctx.titulos_sem_rateio - set(pendentes)) if marca else []
     andamento = ctx.andamento[tarefa.endpoint] = {"lidos": len(titulos) - len(pendentes), "total": len(titulos),
                                                   "unidade": "títulos"}
+    if pendentes and not guardada:
+        for id_titulo in sorted(titulos):
+            yield LISTA_CICLO, titulos[id_titulo]
 
     def trabalho():
         yield from ((id_titulo, True) for id_titulo in pendentes)
@@ -356,6 +408,7 @@ def titulos_rest(ctx, tarefa, marca):
     if not marca:
         for id_titulo in sorted(titulos):
             yield "bills", titulos[id_titulo]
+    yield ESVAZIAR, LISTA_CICLO
 
 
 DIAS_RODIZIO_RECEBER = 7
@@ -708,6 +761,11 @@ ESTRATEGIAS = {
     "balancete_acumulado": balancete_acumulado,
 }
 
+# Vai no lugar do endpoint no fluxo da estratégia, com o endpoint a esvaziar no lugar do registro: tudo o que o
+# tenant tem nele sai de raw na transação do lote.
+ESVAZIAR = object()
+
+
 def hash_registro(payload):
     return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
@@ -748,6 +806,7 @@ class LoteTarefa:
         self.lidos = Counter()
         self.parcial = False
         self.retomada = None
+        self.esvaziar = set()
 
     # O(n) em registros; memória O(n) só das chaves e hashes, não dos payloads.
     def registros(self):
@@ -755,6 +814,9 @@ class LoteTarefa:
             if endpoint is FIM_DE_FATIA:
                 self.parcial, self.retomada = True, bruto
                 return
+            if endpoint is ESVAZIAR:
+                self.esvaziar.add(bruto)
+                continue
             payload = filtrar(endpoint, bruto)
             hash_atual = hash_registro(payload)
             chave = chave_origem(endpoint, payload)
@@ -865,6 +927,41 @@ class RepositorioBanco:
             )
             return {codigo for (codigo,) in cur.fetchall()}
 
+    def ler_lista_ciclo(self, tenant):
+        """Lista de títulos guardada pelo ciclo aberto, pelo índice (tenant_id, endpoint). O(T) em títulos."""
+        with self.conexao.cursor() as cur:
+            cur.execute("select chave_origem, payload from raw.registro where tenant_id = %s and endpoint = %s "
+                        "and chave_origem ~ '^\\d{1,9}$'", (tenant, LISTA_CICLO))
+            return {int(chave): payload for chave, payload in cur.fetchall()}
+
+    def ler_titulos_em_raw(self, tenant):
+        """Hash do cabeçalho de cada título a pagar em raw e quais têm grupo de parcelas. Uma consulta; o
+        exists cai no índice (tenant_id, endpoint, chave_origem). O(T) em títulos."""
+        with self.conexao.cursor() as cur:
+            cur.execute(
+                "select r.chave_origem, r.hash_registro, exists (select 1 from raw.registro p "
+                "where p.tenant_id = r.tenant_id and p.endpoint = 'bills/installments' "
+                "and p.chave_origem = r.chave_origem) "
+                "from raw.registro r where r.tenant_id = %s and r.endpoint = 'bills' and r.chave_origem is not null",
+                (tenant,),
+            )
+            linhas = cur.fetchall()
+        return ({chave: hash_atual for chave, hash_atual, _ in linhas},
+                {int(chave) for chave, _, com_parcelas in linhas if com_parcelas and chave.isdigit()})
+
+    def gravar_pendencias(self, tenant, pendencias):
+        """Troca as linhas do tenant em app.carga_pendencia (0073) pelas desta execução, numa transação: rodar de
+        novo regrava o mesmo estado, e a execução que conclui tudo deixa o tenant sem linha."""
+        with self.conexao.transaction(), self.conexao.cursor() as cur:
+            cur.execute("delete from app.carga_pendencia where tenant_id = %s", (tenant,))
+            if pendencias:
+                endpoints, lidos, totais = map(list, zip(*pendencias))
+                cur.execute(
+                    "insert into app.carga_pendencia (tenant_id, endpoint, lidos, total) "
+                    "select %s, e, l, t from unnest(%s::text[], %s::integer[], %s::integer[]) as p(e, l, t)",
+                    (tenant, endpoints, lidos, totais),
+                )
+
     def gravar_sub_recurso(self, tenant, sub_recurso, estado):
         with self.conexao.transaction(), self.conexao.cursor() as cur:
             cur.execute(
@@ -934,6 +1031,10 @@ class RepositorioBanco:
                 "and c.hash = r.hash_registro) returning r.endpoint",
                 (tenant, endpoint),
             )
+            substituidos.update(linha[0] for linha in cur.fetchall())
+        for endpoint in sorted(lote.esvaziar):
+            cur.execute("delete from raw.registro where tenant_id = %s and endpoint = %s returning endpoint",
+                        (tenant, endpoint))
             substituidos.update(linha[0] for linha in cur.fetchall())
         return novos, substituidos
 
@@ -1079,6 +1180,7 @@ class Relatorio:
     obras: dict = field(default_factory=dict)
     andamento: list = field(default_factory=list)
     avisos: list = field(default_factory=list)
+    pendencias: list = field(default_factory=list)
 
     def texto(self):
         saida = [f"caminho: {self.caminho}"]
@@ -1395,14 +1497,19 @@ def motivo_falha(erro):
     return str(erro)
 
 
-def releitura_adiada(tarefa, marca, hoje, avisados):
-    """Tarefa com intervalo lida há menos dias que ele fica para outra noite, sem mexer na marca. Aviso do webhook
-    para o que ela carrega faz a releitura sair na hora."""
-    if not tarefa.intervalo_dias or marca is None:
+def releitura_adiada(tarefa, marca, hoje, avisados, ciclo_aberto=False):
+    """Tarefa com intervalo lida há menos dias que ele fica para outra noite, sem mexer na marca. Com ciclo longo
+    aberto, cadastro e medição do plano comum lidos hoje ou ontem também ficam. Aviso do webhook para o que a
+    tarefa carrega faz a releitura sair na hora."""
+    if marca is None:
         return False
     if tarefa.endpoint in avisados or EVENTO_DA_TAREFA_REST.get(tarefa.endpoint) in avisados:
         return False
-    return (hoje - marca).days < tarefa.intervalo_dias
+    if tarefa.intervalo_dias:
+        return (hoje - marca).days < tarefa.intervalo_dias
+    if ciclo_aberto and tarefa in PLANO_COMUM and tarefa.estrategia in ESTRATEGIAS_POUPADAS_NO_CICLO:
+        return (hoje - marca).days < DIAS_RELEITURA_COM_CICLO
+    return False
 
 
 def _com_evento_equivalente(endpoints):
@@ -1479,6 +1586,30 @@ def gravar_sondagens(ctx, repositorio, tenant, relatorio):
             relatorio.avisos.append(f"{sub_recurso}: {AVISO_VOLTOU}")
 
 
+# O(T) nas tarefas do plano.
+def pendencias_da_execucao(plano, tentadas, concluidas, na_fila, andamento):
+    """Tarefa do plano que foi tentada e não concluiu, ou que ficou na fila, com lidos e total quando a tarefa os
+    conhece. A ordem é a do plano."""
+    restantes = {t.endpoint for t in na_fila}
+    pendentes = []
+    for tarefa in plano:
+        endpoint = tarefa.endpoint
+        if endpoint in concluidas or (endpoint not in tentadas and endpoint not in restantes):
+            continue
+        n = andamento.get(endpoint) or {}
+        pendentes.append((endpoint, n.get("lidos"), n.get("total")))
+    return pendentes
+
+
+def gravar_pendencias(repositorio, tenant, pendencias, relatorio):
+    relatorio.pendencias = pendencias
+    try:
+        repositorio.gravar_pendencias(tenant, pendencias)
+    except Exception as erro:
+        log.error("pendência da carga não gravada: %s", type(erro).__name__)
+        relatorio.falhas.append(("pendencia", type(erro).__name__))
+
+
 def anotar_andamento(ctx, relatorio):
     for endpoint, n in sorted(ctx.andamento.items()):
         if endpoint not in ctx.concluidas:
@@ -1506,6 +1637,16 @@ def executar(cliente, repositorio, tenant, hoje, **opcoes):
     ctx.competencias_fechadas = repositorio.ler_competencias_fechadas(tenant)
     ctx.titulos_receber = repositorio.ler_titulos_receber(tenant)
     ctx.retomadas = repositorio.ler_retomadas(tenant)
+    ciclo_aberto = bool(ctx.retomadas)
+    if "bills" in ctx.retomadas:
+        ctx.lista_ciclo = repositorio.ler_lista_ciclo(tenant)
+        # Andamento do ciclo antes da tarefa rodar: a cota que acaba antes dela não apaga o "458 de 4.612" da pendência.
+        if ctx.lista_ciclo:
+            cursor = ctx.retomadas["bills"].ultimo_id
+            ctx.andamento["bills"] = {"lidos": sum(1 for i in ctx.lista_ciclo if i <= cursor),
+                                      "total": len(ctx.lista_ciclo), "unidade": "títulos"}
+    if marcas.get("bills") is not None:
+        ctx.hashes_titulos, ctx.titulos_com_parcelas = repositorio.ler_titulos_em_raw(tenant)
     ctx.sondagens = {nome: SondagemSubRecurso(estado, hoje)
                      for nome, estado in repositorio.ler_sub_recursos(tenant).items()}
     if ctx.sondagens.get(RATEIO_OBRA) is None or ctx.sondagens[RATEIO_OBRA].deve_pedir():
@@ -1524,12 +1665,19 @@ def executar(cliente, repositorio, tenant, hoje, **opcoes):
     avisados = set(plano_fila.cobertos) if plano_fila else set()
     if plano_fila:
         ctx.compartilhado["titulos_receber_avisados"] = set(plano_fila.titulos_receber)
-    fila = [] if relatorio.cota_esgotada else ordenar_pela_marca(plano, marcas)
+    fila = ordenar_pela_marca(plano, marcas)
+    na_fila = []
+    if relatorio.cota_esgotada:
+        na_fila, fila = fila, []
     tentadas = set()
     bulk_respondeu = False
+
+    def adiada(tarefa):
+        return releitura_adiada(tarefa, marcas.get(tarefa.endpoint), hoje, avisados, ciclo_aberto)
+
     while fila:
         tarefa = fila.pop(0)
-        if releitura_adiada(tarefa, marcas.get(tarefa.endpoint), hoje, avisados):
+        if adiada(tarefa):
             acompanhamento.tarefa_concluida()
             continue
         tentadas.add(tarefa.endpoint)
@@ -1545,6 +1693,7 @@ def executar(cliente, repositorio, tenant, hoje, **opcoes):
             repositorio.gravar_modo(tenant, True)
             relatorio.caminho = "so_rest"
             usar_bulk = False
+            plano = PLANO_SO_REST
             fila = [t for t in ordenar_pela_marca(PLANO_SO_REST, marcas) if t.endpoint not in tentadas]
             continue
         except CotaEsgotada:
@@ -1558,12 +1707,14 @@ def executar(cliente, repositorio, tenant, hoje, **opcoes):
                 log.warning("%s sem carga desde %s por cota diária; confira ORIGEM_COTA_DIARIA e "
                             "ORIGEM_COTA_DIARIA_BULK contra o pacote do cliente",
                             tarefa.endpoint, marca.isoformat() if marca else "a primeira execução")
+            na_fila = fila
             break
         except (ErroOrigem, EndpointSemLista, ValueError) as erro:
             motivo = motivo_falha(erro)
             log.error("%s falhou: %s", tarefa.endpoint, motivo)
             relatorio.falhas.append((tarefa.endpoint, motivo))
             if _sem_obras(tarefa, ctx, relatorio):
+                na_fila = fila
                 break
             continue
         except Exception as erro:
@@ -1571,6 +1722,7 @@ def executar(cliente, repositorio, tenant, hoje, **opcoes):
             log.error("%s falhou no banco: %s", tarefa.endpoint, type(erro).__name__)
             relatorio.falhas.append((tarefa.endpoint, type(erro).__name__))
             if _sem_obras(tarefa, ctx, relatorio):
+                na_fila = fila
                 break
             continue
         finally:
@@ -1583,6 +1735,7 @@ def executar(cliente, repositorio, tenant, hoje, **opcoes):
         if tarefa.endpoint in TAREFAS_QUE_REVELAM_OBRA:
             sincronizar_obras(ctx, repositorio, tenant, relatorio)
             if _sem_obras(tarefa, ctx, relatorio):
+                na_fila = fila
                 break
         if tarefa in PLANO_BULK and tarefa not in PLANO_SO_REST:
             bulk_respondeu = True
@@ -1594,6 +1747,9 @@ def executar(cliente, repositorio, tenant, hoje, **opcoes):
     if fila_eventos is not None:
         marcar_cobertos(fila_eventos, tenant, plano_fila, _com_evento_equivalente(ctx.concluidas),
                         _com_evento_equivalente(tentadas), relatorio)
+    na_fila = [t for t in na_fila if not adiada(t)]
+    gravar_pendencias(repositorio, tenant, pendencias_da_execucao(plano, tentadas, ctx.concluidas, na_fila,
+                                                                   ctx.andamento), relatorio)
     if ctx.concluidas:
         acompanhamento.etapa(ETAPA_STAGING, 0)
         try:
@@ -1605,6 +1761,24 @@ def executar(cliente, repositorio, tenant, hoje, **opcoes):
     gravar_requisicoes()
     relatorio.chamadas = dict(cliente.chamadas)
     return relatorio
+
+
+def parou_so_pela_cota(relatorio):
+    """A cota acabou e nada mais falhou: o ciclo continua no pedido de amanhã, e não é falha do pedido."""
+    return relatorio.cota_esgotada and all(motivo == "cota diária" for _, motivo in relatorio.falhas)
+
+
+def resumo_parcial(relatorio):
+    """Quanto falta, por tarefa que sabe o total, e quantas tarefas ainda nem andaram."""
+    partes, sem_total = ["carga parcial pela cota diária"], 0
+    for endpoint, lidos, total in relatorio.pendencias:
+        if total is None or lidos is None:
+            sem_total += 1
+        else:
+            partes.append(f"{endpoint}: faltam {total - lidos} de {total}")
+    if sem_total:
+        partes.append(f"mais {sem_total} tarefa(s) por fazer")
+    return "; ".join(partes + ["continua no pedido de amanhã"])[:200]
 
 
 def resumo_do_pedido(relatorio):
@@ -1667,22 +1841,25 @@ def main():
     args = parser.parse_args()
     if not args.tenant or not os.environ.get("DATABASE_URL"):
         sys.exit("Informe TENANT_ID (ou --tenant) e DATABASE_URL no .env")
-    with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as conexao:
-        acompanhamento = AcompanhamentoPedido(conexao, args.pedido) if args.pedido else SemAcompanhamento()
-        registro = RegistroRequisicoes(conexao, args.tenant, args.pedido, ao_anotar=acompanhamento.batimento)
+    # O batimento sai durante as chamadas à API, com a transação da fatia aberta na conexão dos dados. Na mesma
+    # conexão o controlador só o veria no commit, e um batimento que falhasse abortaria a fatia.
+    with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as conexao, \
+            psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as conexao_pedido:
+        acompanhamento = AcompanhamentoPedido(conexao_pedido, args.pedido) if args.pedido else SemAcompanhamento()
+        registro = RegistroRequisicoes(conexao_pedido, args.tenant, args.pedido, ao_anotar=acompanhamento.batimento)
         try:
             credencial = ConfiguracaoOrigem.de_ambiente()
             conferir_conta_do_tenant(conexao, args.tenant, credencial)
             configuracao = configuracao_do_tenant(conexao, args.tenant, os.environ)
         except (SemConfiguracao, ValueError) as erro:
-            # Só a classe: a mensagem de configuração pode citar a variável que falta, nunca o valor.
+            # Só a classe no pedido; a mensagem cita a variável que falta, nunca o valor nem o tenant.
             acompanhamento.concluir(f"carga não começou: {type(erro).__name__}")
             sys.exit(str(erro))
         repositorio = RepositorioComRegistro(conexao)
         limites = cota_restante(configuracao.limites, repositorio.consumo_do_dia(args.tenant))
         cliente = ClienteOrigem(replace(credencial, **limites), anotar=registro.anotar)
         try:
-            relatorio = executar(cliente, repositorio, args.tenant, date.today(), fila_eventos=repositorio,
+            relatorio = executar(cliente, repositorio, args.tenant, hoje_origem(), fila_eventos=repositorio,
                                  acompanhamento=acompanhamento, registro_requisicoes=registro,
                                  **configuracao.opcoes)
         except BaseException as erro:
@@ -1696,13 +1873,16 @@ def main():
             log.error("carga interrompida: %s", type(erro).__name__)
             sys.exit(1)
         repositorio.limpar_eventos_processados(args.tenant, "erp")
-        acompanhamento.concluir(resumo_do_pedido(relatorio))
+        so_cota = parou_so_pela_cota(relatorio)
+        if so_cota:
+            acompanhamento.concluir_parcial(resumo_parcial(relatorio))
+        else:
+            acompanhamento.concluir(resumo_do_pedido(relatorio))
     print(relatorio.texto())
     print(f"requisições registradas: {registro.gravadas}"
           + (f", {registro.descartadas} descartadas" if registro.descartadas else ""))
-    if relatorio.cota_esgotada:
-        sys.exit(2)
-    if relatorio.falhas:
+    # Cota esgotada sozinha não é falha: a agenda cria o pedido de amanhã (0077) e o job não abre issue.
+    if relatorio.falhas and not so_cota:
         sys.exit(1)
 
 

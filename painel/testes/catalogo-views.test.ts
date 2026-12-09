@@ -12,17 +12,19 @@ const viewsNovas: Record<string, string> = {
   "marts.inadimplencia_faixa": "0019_complementos_origem.sql",
   "marts.conferencia_origem": "0019_complementos_origem.sql",
   "marts.estoque_tipologia": "0024_estoque_carteira_simulacao.sql",
-  "marts.estoque_obra": "0024_estoque_carteira_simulacao.sql",
+  "marts.estoque_obra": "0074_unidades_estoque_comparativo.sql",
   "marts.posicao_carteira": "0024_estoque_carteira_simulacao.sql",
-  "marts.alertas_obra": "0024_estoque_carteira_simulacao.sql",
+  "marts.alertas_obra": "0074_unidades_estoque_comparativo.sql",
   "marts.repasse_banco": "0026_repasse_banco_leads_origem.sql",
   "marts.leads_origem": "0026_repasse_banco_leads_origem.sql",
-  "marts.comparativo_obras": "0027_comparativo_obras.sql",
+  "marts.comparativo_obras": "0074_unidades_estoque_comparativo.sql",
   "marts.dre_viabilidade": "0030_dre_viabilidade.sql",
   "marts.dre_resumo_obra": "0030_dre_viabilidade.sql",
   "marts.dre_resumo_carteira": "0031_dre_resumo_carteira.sql",
   "marts.tendencia_resultado_mensal": "0033_posicao_dre_mensal.sql",
   "marts.imposto_obra": "0034_imposto_obra.sql",
+  "marts.conferencia_financeiro": "0073_carga_parcial_conferencia.sql",
+  "marts.conferencia_financeiro_total": "0073_carga_parcial_conferencia.sql",
 };
 
 // Trecho da migration entre o create view e o próximo create ou grant no começo de linha.
@@ -36,7 +38,7 @@ function definicaoView(arquivo: string, nome: string): string {
 }
 
 describe("catálogo das views novas", () => {
-  it("tem as views das migrations 0018, 0019, 0024, 0026, 0027, 0030, 0031, 0033 e 0034", () => {
+  it("tem as views das migrations 0018, 0019, 0024, 0026, 0027, 0030, 0031, 0033, 0034 e 0073", () => {
     const nomes = catalogoViews.map((view) => view.nome);
     for (const nome of Object.keys(viewsNovas)) expect(nomes).toContain(nome);
   });
@@ -73,13 +75,13 @@ describe("catálogo das views novas", () => {
 });
 
 describe("catalogoDoPerfil", () => {
-  it("deixa a conferência com o ERP só para diretor e financeiro", () => {
+  it.each(["marts.conferencia_origem", "marts.conferencia_financeiro", "marts.conferencia_financeiro_total"])("deixa %s só para diretor e financeiro", (nome) => {
     const nomesDe = (perfil: string | null) => catalogoDoPerfil(perfil).map((view) => view.nome);
-    expect(nomesDe("diretor")).toContain("marts.conferencia_origem");
-    expect(nomesDe("financeiro")).toContain("marts.conferencia_origem");
-    expect(nomesDe("gerente_obra")).not.toContain("marts.conferencia_origem");
-    expect(nomesDe("comercial")).not.toContain("marts.conferencia_origem");
-    expect(nomesDe(null)).not.toContain("marts.conferencia_origem");
+    expect(nomesDe("diretor")).toContain(nome);
+    expect(nomesDe("financeiro")).toContain(nome);
+    expect(nomesDe("gerente_obra")).not.toContain(nome);
+    expect(nomesDe("comercial")).not.toContain(nome);
+    expect(nomesDe(null)).not.toContain(nome);
   });
 
   it("deixa a DRE de viabilidade, os resumos dela, a tendência mensal e o imposto para diretor, financeiro e leitura", () => {
@@ -114,9 +116,9 @@ describe("catalogoDoPerfil", () => {
     expect(catalogoDoPerfil("gerente_obra").map((view) => view.nome)).toEqual(
       expect.arrayContaining(["marts.repasse_banco", "marts.leads_origem"]),
     );
-    // Doze views restritas: conferência com o ERP, DRE de viabilidade, os resumos dela por obra e da carteira,
-    // a tendência mensal, a gestão de imposto e as seis da visão por empresa.
-    expect(catalogoDoPerfil(null)).toHaveLength(catalogoViews.length - 12);
+    // Catorze views restritas: as três de conferência com o ERP, DRE de viabilidade, os resumos dela por obra e da
+    // carteira, a tendência mensal, a gestão de imposto e as seis da visão por empresa.
+    expect(catalogoDoPerfil(null)).toHaveLength(catalogoViews.length - 14);
   });
 });
 

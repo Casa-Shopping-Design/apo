@@ -1,6 +1,8 @@
 import { CartaoValor } from "@/componentes/CartaoValor";
 import type { CoberturaOrcamento, EstoqueObra } from "@/lib/consultas/estoque";
-import { formatarData, formatarDecimal, formatarMeses, formatarPercentual, formatarReal } from "@/lib/formatar";
+import { notaEntrega } from "@/lib/entrega";
+import { formatarDecimal, formatarMeses, formatarPercentual, formatarReal } from "@/lib/formatar";
+import { hojeSaoPaulo } from "@/lib/periodo-filtro";
 
 function textoRitmo(estoque: EstoqueObra): string {
   if (estoque.vendas_media_6m === null) return "Sem venda";
@@ -11,12 +13,6 @@ function textoPrazoEstoque(estoque: EstoqueObra): string {
   if (estoque.unidades_estoque === 0) return "Estoque vendido";
   if (estoque.meses_para_vender_estoque === null) return "Sem ritmo para projetar";
   return formatarMeses(estoque.meses_para_vender_estoque);
-}
-
-function notaEntrega(estoque: EstoqueObra): string | undefined {
-  if (!estoque.data_entrega) return undefined;
-  if (estoque.meses_ate_entrega === 0) return `Obra entregue em ${formatarData(estoque.data_entrega)}.`;
-  return `Entrega em ${formatarData(estoque.data_entrega)}, daqui a ${formatarMeses(estoque.meses_ate_entrega ?? 0)}.`;
 }
 
 function textoCobertura(cobertura: CoberturaOrcamento | null): { valor: string; nota?: string } {
@@ -36,10 +32,12 @@ export function ResumoEstoque({
   estoque,
   cobertura,
   estreito = false,
+  hoje = hojeSaoPaulo(new Date()),
 }: {
   estoque: EstoqueObra;
   cobertura: CoberturaOrcamento | null;
   estreito?: boolean;
+  hoje?: string;
 }) {
   const coberturaTexto = textoCobertura(cobertura);
   const colunas = estreito ? "sm:grid-cols-2" : "sm:grid-cols-2 xl:grid-cols-4";
@@ -61,7 +59,7 @@ export function ResumoEstoque({
         rotulo="Tempo para vender o estoque"
         chave="meses_para_vender_estoque"
         valor={textoPrazoEstoque(estoque)}
-        nota={notaEntrega(estoque)}
+        nota={notaEntrega(estoque.data_entrega, estoque.meses_ate_entrega, hoje)}
       />
       <CartaoValor rotulo="Cobertura do orçamento" chave="cobertura_orcamento" valor={coberturaTexto.valor} nota={coberturaTexto.nota} />
     </section>

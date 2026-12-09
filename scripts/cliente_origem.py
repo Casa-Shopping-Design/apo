@@ -6,6 +6,7 @@ até a sondagem real dizer qual o piloto aceita. Nenhum log leva credencial, tok
 """
 
 import base64
+import http.client
 import json
 import logging
 import re
@@ -184,6 +185,7 @@ class ClienteOrigem:
 
     def _requisitar(self, tipo, url, caminho, cabecalhos, corpo=None, metodo="GET", repetir_5xx=True):
         cabecalhos = {"Accept": "application/json", **cabecalhos}
+        ultimo_status = None
         for tentativa in range(self.config.tentativas):
             if self.chamadas[tipo] >= self.tetos[tipo]:
                 raise CotaEsgotada(0, caminho, f"teto de {self.tetos[tipo]} chamadas {tipo} no dia")
@@ -195,11 +197,12 @@ class ClienteOrigem:
                 with urllib.request.urlopen(requisicao, timeout=self.config.timeout_segundos) as resposta:
                     conteudo = resposta.read()
                     self._anotar(tipo, metodo, url, resposta.status, inicio, len(conteudo), tentativa)
-                    return json.loads(conteudo.decode("utf-8") or "null")
+                    status = resposta.status
             except urllib.error.HTTPError as erro:
                 texto = erro.read().decode("utf-8", errors="replace")
                 erro.close()
                 self._anotar(tipo, metodo, url, erro.code, inicio, len(texto), tentativa, "HTTPError")
+                ultimo_status = erro.code
                 if erro.code == 429 or (erro.code >= 500 and repetir_5xx):
                     espera = _espera_retry_after(erro.headers.get("Retry-After"), tentativa)
                     if espera > self.config.espera_maxima_retry_segundos:
@@ -215,12 +218,22 @@ class ClienteOrigem:
                 if erro.code == 404 and _consulta_vazia(tipo, caminho, texto):
                     return None
                 raise ErroOrigem(erro.code, caminho) from None
-            except (urllib.error.URLError, TimeoutError) as erro:
+            # Corpo cortado (IncompleteRead) e conexão derrubada chegam fora do URLError e desfariam a fatia aberta.
+            except (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException) as erro:
                 self._anotar(tipo, metodo, url, 0, inicio, None, tentativa, type(erro).__name__)
+                ultimo_status = None
                 espera = _espera_retry_after(None, tentativa)
                 log.warning("falha de rede em %s (%s), nova tentativa em %.0f s",
                             caminho, type(erro).__name__, espera)
                 self.dormir(espera)
+                continue
+            try:
+                return json.loads(conteudo.decode("utf-8") or "null")
+            except ValueError:
+                # Página HTML do gateway com 200; o corpo fica fora da mensagem, que vai para o log público.
+                raise ErroOrigem(status, caminho, "resposta não é JSON") from None
+        if ultimo_status == 429:
+            raise CotaEsgotada(429, caminho, f"429 em todas as {self.config.tentativas} tentativas")
         raise ErroOrigem(0, caminho, f"sem resposta depois de {self.config.tentativas} tentativas")
 
     def _anotar(self, tipo, metodo, url, status, inicio, tamanho, tentativa, classe_erro=None):
@@ -254,18 +267,23 @@ class ClienteOrigem:
     # O(p) chamadas para p páginas de 200 registros; uma página em memória por vez.
     def listar(self, recurso, parametros=None):
         """Percorre um recurso REST paginado e devolve uma lista de registros por página."""
-        offset = 0
+        offset, total = 0, None
         while True:
             pagina = self._get("rest", recurso, {**(parametros or {}), "limit": TAMANHO_PAGINA, "offset": offset})
             if pagina is None:
-                return
+                break
             registros = pagina.get("results") or []
             if registros:
                 yield registros
-            total = (pagina.get("resultSetMetadata") or {}).get("count")
+            total = (pagina.get("resultSetMetadata") or {}).get("count", total)
             offset += len(registros)
-            if not registros or len(registros) < TAMANHO_PAGINA or (total is not None and offset >= total):
+            if total is not None and offset >= total:
                 return
+            if not registros or len(registros) < TAMANHO_PAGINA:
+                break
+        # Lista que para antes do count não pode passar por completa: a tarefa completa apagaria de raw o que faltou.
+        if total is not None and offset < total:
+            raise ErroOrigem(0, recurso, f"lista parou em {offset} de {total} registros")
 
     def bulk(self, recurso, parametros=None, assincrono=False):
         """Extração em massa. Síncrona devolve tudo de uma vez; assíncrona devolve um chunk por vez."""

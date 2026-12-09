@@ -13,7 +13,8 @@ import { listarAlertas } from "@/lib/consultas/carteira";
 import { buscarCobertura, buscarEstoqueObra, listarEstoqueTipologia, listarVsoObra } from "@/lib/consultas/estoque";
 import { listarFluxoMensal } from "@/lib/consultas/fluxo";
 import { buscarPosicaoObra } from "@/lib/consultas/posicao";
-import { contarUnidadesSemPreco, idObraValido } from "@/lib/consultas/unidades";
+import { contarUnidadesSemValor, idObraValido } from "@/lib/consultas/unidades";
+import { semPendenciaDeValor, type UnidadesSemValor } from "@/lib/unidades-sem-preco";
 import { formatarData } from "@/lib/formatar";
 import { mensagens } from "@/lib/mensagens";
 import { mesCorrente, montarSerieFluxo } from "@/lib/serie-fluxo";
@@ -26,7 +27,7 @@ const classeSecao = "flex flex-col gap-4 secao break-inside-avoid";
 // Oito consultas em paralelo, as mesmas das telas da obra e do estoque; nada é calculado aqui.
 async function carregar(id: string) {
   try {
-    const [posicao, fluxo, alertas, estoque, tipologias, vso, cobertura, semPreco] = await Promise.all([
+    const [posicao, fluxo, alertas, estoque, tipologias, vso, cobertura, semValor] = await Promise.all([
       buscarPosicaoObra(id),
       listarFluxoMensal(id),
       listarAlertas(id).catch(() => null),
@@ -34,9 +35,9 @@ async function carregar(id: string) {
       listarEstoqueTipologia(id),
       listarVsoObra(id),
       buscarCobertura(id),
-      contarUnidadesSemPreco(id).catch(() => ({}) as Record<string, number>),
+      contarUnidadesSemValor(id).catch(() => ({}) as Record<string, UnidadesSemValor>),
     ]);
-    return { posicao, fluxo, alertas, estoque, tipologias, vso, cobertura, semPreco: semPreco[id] ?? 0 };
+    return { posicao, fluxo, alertas, estoque, tipologias, vso, cobertura, semValor: semValor[id] ?? semPendenciaDeValor };
   } catch {
     return null;
   }
@@ -76,7 +77,7 @@ export default async function PaginaRelatorioObra({ params }: PageProps<"/obras/
       </header>
 
       <section aria-label="Resumo da obra" className={classeSecao}>
-        <IndicadorVgv valores={posicao} semPreco={dados.semPreco} />
+        <IndicadorVgv valores={posicao} semValor={dados.semValor} />
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <IndicadoresObra posicao={posicao} />
         </div>

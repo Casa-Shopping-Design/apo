@@ -1,5 +1,5 @@
-import { buscarUltimaCarga } from "@/lib/consultas/carga";
-import { avaliarIdadeCarga, formatarDataHoraCarga } from "@/lib/idade-carga";
+import { buscarUltimaCarga, type UltimaCarga } from "@/lib/consultas/carga";
+import { avaliarEstadoCarga, formatarDataHoraCarga, textoTitulosLidos } from "@/lib/idade-carga";
 import { mensagens } from "@/lib/mensagens";
 
 // Ligado só no projeto da demo, por variável de ambiente pública: o piloto não mostra o aviso.
@@ -16,9 +16,9 @@ function AvisoDemo() {
 
 // Toda tela do painel passa por aqui: número nenhum aparece sem a data da carga que o produziu.
 export async function CarimboCarga() {
-  let ultimaCargaEm: string | null;
+  let ultimaCarga: UltimaCarga | null;
   try {
-    ultimaCargaEm = await buscarUltimaCarga();
+    ultimaCarga = await buscarUltimaCarga();
   } catch {
     return (
       <div className="flex flex-col gap-1">
@@ -30,7 +30,7 @@ export async function CarimboCarga() {
     );
   }
 
-  if (!ultimaCargaEm) {
+  if (!ultimaCarga) {
     return (
       <div className="flex flex-col gap-1">
         <p className="text-sm text-alerta" role="status">
@@ -41,15 +41,23 @@ export async function CarimboCarga() {
     );
   }
 
-  const dataHora = formatarDataHoraCarga(ultimaCargaEm);
-  const atrasada = avaliarIdadeCarga(ultimaCargaEm, new Date()).atrasada;
+  const dataHora = formatarDataHoraCarga(ultimaCarga.concluidaEm);
+  const estado = avaliarEstadoCarga(ultimaCarga.concluidaEm, ultimaCarga.incompleta, new Date());
+  const titulosLidos = textoTitulosLidos(ultimaCarga.titulosLidos, ultimaCarga.titulosTotal);
   return (
     <div className="flex flex-col gap-1">
-      {atrasada ? (
+      {estado === "parcial" && (
+        <p className="text-sm text-alerta" role="status">
+          {mensagens.carga.parcial} {titulosLidos ? `${titulosLidos} ` : ""}
+          {mensagens.carga.parcialDesde} {dataHora}.
+        </p>
+      )}
+      {estado === "atrasada" && (
         <p className="text-sm text-alerta" role="status">
           {mensagens.carga.atrasada} {mensagens.carga.numerosDe} {dataHora}.
         </p>
-      ) : (
+      )}
+      {estado === "em_dia" && (
         <p className="text-sm text-suave">
           {mensagens.carga.carregadaEm} {dataHora}
         </p>

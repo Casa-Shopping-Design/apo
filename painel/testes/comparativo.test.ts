@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lerComparativo, linhaComValor, pioresValores, type LinhaComparativo } from "../lib/comparativo";
+import { detalheSemOrcamento, lerComparativo, linhaComValor, pioresValores, type LinhaComparativo } from "../lib/comparativo";
 
 function obra(id: string, parcial: Partial<LinhaComparativo> = {}): LinhaComparativo {
   return {
@@ -22,6 +22,7 @@ function obra(id: string, parcial: Partial<LinhaComparativo> = {}): LinhaCompara
     pct_financeiro: 0.5,
     diferenca_financeiro_fisico: 0,
     alertas: 0,
+    custo_orcado: 800,
     ...parcial,
   };
 }
@@ -58,6 +59,31 @@ describe("pior valor de cada coluna", () => {
     expect(piores.vso_12m.size).toBe(0);
   });
 
+  it("deixa obra sem orçamento fora do resultado e da margem, sem tirar das outras colunas", () => {
+    const piores = pioresValores([
+      obra("sem", { custo_orcado: 0, resultado_projetado: 900, margem_projetada: 0.9, exposicao_maxima: 50 }),
+      obra("a", { resultado_projetado: 300, margem_projetada: 0.3, exposicao_maxima: 400 }),
+      obra("b", { resultado_projetado: 100, margem_projetada: 0.1, exposicao_maxima: 200 }),
+    ]);
+    expect([...piores.resultado_projetado]).toEqual(["b"]);
+    expect([...piores.margem_projetada]).toEqual(["b"]);
+    expect([...piores.exposicao_maxima]).toEqual(["a"]);
+  });
+
+  it("com só uma obra orçada, resultado e margem não marcam ninguém", () => {
+    const piores = pioresValores([
+      obra("sem", { custo_orcado: 0, resultado_projetado: 900, margem_projetada: 0.9 }),
+      obra("a", { resultado_projetado: 100, margem_projetada: 0.1 }),
+    ]);
+    expect(piores.resultado_projetado.size).toBe(0);
+    expect(piores.margem_projetada.size).toBe(0);
+  });
+
+  it("explica o resultado da obra sem orçamento", () => {
+    expect(detalheSemOrcamento(obra("sem", { custo_orcado: 0 }))).toBe("sem orçamento: só o custo lançado");
+    expect(detalheSemOrcamento(obra("a"))).toBeNull();
+  });
+
   it("não marca o VGV, que mede tamanho e não desempenho", () => {
     const piores = pioresValores([obra("a", { vgv_total: 10 }), obra("b", { vgv_total: 99 })]);
     expect(Object.keys(piores)).not.toContain("vgv_total");
@@ -74,6 +100,7 @@ describe("leitura do comparativo", () => {
     expect(linha.pct_fisico).toBeNull();
     expect(linha.caixa_atual).toBe(0);
     expect(linha.alertas).toBe(2);
+    expect(linha.custo_orcado).toBe(0);
   });
 });
 

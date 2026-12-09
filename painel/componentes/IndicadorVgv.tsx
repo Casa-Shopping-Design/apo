@@ -1,7 +1,7 @@
 import { ExplicacaoIndicador } from "@/componentes/ExplicacaoIndicador";
 import type { ValoresVgv } from "@/lib/consultas/posicao";
 import { formatarPercentual, formatarReal } from "@/lib/formatar";
-import { avisoSemPreco } from "@/lib/unidades-sem-preco";
+import { avisoSemPreco, avisoVendidaSemValor, semPendenciaDeValor, type UnidadesSemValor } from "@/lib/unidades-sem-preco";
 
 // A barra é SVG com largura em atributo: a CSP de produção barra style inline vindo do servidor.
 function BarraVendido({ fracao }: { fracao: number }) {
@@ -29,14 +29,16 @@ function Amostra({ classe }: { classe: string }) {
 export function IndicadorVgv({
   valores,
   emCartao = false,
-  semPreco = 0,
+  semValor = semPendenciaDeValor,
 }: {
   valores: ValoresVgv;
   emCartao?: boolean;
-  semPreco?: number;
+  semValor?: UnidadesSemValor;
 }) {
   const moldura = emCartao ? "figura" : "";
-  const aviso = avisoSemPreco(semPreco);
+  const avisos = [avisoSemPreco(semValor.semPreco), avisoVendidaSemValor(semValor.vendidasSemValor)].filter(
+    (aviso) => aviso !== null,
+  );
   const fracaoLida = Number(valores.pct_vgv_vendido);
   const fracao = valores.pct_vgv_vendido === null || !Number.isFinite(fracaoLida) ? null : fracaoLida;
 
@@ -67,7 +69,11 @@ export function IndicadorVgv({
           <dd className="font-medium tabular-nums">{valorOuAviso(valores.estoque_a_vender)}</dd>
         </div>
       </dl>
-      {aviso && <p className="text-sm text-atencao">{aviso}</p>}
+      {avisos.map((aviso) => (
+        <p key={aviso} className="text-sm text-atencao">
+          {aviso}
+        </p>
+      ))}
     </div>
   );
 }
