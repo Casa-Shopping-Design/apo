@@ -69,10 +69,11 @@ class TestePendencia(unittest.TestCase):
         relatorio, _ = rodar_receber(origem, repo, cota=cota_ate(origem, repo, HOJE, ROTA_RECEBER, 3))
         self.assertTrue(relatorio.cota_esgotada)
         self.assertEqual(pendencias(repo, "0e000000-0000-4000-8000-0000000000ba"),
-                         {RECEBER: (3, 8), ORCAMENTO: (None, None), BALANCETE: (None, None)})
+                         {RECEBER: (3, 8), ORCAMENTO: (None, None)},
+                         "o balancete mensal vem antes do receber e fecha antes da cota")
         self.assertTrue(parou_so_pela_cota(relatorio))
         self.assertEqual(resumo_parcial(relatorio),
-                         f"carga parcial pela cota diária; {RECEBER}: faltam 5 de 8; mais 2 tarefa(s) por fazer; "
+                         f"carga parcial pela cota diária; {RECEBER}: faltam 5 de 8; mais 1 tarefa(s) por fazer; "
                          "continua no pedido de amanhã")
 
         relatorio, _ = rodar_receber(origem, repo, hoje=AMANHA)
@@ -409,3 +410,33 @@ class TesteBancoLocalPendencia(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+SEM_PERMISSAO = lambda *_: (403, {"status": 403, "clientMessage": "acesso negado"})  # noqa: E731
+
+
+class TesteRecursoNaoLiberado(unittest.TestCase):
+    """Mapa imobiliário e medições sem permissão no ERP viram aviso: o pedido não falha por eles e a agenda não
+    os pede de novo todo dia como pendência."""
+
+    def test_403_no_mapa_e_nas_medicoes_vira_aviso_sem_pendencia(self):
+        origem, repo = OrigemTitulos(2), repositorio_so_rest()
+        rotas = {"real-estate-map": SEM_PERMISSAO, "building-projects/progress-logs": SEM_PERMISSAO}
+        relatorio, _ = rodar(origem, repo, rotas=rotas)
+        self.assertEqual(relatorio.falhas, [])
+        self.assertEqual([a.split(":")[0] for a in relatorio.avisos if "sem permissão" in a],
+                         ["real-estate-map", "building-projects/progress-logs/items"])
+        self.assertNotIn("real-estate-map", pendencias(repo))
+        self.assertNotIn("building-projects/progress-logs/items", pendencias(repo))
+
+    def test_403_em_tarefa_que_sustenta_a_conferencia_continua_falha(self):
+        origem, repo = OrigemTitulos(2), repositorio_so_rest()
+        relatorio, _ = rodar(origem, repo, rotas={"accounts-statements": SEM_PERMISSAO})
+        self.assertEqual([e for e, _ in relatorio.falhas], ["accounts-statements"])
+        self.assertIn("accounts-statements", pendencias(repo))
+
+    def test_400_no_mapa_continua_falha(self):
+        origem, repo = OrigemTitulos(2), repositorio_so_rest()
+        mal_formada = lambda *_: (400, {"status": 400, "clientMessage": "requisicao mal formada"})  # noqa: E731
+        relatorio, _ = rodar(origem, repo, rotas={"real-estate-map": mal_formada})
+        self.assertEqual([e for e, _ in relatorio.falhas], ["real-estate-map"])

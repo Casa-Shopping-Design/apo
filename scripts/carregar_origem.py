@@ -1483,11 +1483,26 @@ def ordenar_pela_marca(plano, marcas):
     A cota esgotada desfaz a tarefa sem avançar a marca. Com ordem fixa, a mesma tarefa falharia todo
     dia e as de trás nunca rodariam; pela marca, quem ficou sem carga vai para a frente na execução
     seguinte. O(T log T) em tarefas.
+
+    O balancete mensal vem antes das demais: todo o realizado do painel sai da contabilidade, e o ciclo dos
+    títulos de um cliente grande leva dias. Fora a primeira carga, ele custa poucas chamadas por empresa
+    (os meses de revisão), e a retomada guarda o ponto quando a cota corta o histórico no meio.
     """
     comuns = [t for t in plano if t in PLANO_COMUM]
-    demais = [t for t in plano if t not in PLANO_COMUM]
+    contabeis = [t for t in plano if t in PLANO_CONTABIL]
+    demais = [t for t in plano if t not in PLANO_COMUM and t not in PLANO_CONTABIL]
     demais.sort(key=lambda t: (marcas.get(t.endpoint) is not None, marcas.get(t.endpoint) or date.min))
-    return comuns + demais
+    return comuns + contabeis + demais
+
+
+# Recursos que completam o painel sem sustentar a folha de conferência: o mapa imobiliário (DRE de viabilidade)
+# e as medições. Sem permissão para eles, a carga avisa e segue; não é falha do pedido nem fica pendente, senão a
+# agenda (0077) pediria a mesma tarefa todo dia até alguém liberar o recurso no ERP.
+TAREFAS_COMPLEMENTARES = ("real-estate-map", "building-projects/progress-logs/items")
+
+
+def recurso_nao_liberado(tarefa, erro):
+    return tarefa.endpoint in TAREFAS_COMPLEMENTARES and isinstance(erro, ErroOrigem) and erro.status == 403
 
 
 # O usuário de API do cliente vem com recursos liberados um a um; 403 num endpoint não para a carga dos outros.
@@ -1670,6 +1685,7 @@ def executar(cliente, repositorio, tenant, hoje, **opcoes):
     if relatorio.cota_esgotada:
         na_fila, fila = fila, []
     tentadas = set()
+    sem_permissao = set()
     bulk_respondeu = False
 
     def adiada(tarefa):
@@ -1711,6 +1727,11 @@ def executar(cliente, repositorio, tenant, hoje, **opcoes):
             break
         except (ErroOrigem, EndpointSemLista, ValueError) as erro:
             motivo = motivo_falha(erro)
+            if recurso_nao_liberado(tarefa, erro):
+                log.warning("%s: %s", tarefa.endpoint, motivo)
+                relatorio.avisos.append(f"{tarefa.endpoint}: {motivo}")
+                sem_permissao.add(tarefa.endpoint)
+                continue
             log.error("%s falhou: %s", tarefa.endpoint, motivo)
             relatorio.falhas.append((tarefa.endpoint, motivo))
             if _sem_obras(tarefa, ctx, relatorio):
@@ -1748,8 +1769,8 @@ def executar(cliente, repositorio, tenant, hoje, **opcoes):
         marcar_cobertos(fila_eventos, tenant, plano_fila, _com_evento_equivalente(ctx.concluidas),
                         _com_evento_equivalente(tentadas), relatorio)
     na_fila = [t for t in na_fila if not adiada(t)]
-    gravar_pendencias(repositorio, tenant, pendencias_da_execucao(plano, tentadas, ctx.concluidas, na_fila,
-                                                                   ctx.andamento), relatorio)
+    gravar_pendencias(repositorio, tenant, pendencias_da_execucao(plano, tentadas - sem_permissao, ctx.concluidas,
+                                                                   na_fila, ctx.andamento), relatorio)
     if ctx.concluidas:
         acompanhamento.etapa(ETAPA_STAGING, 0)
         try:
