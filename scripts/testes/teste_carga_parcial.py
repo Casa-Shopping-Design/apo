@@ -69,10 +69,11 @@ class TestePendencia(unittest.TestCase):
         relatorio, _ = rodar_receber(origem, repo, cota=cota_ate(origem, repo, HOJE, ROTA_RECEBER, 3))
         self.assertTrue(relatorio.cota_esgotada)
         self.assertEqual(pendencias(repo, "0e000000-0000-4000-8000-0000000000ba"),
-                         {RECEBER: (3, 8), ORCAMENTO: (None, None), BALANCETE: (None, None)})
+                         {RECEBER: (3, 8), ORCAMENTO: (None, None)},
+                         "o balancete mensal vem antes do receber e fecha antes da cota")
         self.assertTrue(parou_so_pela_cota(relatorio))
         self.assertEqual(resumo_parcial(relatorio),
-                         f"carga parcial pela cota diária; {RECEBER}: faltam 5 de 8; mais 2 tarefa(s) por fazer; "
+                         f"carga parcial pela cota diária; {RECEBER}: faltam 5 de 8; mais 1 tarefa(s) por fazer; "
                          "continua no pedido de amanhã")
 
         relatorio, _ = rodar_receber(origem, repo, hoje=AMANHA)

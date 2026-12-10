@@ -1483,11 +1483,16 @@ def ordenar_pela_marca(plano, marcas):
     A cota esgotada desfaz a tarefa sem avançar a marca. Com ordem fixa, a mesma tarefa falharia todo
     dia e as de trás nunca rodariam; pela marca, quem ficou sem carga vai para a frente na execução
     seguinte. O(T log T) em tarefas.
+
+    O balancete mensal vem antes das demais: todo o realizado do painel sai da contabilidade, e o ciclo dos
+    títulos de um cliente grande leva dias. Fora a primeira carga, ele custa poucas chamadas por empresa
+    (os meses de revisão), e a retomada guarda o ponto quando a cota corta o histórico no meio.
     """
     comuns = [t for t in plano if t in PLANO_COMUM]
-    demais = [t for t in plano if t not in PLANO_COMUM]
+    contabeis = [t for t in plano if t in PLANO_CONTABIL]
+    demais = [t for t in plano if t not in PLANO_COMUM and t not in PLANO_CONTABIL]
     demais.sort(key=lambda t: (marcas.get(t.endpoint) is not None, marcas.get(t.endpoint) or date.min))
-    return comuns + demais
+    return comuns + contabeis + demais
 
 
 # Recursos que completam o painel sem sustentar a folha de conferência: o mapa imobiliário (DRE de viabilidade)

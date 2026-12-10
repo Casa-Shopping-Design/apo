@@ -233,7 +233,11 @@ class TesteBalanceteComCotaCurta(unittest.TestCase):
         self.assertEqual(sorted(c["companyId"] for c in acumulados(api)), ["11", "12"])
         self.assertEqual({r["companyId"] for r in self.repo.payloads(ACUMULADO)}, {11, 12})
         self.assertEqual(self.repo.marcas[(TENANT, ACUMULADO)], HOJE)
-        self.assertEqual(meses_pedidos(api, 11), [], "o histórico mensal fica para quando a cota sobrar")
+        self.assertTrue(meses_pedidos(api, 11), "o histórico mensal vem antes dos títulos")
+        primeira_dos_titulos = next(i for i, r in enumerate(api.requisicoes) if r["caminho"].startswith("bills"))
+        self.assertTrue(all(i < primeira_dos_titulos for i, r in enumerate(api.requisicoes)
+                            if r["caminho"] == "trial-balance"),
+                        "nenhum balancete depois da primeira chamada de títulos")
 
         relatorio, api = self.interromper_nos_titulos(AMANHA)
         self.assertEqual(len(acumulados(api)), 2, "relido em toda execução")

@@ -440,6 +440,14 @@ class TesteCarga(unittest.TestCase):
         self.assertLess(resto.index("income"), resto.index("sales"))
         self.assertEqual(resto[-1], "sales")
 
+    def test_balancete_mensal_vem_antes_dos_titulos_mesmo_com_marca_mais_nova(self):
+        marcas = {"trial-balance": HOJE, "bills": None}
+        ordem = [t.endpoint for t in ordenar_pela_marca(PLANO_SO_REST, marcas)]
+        comuns = [t.endpoint for t in PLANO_COMUM]
+        self.assertEqual(ordem[:len(comuns)], comuns)
+        self.assertEqual(ordem[len(comuns)], "trial-balance")
+        self.assertLess(ordem.index("trial-balance"), ordem.index("bills"))
+
     def test_falha_no_meio_do_endpoint_nao_grava_nada(self):
         origem, repo = Origem(), RepositorioFalso()
         unidades = [{"id": i, "enterpriseId": 101} for i in range(300)]
