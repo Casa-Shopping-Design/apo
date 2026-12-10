@@ -7,12 +7,12 @@ const resumo = (perfil: string | null) =>
 const destinos = (perfil: string | null) => gruposMenu(perfil).flatMap((grupo) => grupo.itens.map((item) => item.destino));
 
 describe("gruposMenu", () => {
-  it("diretor vê os quatro grupos, com a conferência na análise e Carga, Monitor, Auditoria e Usuários na administração", () => {
+  it("diretor vê os quatro grupos, com a conferência na análise e Carga, Monitor, Auditoria, Usuários e Assistente na administração", () => {
     expect(resumo("diretor")).toEqual([
       ["Obras", ["/", "/dre", "/obras", "/unidades"]],
       ["Contabilidade", ["/empresas"]],
       ["Análise", ["/assistente", "/conferencia"]],
-      ["Administração", ["/carga", "/monitor", "/auditoria", "/usuarios"]],
+      ["Administração", ["/carga", "/monitor", "/auditoria", "/usuarios", "/assistente/configuracao"]],
     ]);
   });
 
@@ -75,6 +75,13 @@ describe("itemAtivo", () => {
     expect(itemAtivo("/obras/9b7c05d2-fd63-49a3-b350-217ed6d1ebe9", "/obras")).toBe(true);
     expect(itemAtivo("/obras/9b7c05d2-fd63-49a3-b350-217ed6d1ebe9/estoque", "/obras")).toBe(true);
     expect(itemAtivo("/obras/9b7c05d2-fd63-49a3-b350-217ed6d1ebe9/estoque", "/unidades")).toBe(false);
+  });
+
+  it("na configuração do assistente marca só o item da administração", () => {
+    expect(itemAtivo("/assistente/configuracao", "/assistente/configuracao")).toBe(true);
+    expect(itemAtivo("/assistente/configuracao", "/assistente")).toBe(false);
+    expect(itemAtivo("/assistente", "/assistente")).toBe(true);
+    expect(itemAtivo("/assistente", "/assistente/configuracao")).toBe(false);
   });
 
   it("marca a visão geral só na raiz", () => {

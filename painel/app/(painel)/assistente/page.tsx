@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { AvatarAssistente } from "@/componentes/AvatarAssistente";
 import { PerguntaLivre } from "@/componentes/PerguntaLivre";
 import { RespostaPergunta } from "@/componentes/RespostaPergunta";
+import { lerConfiguracaoAssistente } from "@/lib/consultas/assistente-configuracao";
 import { listarHistorico, type Historico } from "@/lib/consultas/historico-assistente";
 import {
   responderPerguntaPronta,
@@ -86,12 +88,22 @@ export default async function PaginaAssistente({
   ]);
   const perguntasDoPerfil = perguntasProntasDoPerfil(perfil, finalidade);
   const pergunta = buscarPerguntaPronta(idTexto, perfil, finalidade);
-  const [resposta, historico] = await Promise.all([pergunta ? responder(pergunta.id) : null, lerHistorico()]);
+  const [resposta, historico, configuracao] = await Promise.all([
+    pergunta ? responder(pergunta.id) : null,
+    lerHistorico(),
+    lerConfiguracaoAssistente(),
+  ]);
 
   return (
     <>
       <header className="flex flex-col gap-2">
-        <h1 className="font-serif text-[28px] font-semibold">Assistente</h1>
+        <div className="flex items-center gap-3">
+          <AvatarAssistente url={configuracao.avatarUrl} className="size-12 text-suave" />
+          <div className="min-w-0">
+            <h1 className="font-serif text-[28px] font-semibold">{configuracao.nome}</h1>
+            <p className="text-sm text-suave">Assistente de IA. Responde só com os dados do painel.</p>
+          </div>
+        </div>
         <p className="max-w-2xl text-suave">
           Escolha uma pergunta pronta ou escreva a sua. A resposta sai direto das tabelas do painel, só com as obras
           liberadas para o seu perfil.

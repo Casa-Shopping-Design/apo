@@ -1,3 +1,4 @@
+import { perfilConfiguraAssistente } from "./assistente-configuracao";
 import { perfilVeCarga, perfilVeMonitor } from "./carga-pedido";
 import { perfilVeConferencia } from "./consultas/resumo-origem";
 import { perfilVeEmpresas } from "./empresa";
@@ -36,6 +37,7 @@ const itemCarga: ItemMenu = { rotulo: "Carga", destino: "/carga", icone: "carga"
 const itemMonitor: ItemMenu = { rotulo: "Monitor", destino: "/monitor", icone: "monitor" };
 const itemAuditoria: ItemMenu = { rotulo: "Auditoria", destino: "/auditoria", icone: "auditoria" };
 const itemUsuarios: ItemMenu = { rotulo: "Usuários", destino: "/usuarios", icone: "usuarios" };
+const itemConfiguracaoAssistente: ItemMenu = { rotulo: "Configurar assistente", destino: "/assistente/configuracao", icone: "assistente" };
 
 // O grupo da contabilidade não se chama Empresas para o título não repetir o único item dele.
 function montarGrupos(perfil: string | null): GrupoMenu[] {
@@ -58,6 +60,7 @@ function montarGrupos(perfil: string | null): GrupoMenu[] {
         ...(perfilVeMonitor(perfil) ? [itemMonitor] : []),
         ...(perfilVeAuditoria(perfil) ? [itemAuditoria] : []),
         ...(perfilVeUsuarios(perfil) ? [itemUsuarios] : []),
+        ...(perfilConfiguraAssistente(perfil) ? [itemConfiguracaoAssistente] : []),
       ],
     },
   ];
@@ -73,7 +76,11 @@ export function gruposMenu(perfil: string | null): GrupoMenu[] {
 // O mapa de uma obra mora em /obras/<id>/unidades, mas a tela é a do Mapa de unidades, que lista as obras.
 const mapaDeUmaObra = /^\/obras\/[^/]+\/unidades(\/|$)/;
 
+// A configuração mora dentro de /assistente, mas é item de Administração; a tela do assistente não acende junto.
+const configuracaoAssistente = "/assistente/configuracao";
+
 export function itemAtivo(caminho: string, destino: string): boolean {
   if (mapaDeUmaObra.test(caminho)) return destino === "/unidades";
+  if (caminho === configuracaoAssistente || caminho.startsWith(`${configuracaoAssistente}/`)) return destino === configuracaoAssistente;
   return destino === "/" ? caminho === "/" : caminho === destino || caminho.startsWith(`${destino}/`);
 }

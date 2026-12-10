@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRef, useEffect, useState } from "react";
-import { IconeAssistente } from "@/componentes/IconeAssistente";
+import { AvatarAssistente } from "@/componentes/AvatarAssistente";
 
 type Mensagem = { tipo: "usuario" | "assistente"; texto: string; erro?: boolean };
 
@@ -16,7 +16,8 @@ const baseBotao = "bottom-[max(1rem,env(safe-area-inset-bottom)_+_0.5rem)]";
 const basePainel = "bottom-[calc(max(1rem,env(safe-area-inset-bottom)_+_0.5rem)_+_4.25rem)]";
 const ladoDireito = "right-[max(1rem,env(safe-area-inset-right)_+_0.5rem)]";
 
-export function ChatAssistente() {
+// nome e avatarUrl vêm da configuração do cliente (0081); sem ela, "Assistente" e o ícone padrão.
+export function ChatAssistente({ nome, avatarUrl }: { nome: string; avatarUrl: string | null }) {
   const caminho = usePathname();
   const [aberto, setAberto] = useState(false);
   const [mensagens, setMensagens] = useState<Mensagem[]>([]);
@@ -100,7 +101,7 @@ export function ChatAssistente() {
         aria-controls="chat-assistente"
         className={`fixed z-40 flex min-h-12 cursor-pointer items-center gap-2 rounded-full bg-menu pr-5 pl-4 text-[15px] font-semibold text-menu-texto shadow-[0_4px_12px_rgb(16_24_40/0.18)] outline-offset-4 hover:bg-menu-ativo ${baseBotao} ${ladoDireito}`}
       >
-        <IconeAssistente className="size-5" />
+        <AvatarAssistente url={avatarUrl} className={avatarUrl ? "size-7" : "size-5"} />
         {aberto ? "Fechar" : "Perguntar"}
       </button>
 
@@ -113,10 +114,13 @@ export function ChatAssistente() {
           className={`fixed z-40 flex flex-col overflow-hidden rounded-2xl border border-borda bg-superficie text-texto shadow-[0_12px_32px_rgb(16_24_40/0.16)] ${basePainel} ${ladoDireito} top-[max(1rem,env(safe-area-inset-top)_+_0.5rem)] left-4 sm:top-auto sm:left-auto sm:h-[min(70vh,40rem)] sm:w-[400px] motion-safe:transition-[opacity,translate] motion-safe:duration-200 motion-safe:starting:translate-y-2 motion-safe:starting:opacity-0`}
         >
           <div className="flex items-center gap-3 border-b border-borda py-2.5 pr-2 pl-4">
+            <AvatarAssistente url={avatarUrl} className="size-9 text-suave" />
             <div className="min-w-0 flex-1">
-              <h2 id="titulo-chat-assistente" className="text-base leading-tight font-semibold">
-                Assistente
+              <h2 id="titulo-chat-assistente" className="truncate text-base leading-tight font-semibold">
+                {nome}
               </h2>
+              {/* Com foto e nome de gente, quem lê precisa saber que não é uma pessoa respondendo. */}
+              <p className="text-xs text-suave">Assistente de IA. Responde só com os dados do painel.</p>
               <Link
                 href={telaCompleta}
                 onClick={() => setAberto(false)}
@@ -147,7 +151,14 @@ export function ChatAssistente() {
 
             {mensagens.map((msg, i) => (
               <div key={i} className={`flex flex-col gap-1 ${msg.tipo === "usuario" ? "border-l-2 border-borda pl-3" : ""}`}>
-                <p className="text-xs font-semibold text-suave">{msg.tipo === "usuario" ? "Você" : "Assistente"}</p>
+                {msg.tipo === "usuario" ? (
+                  <p className="text-xs font-semibold text-suave">Você</p>
+                ) : (
+                  <p className="flex items-center gap-1.5 text-xs font-semibold text-suave">
+                    <AvatarAssistente url={avatarUrl} className="size-5" />
+                    {nome}
+                  </p>
+                )}
                 <p className={`text-[15px] leading-relaxed ${msg.erro ? "text-alerta" : ""}`}>{msg.texto}</p>
               </div>
             ))}
