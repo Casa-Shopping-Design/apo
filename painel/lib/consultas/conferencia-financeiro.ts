@@ -2,6 +2,7 @@ import "server-only";
 import { criarClienteServidor } from "@/lib/supabase/servidor";
 import { ErroConsulta } from "@/lib/consultas/posicao";
 import { numeroOuNulo } from "@/lib/consultas/resumo-origem";
+import { colunasConciliacao, lerConciliacao, type Conciliacao } from "@/lib/conciliacao";
 import {
   colunasConferenciaFinanceiro,
   colunasConferenciaTotal,
@@ -11,7 +12,20 @@ import {
   type TotalTenantConferencia,
 } from "@/lib/conferencia-financeiro";
 
-export type CaixaEmpresa = { empresaId: string; nome: string; competencia: string | null; caixaEquivalentes: number | null };
+// Linhas da última conciliação do tenant (0079); o RLS escolhe o tenant e exige diretor ou financeiro.
+export async function buscarConciliacao(): Promise<Conciliacao | null> {
+  const supabase = await criarClienteServidor();
+  const { data, error } = await supabase
+    .schema("marts")
+    .from("conciliacao_ultima")
+    .select(colunasConciliacao)
+    .order("camada")
+    .order("verificacao");
+  if (error) throw new ErroConsulta(error.code);
+  return lerConciliacao(data as Record<string, unknown>[]);
+}
+
+export type CaixaEmpresa ={ empresaId: string; nome: string; competencia: string | null; caixaEquivalentes: number | null };
 
 // Uma linha por obra; o RLS do usuário escolhe tenant e obras. A tela confere o perfil antes de chamar.
 export async function listarConferenciaFinanceiro(): Promise<ObraConferencia[]> {
