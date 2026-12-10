@@ -23,7 +23,7 @@ export function FormularioAssistente({ nome, avatarUrl }: { nome: string; avatar
       <div className="flex items-center gap-4">
         <AvatarAssistente url={avatarUrl} className="size-16 text-suave" />
         <p className="text-sm text-suave">
-          {avatarUrl ? "Imagem atual do assistente." : "Sem imagem: o assistente usa o ícone padrão."}
+          {avatarUrl ? "Imagem atual do assistente." : "Sem imagem do cliente: o assistente usa a imagem padrão."}
         </p>
       </div>
 
@@ -64,7 +64,7 @@ export function FormularioAssistente({ nome, avatarUrl }: { nome: string; avatar
       {avatarUrl && (
         <label className="flex min-h-11 items-center gap-2 text-sm">
           <input type="checkbox" name="remover" value="1" className="size-4" />
-          Remover a imagem atual e voltar ao ícone padrão
+          Remover a imagem atual e voltar à imagem padrão
         </label>
       )}
 
