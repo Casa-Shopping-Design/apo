@@ -4,6 +4,8 @@ import { CarimboCarga } from "@/componentes/CarimboCarga";
 import { ChatAssistente } from "@/componentes/ChatAssistente";
 import { ConvitesRecebidos } from "@/componentes/ConvitesRecebidos";
 import { MenuLateral } from "@/componentes/MenuLateral";
+import { configuracaoPadraoAssistente } from "@/lib/assistente-configuracao";
+import { lerConfiguracaoAssistente } from "@/lib/consultas/assistente-configuracao";
 import { exigirIdentidade } from "@/lib/consultas/identidade";
 import { registrarPaginaPainel } from "@/lib/registro-requisicao";
 import { caminhosAcesso, decidirDestino, perfilOperador } from "@/lib/supabase/nivel-acesso";
@@ -18,6 +20,12 @@ async function exigirSegundoFator(): Promise<string | null> {
   const destino = decidirDestino({ ...nivel, caminho: "/" });
   if (destino !== "liberado") redirect(caminhosAcesso[destino]);
   return nivel.perfil;
+}
+
+// Nome e imagem do cliente chegam depois da página: enquanto isso o botão já funciona com o padrão.
+async function ChatAssistenteDoCliente() {
+  const configuracao = await lerConfiguracaoAssistente();
+  return <ChatAssistente nome={configuracao.nome} avatarUrl={configuracao.avatarUrl} />;
 }
 
 // O proxy já redireciona quem não entrou ou não passou pelo segundo fator; a checagem se repete aqui
@@ -51,7 +59,11 @@ export default async function LayoutPainel({ children }: LayoutProps<"/">) {
           {children}
         </main>
         {/* O operador da plataforma não lê dado de negócio, então não recebe o assistente. */}
-        {codigoPerfil !== perfilOperador && <ChatAssistente />}
+        {codigoPerfil !== perfilOperador && (
+          <Suspense fallback={<ChatAssistente {...configuracaoPadraoAssistente} />}>
+            <ChatAssistenteDoCliente />
+          </Suspense>
+        )}
       </div>
     </div>
   );
