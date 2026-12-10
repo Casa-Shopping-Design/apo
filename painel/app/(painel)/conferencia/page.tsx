@@ -4,10 +4,12 @@ import { linhasForaDasObras, obraTemMovimento, totaisDaFolha } from "@/lib/confe
 import { buscarUltimaCarga } from "@/lib/consultas/carga";
 import { podeVerConferencia } from "@/lib/consultas/conferencia";
 import {
+  buscarConciliacao,
   buscarTotalConferencia,
   listarCaixaEmpresas,
   listarConferenciaFinanceiro,
 } from "@/lib/consultas/conferencia-financeiro";
+import { SecaoConciliacao } from "@/componentes/SecaoConciliacao";
 import { formatarData, formatarMes, formatarReal } from "@/lib/formatar";
 import { textoTitulosLidos } from "@/lib/idade-carga";
 import { mensagens } from "@/lib/mensagens";
@@ -41,13 +43,14 @@ const colunasUnidades: readonly ColunaFolha[] = [
 
 async function carregar() {
   try {
-    const [obras, empresas, ultimaCarga, totalTenant] = await Promise.all([
+    const [obras, empresas, ultimaCarga, totalTenant, conciliacao] = await Promise.all([
       listarConferenciaFinanceiro(),
       listarCaixaEmpresas(),
       buscarUltimaCarga(),
       buscarTotalConferencia(),
+      buscarConciliacao(),
     ]);
-    return { obras, empresas, ultimaCarga, totalTenant };
+    return { obras, empresas, ultimaCarga, totalTenant, conciliacao };
   } catch {
     return null;
   }
@@ -100,6 +103,8 @@ export default async function PaginaConferencia() {
           </div>
         )}
       </header>
+
+      <SecaoConciliacao conciliacao={dados.conciliacao} />
 
       <TabelaFolhaConferencia
         titulo="A pagar"

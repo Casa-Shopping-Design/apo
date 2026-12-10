@@ -101,6 +101,16 @@ jobs:
           PEDIDO: ${{ matrix.pedido }}
         run: python scripts/carregar_crm.py --tenant "$TENANT" --pedido "$PEDIDO"
 
+      # Também depois de carga parcial: a conciliação diz o que já foi lido e se chegou inteiro à folha.
+      # Não chama o ERP. O resultado fica em app.conciliacao_carga e aparece em /conferencia.
+      - name: Conciliação da carga
+        if: always()
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          TENANT: ${{ matrix.tenant }}
+          PEDIDO: ${{ matrix.pedido }}
+        run: python scripts/conciliar_carga.py --tenant "$TENANT" --pedido "$PEDIDO"
+
       # O carregador fecha o pedido; se o processo morreu antes disso, fecha aqui para liberar a vaga.
       - name: Fecha o pedido se ficou aberto
         if: always()
