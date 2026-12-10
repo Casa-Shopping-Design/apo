@@ -16,7 +16,7 @@ const baseBotao = "bottom-[max(1rem,env(safe-area-inset-bottom)_+_0.5rem)]";
 const basePainel = "bottom-[calc(max(1rem,env(safe-area-inset-bottom)_+_0.5rem)_+_4.25rem)]";
 const ladoDireito = "right-[max(1rem,env(safe-area-inset-right)_+_0.5rem)]";
 
-// nome e avatarUrl vêm da configuração do cliente (0081); sem ela, "Assistente" e o ícone padrão.
+// nome e avatarUrl vêm da configuração do cliente (0081); sem ela, "Assistente" e a imagem padrão.
 export function ChatAssistente({ nome, avatarUrl }: { nome: string; avatarUrl: string | null }) {
   const caminho = usePathname();
   const [aberto, setAberto] = useState(false);
