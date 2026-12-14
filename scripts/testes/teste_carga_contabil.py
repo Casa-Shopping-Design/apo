@@ -464,10 +464,11 @@ class TesteAmbienteEStaging(unittest.TestCase):
                 return contextlib.nullcontext(Cursor())
 
         RepositorioBanco(Conexao()).recarregar(TENANT)
-        self.assertEqual(comandos[-1], "select staging.recarregar_contabil(%s)")
+        self.assertEqual(comandos[-2:], ["select staging.recarregar_contabil(%s)",
+                                         "select staging.recarregar_caixa_diario(%s)"])
         self.assertEqual(comandos[1], "select staging.recarregar_financeiro_rest(%s)",
                          "o REST entra logo depois do Bulk, que ele não pode sobrepor")
-        self.assertEqual(len(comandos), 5)
+        self.assertEqual(len(comandos), 6)
 
 
 CATALOGO = [

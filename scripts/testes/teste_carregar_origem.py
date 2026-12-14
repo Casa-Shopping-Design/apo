@@ -205,6 +205,11 @@ class RepositorioFalso:
                 titulos[int(chave)] = True
         return titulos
 
+    def ler_empresas(self, tenant):
+        empresas = {int(c) for (t, e, _), (c, _) in self.raw.items() if t == tenant and e == "companies"}
+        return empresas, any(t == tenant and e == "accounts-statements" and "companyId" in p
+                             for (t, e, _), (_, p) in self.raw.items())
+
     def recarregar(self, tenant):
         self.recargas += 1
 
@@ -445,7 +450,7 @@ class TesteCarga(unittest.TestCase):
         ordem = [t.endpoint for t in ordenar_pela_marca(PLANO_SO_REST, marcas)]
         comuns = [t.endpoint for t in PLANO_COMUM]
         self.assertEqual(ordem[:len(comuns)], comuns)
-        self.assertEqual(ordem[len(comuns)], "trial-balance")
+        self.assertEqual(ordem[len(comuns):len(comuns) + 2], ["accounts-statements", "trial-balance"])
         self.assertLess(ordem.index("trial-balance"), ordem.index("bills"))
 
     def test_falha_no_meio_do_endpoint_nao_grava_nada(self):

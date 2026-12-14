@@ -121,8 +121,9 @@ CAMPOS_PERMITIDOS = {
     "bills/buildings-cost": [
         "billId", "buildingId", "buildingName", "buildingUnitId", "costEstimationSheetId", "percentage",
     ],
+    # companyId não vem na resposta; o carregador acrescenta a empresa do filtro.
     "accounts-statements": [
-        "id", "value", "date", "documentId", "type", "reconciliationDate", "billId",
+        "companyId", "id", "value", "date", "documentId", "type", "reconciliationDate", "billId",
         "installmentNumber", "statementOrigin", "statementType", "budgetCategories[].percentage",
     ],
     # Parcela a receber por título, sem portador nem boleto. receivableBillId vem na resposta e o carregador

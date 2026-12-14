@@ -12,6 +12,7 @@ export type NomeIconeMenu =
   | "obras"
   | "unidades"
   | "empresas"
+  | "caixa"
   | "assistente"
   | "conferencia"
   | "carga"
@@ -31,6 +32,7 @@ const itensObra: ItemMenu[] = [
 ];
 
 const itemEmpresas: ItemMenu = { rotulo: "Empresas", destino: "/empresas", icone: "empresas" };
+const itemCaixa: ItemMenu = { rotulo: "Caixa diário", destino: "/caixa", icone: "caixa" };
 const itemAssistente: ItemMenu = { rotulo: "Assistente", destino: "/assistente", icone: "assistente" };
 const itemConferencia: ItemMenu = { rotulo: "Conferência com o ERP", destino: "/conferencia", icone: "conferencia" };
 const itemCarga: ItemMenu = { rotulo: "Carga", destino: "/carga", icone: "carga" };
@@ -39,14 +41,13 @@ const itemAuditoria: ItemMenu = { rotulo: "Auditoria", destino: "/auditoria", ic
 const itemUsuarios: ItemMenu = { rotulo: "Usuários", destino: "/usuarios", icone: "usuarios" };
 const itemConfiguracaoAssistente: ItemMenu = { rotulo: "Configurar assistente", destino: "/assistente/configuracao", icone: "assistente" };
 
-// O grupo da contabilidade não se chama Empresas para o título não repetir o único item dele.
 function montarGrupos(perfil: string | null): GrupoMenu[] {
   if (perfil === perfilOperador) {
     return [{ chave: "administracao", titulo: "Administração", itens: [itemCarga, itemMonitor, itemAuditoria] }];
   }
   return [
     { chave: "obras", titulo: "Obras", itens: itensObra },
-    { chave: "contabilidade", titulo: "Contabilidade", itens: perfilVeEmpresas(perfil) ? [itemEmpresas] : [] },
+    { chave: "contabilidade", titulo: "Contabilidade", itens: perfilVeEmpresas(perfil) ? [itemEmpresas, itemCaixa] : [] },
     {
       chave: "analise",
       titulo: "Análise",

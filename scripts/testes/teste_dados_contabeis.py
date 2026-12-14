@@ -19,7 +19,7 @@ PASTA_BALANCETE = Path(__file__).resolve().parent.parent.parent / "dados"
 PASTA_CONTABIL = PASTA_BALANCETE / "contabil"
 
 # O balancete fica fora do git, como income.json; o gerador tem semente fixa e refaz o mesmo arquivo.
-if not (PASTA_CONTABIL / "trial-balance.json").exists():
+if not all((PASTA_CONTABIL / arquivo).exists() for arquivo in ("trial-balance.json", "extrato.json")):
     with contextlib.redirect_stdout(io.StringIO()):
         gerador.main()
 
@@ -400,6 +400,34 @@ class TesteCadastro(unittest.TestCase):
             self.assertRegex(seed, rf"', {obra}, '[^']+', {empresa}\)")
 
 
+class TesteExtrato(unittest.TestCase):
+    """O caixa diário confere com a contabilidade na demo porque os dois saem do mesmo razão."""
+
+    @classmethod
+    def setUpClass(cls):
+        texto = (PASTA_CONTABIL / "extrato.json").read_text(encoding="utf-8")
+        cls.movimentos = json.loads(texto)["results"]
+
+    def test_variacao_do_mes_e_a_do_disponivel_no_balancete(self):
+        extrato = defaultdict(int)
+        for m in self.movimentos:
+            sinal = 1 if m["type"] == "Income" else -1
+            extrato[(m["companyId"], m["date"][:7])] += sinal * round(m["value"] * 100)
+
+        def com_sinal(saldo):
+            return round(saldo["value"] * 100) * (1 if saldo["type"] == "D" else -1)
+
+        contabil = {(r["companyId"], r["initialPeriod"][:7]): com_sinal(r["balances"]["current"]) - com_sinal(r["balances"]["previous"])
+                    for r in BALANCETE.registros if r["account"] == "1.1.1" and not r["desconsiderClosingBalance"]}
+        self.assertEqual(len(extrato), 39, "13 meses nas três SPEs")
+        self.assertEqual(dict(extrato), {chave: contabil[chave] for chave in extrato})
+
+    def test_movimento_cai_em_dia_util_com_codigo_unico(self):
+        from datetime import date
+        self.assertEqual({date.fromisoformat(m["date"]).weekday() > 4 for m in self.movimentos}, {False})
+        self.assertEqual(len({m["id"] for m in self.movimentos}), len(self.movimentos))
+
+
 class TestePrivacidade(unittest.TestCase):
     def test_nenhum_nome_de_pessoa_no_plano_de_contas(self):
         proibidos = set(NOMES) | set(SOBRENOMES)
@@ -421,7 +449,7 @@ class TesteDeterminismo(unittest.TestCase):
         with tempfile.TemporaryDirectory() as pasta, mock.patch.object(gerador, "PASTA_SAIDA", Path(pasta)):
             with contextlib.redirect_stdout(io.StringIO()):
                 gerador.main()
-            for arquivo in ("companies.json", "trial-balance.json", "mapa-contas.json"):
+            for arquivo in ("companies.json", "trial-balance.json", "mapa-contas.json", "extrato.json"):
                 self.assertEqual((Path(pasta) / arquivo).read_bytes(), (PASTA_CONTABIL / arquivo).read_bytes(), arquivo)
 
 
@@ -440,7 +468,7 @@ class TesteCarregadorDemo(unittest.TestCase):
         if "trial-balance" not in CAMPOS_PERMITIDOS or "companies" not in CAMPOS_PERMITIDOS:
             self.skipTest("campos_permitidos ainda sem companies e trial-balance")
         contabeis = self.carregar_demo.ler_dados_contabeis()
-        self.assertEqual(set(contabeis), {"companies", "trial-balance"})
+        self.assertEqual(set(contabeis), {"companies", "trial-balance", "accounts-statements"})
         self.assertEqual(len(contabeis["companies"]), 4)
         self.assertEqual(len(contabeis["trial-balance"]), len(BALANCETE.registros))
         chaves = [self.chave_origem("trial-balance", r) for r in contabeis["trial-balance"]]

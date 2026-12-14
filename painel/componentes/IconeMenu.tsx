@@ -7,6 +7,7 @@ const tracos: Record<NomeIconeMenu, string> = {
   obras: "M4 17.5V7l6-3.5L16 7v10.5 M2 17.5h16 M8 10h1 M11 10h1 M8 13.5h1 M11 13.5h1",
   unidades: "M3 3h4v4H3z M8 3h4v4H8z M13 3h4v4h-4z M3 8h4v4H3z M8 8h4v4H8z M13 8h4v4h-4z M3 13h4v4H3z M8 13h4v4H8z",
   empresas: "M2.5 8 10 3.5 17.5 8 M4.5 8.5v7 M8 8.5v7 M12 8.5v7 M15.5 8.5v7 M2.5 17h15",
+  caixa: "M2.5 5.5h15v11h-15z M2.5 9h15 M5.5 13h3",
   assistente: "M3.5 4h13v9H9l-4 3v-3H3.5z M7 8.5h.5 M10 8.5h.5 M13 8.5h.5",
   conferencia: "M3.5 5.5l1.5 1.5 3-3 M3.5 12l1.5 1.5 3-3 M11 5.5h5.5 M11 12h5.5 M3.5 17h13",
   carga: "M10 2.5v10 M6 8.5l4 4 4-4 M3 13.5v3.5h14v-3.5",
