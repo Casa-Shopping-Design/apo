@@ -3,12 +3,14 @@
 Cada SPE tem um razão simulado em partida dobrada, mês a mês, desde o primeiro mês da obra. Os
 valores seguem a escala dos dados já gerados: vendas de dados/sales.json, orçamento e avanço de
 dados/building-cost-estimation-items.json, terreno, projetos e VGV do estudo de viabilidade. Do razão
-saem as duas passagens do balancete, com e sem o zeramento mensal do resultado, de jan/2025 a out/2026.
+saem as duas passagens do balancete, com e sem o zeramento mensal do resultado, de jan/2025 a out/2026, e o
+extrato diário de out/2025 a out/2026, que soma no mês a mesma variação do disponível.
 
-Saída em dados/contabil: companies.json, trial-balance.json e mapa-contas.json. A semente é fixa:
-rodar de novo gera os mesmos bytes.
+Saída em dados/contabil: companies.json, trial-balance.json, mapa-contas.json e extrato.json. A semente é
+fixa: rodar de novo gera os mesmos bytes.
 """
 
+import calendar
 import json
 import random
 from collections import defaultdict
@@ -22,6 +24,7 @@ ULTIMO_MES = date(2026, 10, 1)
 # Os contratos de dados/sales.json vão até 22/09/2026; outubro repete a média dos meses anteriores.
 MES_SEM_DADOS = date(2026, 10, 1)
 SEMENTE = 2026
+PRIMEIRO_MES_EXTRATO = date(2025, 10, 1)
 
 # Contas analíticas. Natureza D ou C é a do saldo normal; linha vazia quer dizer que a conta herda do
 # prefixo sintético mapeado (ver PREFIXOS_MAPEADOS) ou que fica sem mapa de propósito.
@@ -271,6 +274,20 @@ PERFIS = {
     },
 }
 PASSO_APORTE = 5_000_000
+DISPONIVEL = (CAIXA, BANCO, BANCO_VINCULADO, APLICACAO)
+# Contrapartida do disponível: (dias do mês em que cai, quantos lançamentos por dia). O resto cai num dia só.
+AGENDA_EXTRATO = {
+    CLIENTES: ((2, 5, 6, 8, 10, 11, 12, 15, 16, 18, 20, 22, 25, 26, 28, 30), 3),
+    FORNECEDORES: ((3, 5, 7, 10, 12, 14, 15, 17, 20, 21, 24, 25, 27, 28, 30), 2),
+    PESSOAL_PAGAR: ((5, 20), 2),
+    COMISSOES_PAGAR: ((10, 25), 1),
+    IMPOSTOS_PAGAR: ((20,), 1),
+    IRPJ_PAGAR: ((30,), 1),
+    EMPRESTIMO: ((18,), 1),
+    JUROS_OBRA: ((18,), 1),
+    ADIANTAMENTO_FORNECEDORES: ((4, 13, 23), 1),
+}
+DIA_PADRAO_EXTRATO = 15
 TAXA_APLICACAO = 0.0095
 IR_APLICACAO = 0.15
 FRACAO_VINCULADA = 0.05
@@ -333,6 +350,9 @@ class Razao:
     def __init__(self):
         self.movimento = {}
         self.saldo = defaultdict(int)
+        # Efeito no disponível por mês e contrapartida, e o que só trocou de conta dentro dele.
+        self.caixa = defaultdict(int)
+        self.transferido = defaultdict(int)
 
     def lancar(self, mes, debito, credito, valor, zeramento=False):
         if valor == 0:
@@ -344,6 +364,12 @@ class Razao:
         self.movimento.setdefault((mes, credito), [0, 0, 0, 0])[base + 1] += valor
         self.saldo[debito] += valor
         self.saldo[credito] -= valor
+        if debito in DISPONIVEL and credito in DISPONIVEL:
+            self.transferido[mes] += valor
+        elif debito in DISPONIVEL:
+            self.caixa[(mes, credito, "Income")] += valor
+        elif credito in DISPONIVEL:
+            self.caixa[(mes, debito, "Expense")] += valor
 
     def credor(self, conta):
         return -self.saldo[conta]
@@ -716,6 +742,49 @@ def balancete_da_empresa(id_empresa, razao, plano, meses, codigos_reduzidos):
     return registros
 
 
+def dia_util(mes, dia):
+    """O dia do mês ou o último dia útil antes dele; no começo do mês, o primeiro dia útil."""
+    data = mes.replace(day=min(dia, calendar.monthrange(mes.year, mes.month)[1]))
+    while data.weekday() > 4 and data.day > 1:
+        data = date.fromordinal(data.toordinal() - 1)
+    while data.weekday() > 4:
+        data = date.fromordinal(data.toordinal() + 1)
+    return data
+
+
+# O(meses x contrapartidas x lançamentos), cerca de 2 mil registros nas três empresas.
+def extrato_da_empresa(id_empresa, razao):
+    """Movimentos diários que somam, em cada mês e contrapartida, o que o razão lançou no disponível. O sorteio é
+    próprio, para o extrato não mudar o balancete."""
+    sorteio = random.Random(SEMENTE * 1000 + id_empresa)
+    registros = []
+
+    def lancar(dia, tipo, origem, descricao, centavos):
+        # Nos últimos dias parte dos lançamentos ainda espera a conciliação.
+        pendente = (ULTIMO_MES.year, ULTIMO_MES.month) == (dia.year, dia.month) and dia.day > 20 and sorteio.random() < 0.5
+        registros.append({
+            "companyId": id_empresa, "id": id_empresa * 1_000_000 + len(registros) + 1, "value": centavos / 100,
+            "date": dia.isoformat(), "type": tipo, "statementOrigin": origem, "statementType": descricao,
+            "reconciliationDate": None if pendente else dia.isoformat(),
+        })
+
+    for (mes, conta, tipo), total in sorted(razao.caixa.items()):
+        if mes < PRIMEIRO_MES_EXTRATO:
+            continue
+        dias, por_dia = AGENDA_EXTRATO.get(conta, ((DIA_PADRAO_EXTRATO,), 1))
+        datas = [dia_util(mes, dia) for dia in dias for _ in range(por_dia)]
+        origem = "CR" if conta == CLIENTES else "CP" if tipo == "Expense" else "BC"
+        descricao = "Recebimento" if tipo == "Income" else "Pagamento"
+        for data, parte in zip(datas, distribuir(total, [sorteio.uniform(0.4, 1.6) for _ in datas])):
+            if parte:
+                lancar(data, tipo, origem, descricao, parte)
+    for mes, total in sorted(razao.transferido.items()):
+        if mes >= PRIMEIRO_MES_EXTRATO:
+            for tipo in ("Income", "Expense"):
+                lancar(dia_util(mes, 28), tipo, "BC", "Transferência", total)
+    return sorted(registros, key=lambda r: (r["date"], r["id"]))
+
+
 def mapa_de_contas():
     itens = [{"conta": prefixo, "linha": linha} for prefixo, linha in sorted(PREFIXOS_MAPEADOS.items())]
     itens += [{"conta": conta, "linha": linha} for conta, _, _, linha in CONTAS if linha]
@@ -740,7 +809,7 @@ def main():
     codigos_reduzidos = {}
     for posicao, conta in enumerate(sorted({c for c, *_ in CONTAS} | set(NOMES_SINTETICAS))):
         codigos_reduzidos[conta] = 1001 + posicao
-    registros = []
+    registros, movimentos = [], []
     for id_empresa, perfil in PERFIS.items():
         assert obra_da_empresa[id_empresa] == perfil["obra"], id_empresa
         simulador = Simulador(id_empresa, perfil, escala_da_obra(perfil["obra"]))
@@ -751,10 +820,12 @@ def main():
             # A única conta analítica sem linha é a do Parque, deixada assim para a conferência ter o que mostrar.
             assert resolver_linha(conta, linhas_diretas, PREFIXOS_MAPEADOS) or conta == ADIANTAMENTO_CONCILIAR, conta
         registros += balancete_da_empresa(id_empresa, razao, plano, simulador.meses, codigos_reduzidos)
+        movimentos += extrato_da_empresa(id_empresa, razao)
         print(f"empresa {id_empresa}: {len(plano)} contas analíticas")
     escrever("companies.json", {"data": cadastro})
     escrever("trial-balance.json", {"results": registros}, compacto=True)
     escrever("mapa-contas.json", mapa_de_contas())
+    escrever("extrato.json", {"results": movimentos}, compacto=True)
 
 
 if __name__ == "__main__":

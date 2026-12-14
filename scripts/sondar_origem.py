@@ -298,6 +298,35 @@ def sondar_plano_carga(sondar, respostas, args, hoje):
         args.empresa = empresa
 
 
+def total_informado(conteudo):
+    return ((conteudo or {}).get("resultSetMetadata") or {}).get("count")
+
+
+def avaliar_filtro_empresa(total, por_empresa):
+    """O caixa diário depende de a API respeitar companyId no extrato, cuja resposta não diz a empresa."""
+    if not total or None in por_empresa:
+        return "sem resposta suficiente para concluir"
+    if sum(por_empresa) == total:
+        return "a API filtra por empresa" if len(por_empresa) > 1 else "uma empresa so, nao da para concluir"
+    if all(quantidade == total for quantidade in por_empresa):
+        return "a API ignora o filtro de empresa"
+    return "a soma das empresas nao bate com o total; ver antes de carregar"
+
+
+# Uma chamada por empresa, com uma linha cada, porque só a contagem interessa.
+def sondar_extrato_por_empresa(sondar, respostas, args):
+    periodo = {"startDate": args.inicio, "endDate": args.fim, "limit": 1, "offset": 0}
+    sondar("companies", "companies", {"limit": 200, "offset": 0})
+    sondar("extrato-todas", "accounts-statements", periodo)
+    empresas = [e["id"] for e in (respostas.get("companies") or {}).get("results") or [] if e.get("id") is not None]
+    for empresa in empresas:
+        sondar(f"extrato-empresa-{empresa}", "accounts-statements", {**periodo, "companyId": empresa})
+    total = total_informado(respostas.get("extrato-todas"))
+    por_empresa = [total_informado(respostas.get(f"extrato-empresa-{empresa}")) for empresa in empresas]
+    print(f"  movimentos: {total} sem filtro; por empresa: {dict(zip(empresas, por_empresa))}")
+    print(f"  {avaliar_filtro_empresa(total, por_empresa)}")
+
+
 def main():
     parser = argparse.ArgumentParser()
     hoje = date.today()
@@ -306,8 +335,9 @@ def main():
     parser.add_argument("--so", help="nome de um recurso para testar sozinho")
     parser.add_argument("--mes", help="mes do balancete, aaaa-mm (padrao: mes anterior)")
     parser.add_argument("--empresa", type=int, help="codigo da empresa do balancete")
-    parser.add_argument("--plano", choices=("carga",),
-                        help="carga: a primeira pagina de cada endpoint que a carga usa, com os parametros dela")
+    parser.add_argument("--plano", choices=("carga", "extrato"),
+                        help="carga: a primeira pagina de cada endpoint que a carga usa, com os parametros dela; "
+                             "extrato: confere se a API filtra o extrato por empresa")
     args = parser.parse_args()
 
     autenticacao = ler_env()
@@ -343,6 +373,9 @@ def main():
     if args.plano == "carga":
         sondar_plano_carga(sondar, respostas, args, hoje)
         args.so = "trial-balance"
+    elif args.plano == "extrato":
+        sondar_extrato_por_empresa(sondar, respostas, args)
+        args.so = "accounts-statements"
     for nome, caminho, params in ([] if args.plano else recursos(args.inicio, args.fim)):
         contabil_sem_empresa = args.so in CONTABEIS and not args.empresa and nome == "companies"
         if not args.so or args.so == nome or contabil_sem_empresa:

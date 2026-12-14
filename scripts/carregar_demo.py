@@ -55,6 +55,7 @@ PASTA_CONTABIL = PASTA_DADOS / "contabil"
 ARQUIVOS_CONTABEIS = {
     "companies": ("companies.json", "data"),
     "trial-balance": ("trial-balance.json", "results"),
+    "accounts-statements": ("extrato.json", "results"),
 }
 ARQUIVO_MAPA_CONTAS = PASTA_CONTABIL / "mapa-contas.json"
 ORIGEM_MAPA_DEMO = "demo"
@@ -166,6 +167,7 @@ def recarregar_staging(conexao, tenant, com_complementos, com_crm, com_contabil=
             # Empresas e saldos contabeis ligam a obra a SPE pelo centro de custo, que ja esta no staging.
             if com_contabil:
                 cur.execute("select staging.recarregar_contabil(%s)", (tenant,))
+                cur.execute("select staging.recarregar_caixa_diario(%s)", (tenant,))
             fechar_execucao_ok(cur, id_execucao, None, None)
         conexao.commit()
     except Exception as erro:
@@ -176,7 +178,7 @@ def recarregar_staging(conexao, tenant, com_complementos, com_crm, com_contabil=
 
 # O(n) no total de registros dos arquivos contabeis; cada registro passa uma vez pela lista de campos permitidos.
 def ler_dados_contabeis(pasta=PASTA_CONTABIL):
-    """Registros de companies e trial-balance ja filtrados, por endpoint; so os arquivos que existem."""
+    """Registros de companies, trial-balance e extrato ja filtrados, por endpoint; so os arquivos que existem."""
     contabeis = {}
     for endpoint, (arquivo, campo_lista) in ARQUIVOS_CONTABEIS.items():
         caminho = pasta / arquivo

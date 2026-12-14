@@ -10,7 +10,7 @@ describe("gruposMenu", () => {
   it("diretor vê os quatro grupos, com a conferência na análise e Carga, Monitor, Auditoria, Usuários e Assistente na administração", () => {
     expect(resumo("diretor")).toEqual([
       ["Obras", ["/", "/dre", "/obras", "/unidades"]],
-      ["Contabilidade", ["/empresas"]],
+      ["Contabilidade", ["/empresas", "/caixa"]],
       ["Análise", ["/assistente", "/conferencia"]],
       ["Administração", ["/carga", "/monitor", "/auditoria", "/usuarios", "/assistente/configuracao"]],
     ]);
@@ -19,7 +19,7 @@ describe("gruposMenu", () => {
   it("financeiro vê a conferência e Carga na administração, mas não Monitor nem Auditoria", () => {
     expect(resumo("financeiro")).toEqual([
       ["Obras", ["/", "/dre", "/obras", "/unidades"]],
-      ["Contabilidade", ["/empresas"]],
+      ["Contabilidade", ["/empresas", "/caixa"]],
       ["Análise", ["/assistente", "/conferencia"]],
       ["Administração", ["/carga"]],
     ]);
@@ -28,7 +28,7 @@ describe("gruposMenu", () => {
   it("leitura vê a contabilidade e fica sem o grupo da administração", () => {
     expect(resumo("leitura")).toEqual([
       ["Obras", ["/", "/dre", "/obras", "/unidades"]],
-      ["Contabilidade", ["/empresas"]],
+      ["Contabilidade", ["/empresas", "/caixa"]],
       ["Análise", ["/assistente"]],
     ]);
   });
@@ -54,9 +54,9 @@ describe("gruposMenu", () => {
     expect(new Set(todos).size).toBe(todos.length);
   });
 
-  it("chama de Empresas o item da contabilidade", () => {
+  it("a contabilidade tem Empresas e Caixa diário", () => {
     const contabilidade = gruposMenu("leitura").find((grupo) => grupo.chave === "contabilidade");
-    expect(contabilidade?.itens.map((item) => item.rotulo)).toEqual(["Empresas"]);
+    expect(contabilidade?.itens.map((item) => item.rotulo)).toEqual(["Empresas", "Caixa diário"]);
   });
 });
 

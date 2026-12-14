@@ -5,7 +5,7 @@ marca em app.marca_carga. Cada tarefa grava numa transação, e a marca avança 
 passa pela lista de campos permitidos antes de virar hash e payload, então dado pessoal não chega
 ao banco. No fim recarrega o staging do tenant.
 
-Títulos a pagar, parcelas a receber e balancete gravam em fatias. Quando a cota acaba, o que foi lido fica em
+Títulos a pagar, parcelas a receber, extrato e balancete gravam em fatias. Quando a cota acaba, o que foi lido fica em
 raw, a execução seguinte lê só o que falta e a marca só avança no fim do ciclo (ADR 0025). No fim de cada execução
 app.carga_pendencia (0073) fica com as tarefas que não terminaram; a agenda (0077) cria o pedido do dia seguinte
 enquanto houver pendência, e o pedido que parou só na cota fecha como concluído, com saída 0.
@@ -169,8 +169,7 @@ PLANO_BULK = PLANO_COMUM + (
            "defaulters-receivable-bills/by-aging", completa=True),
 ) + PLANO_CONTABIL
 
-# O extrato vem antes das parcelas a receber: com a mesma marca a ordem do plano se mantém, e o título a receber
-# que teve movimento no dia entra na releitura da noite.
+# O extrato vem antes das parcelas a receber, para o título que teve movimento no dia entrar na releitura da noite.
 PLANO_SO_REST = PLANO_COMUM + (
     Tarefa("accounts-statements", "extrato", "accounts-statements"),
     Tarefa("bills", "titulos_rest", "bills"),
@@ -181,6 +180,11 @@ PLANO_SO_REST = PLANO_COMUM + (
 
 # No caminho só REST, o aviso de orçamento alterado é atendido por outra tarefa do plano.
 EVENTO_DA_TAREFA_REST = {"building-cost-estimations/items": "building-cost-estimation-items"}
+
+
+# Custa uma chamada por empresa na noite comum e sustenta o caixa diário. Pela marca, o ciclo de títulos, que leva
+# dias sem marca nenhuma, passaria na frente e gastaria a cota.
+TAREFAS_PRIORITARIAS = ("accounts-statements",)
 
 
 @dataclass
@@ -198,6 +202,8 @@ class Contexto:
     contas_com_balancete: dict = field(default_factory=dict)
     competencias_fechadas: dict = field(default_factory=dict)
     titulos_receber: dict = field(default_factory=dict)
+    empresas: set = field(default_factory=set)
+    extrato_com_empresa: bool = False
     concluidas: set = field(default_factory=set)
     compartilhado: dict = field(default_factory=dict)
     retomadas: dict = field(default_factory=dict)
@@ -223,6 +229,8 @@ PARAMETROS_CADASTRO = {"units": {"additionalData": "ALL"}}
 def cadastro(ctx, tarefa, marca):
     for pagina in ctx.cliente.listar(tarefa.recurso, PARAMETROS_CADASTRO.get(tarefa.recurso, {})):
         for registro in pagina:
+            if tarefa.endpoint == "companies":
+                ctx.empresas.update(_inteiros(registro.get("id")))
             yield tarefa.endpoint, registro
 
 
@@ -297,15 +305,66 @@ def bulk_completo(ctx, tarefa, marca):
             yield tarefa.endpoint, registro
 
 
+AVISO_EXTRATO_SEM_EMPRESA = ("accounts-statements: a API devolveu o mesmo movimento para empresas diferentes; "
+                             "gravado sem empresa, e o caixa diário não usa esses dias")
+
+
+def periodos_do_extrato(ctx, retomada, marca):
+    """(código, início, fim) de cada leitura. A noite comum é um período só. O histórico sai mês a mês, para a cota
+    que acaba no meio continuar do mês seguinte; o código aaaamm vai no ponto de retomada."""
+    hoje = ctx.hoje
+    if marca and not retomada and (ctx.extrato_com_empresa or not ctx.empresas):
+        # lançamento retroativo no extrato entra pela sobreposição de alguns dias
+        return [(0, marca - timedelta(days=ctx.dias_pagamento), hoje)]
+    inicio = date.fromisoformat(ctx.inicio_janela(retomada.iniciada_em if retomada else None))
+    cursor = retomada.ultimo_id if retomada else 0
+    periodos = []
+    while inicio <= hoje:
+        fim = min(_fim_mes(_inicio_mes(inicio)), hoje)
+        codigo = inicio.year * 100 + inicio.month
+        if codigo > cursor:
+            periodos.append((codigo, inicio, fim))
+        inicio = fim + timedelta(days=1)
+    return periodos
+
+
+# O(p x e) chamadas REST em p períodos e e empresas, mais as páginas de 200; memória O(movimentos de um período).
 def extrato(ctx, tarefa, marca):
-    # lançamento retroativo no extrato entra pela sobreposição de alguns dias
-    inicio = (marca - timedelta(days=ctx.dias_pagamento)).isoformat() if marca else ctx.inicio_janela()
+    """Extrato lido empresa por empresa: a resposta não diz de quem é o movimento, só o filtro companyId diz.
+
+    Extrato gravado antes de existir a leitura por empresa é relido na janela inteira, uma vez. Movimento que
+    volta para duas empresas mostra que o filtro não valeu; o período entra sem empresa, em vez de atribuir o
+    caixa de uma a outra."""
+    retomada = ctx.retomadas.get(tarefa.endpoint)
+    inicio_ciclo = retomada.iniciada_em if retomada else ctx.hoje
+    cursor = retomada.ultimo_id if retomada else 0
+    recentes = (marca - timedelta(days=ctx.dias_pagamento)).isoformat() if marca else ""
     movimentados = ctx.compartilhado.setdefault("titulos_receber_movimentados", set())
-    for pagina in ctx.cliente.listar(tarefa.recurso, {"startDate": inicio, "endDate": ctx.hoje.isoformat()}):
-        for registro in pagina:
-            if str(registro.get("type") or "").lower() in ("income", "entrada"):
-                movimentados.update(_inteiros(registro.get("billId")))
-            yield tarefa.endpoint, registro
+    empresas = sorted(ctx.empresas) or [None]
+
+    def ler(periodo):
+        nonlocal cursor
+        codigo, inicio, fim = periodo
+        datas = {"startDate": inicio.isoformat(), "endDate": fim.isoformat()}
+        movimentos, dono = [], {}
+        filtro_valeu = True
+        for empresa in empresas:
+            parametros = datas if empresa is None else {**datas, "companyId": empresa}
+            for pagina in ctx.cliente.listar(tarefa.recurso, parametros):
+                for registro in pagina:
+                    filtro_valeu &= dono.setdefault(registro.get("id"), empresa) == empresa
+                    movimentos.append(registro if empresa is None else {**registro, "companyId": empresa})
+                    if (str(registro.get("type") or "").lower() in ("income", "entrada")
+                            and str(registro.get("date") or "") >= recentes):
+                        movimentados.update(_inteiros(registro.get("billId")))
+        if not filtro_valeu:
+            if AVISO_EXTRATO_SEM_EMPRESA not in ctx.avisos:
+                ctx.avisos.append(AVISO_EXTRATO_SEM_EMPRESA)
+            movimentos = [{**registro, "companyId": None} for registro in movimentos]
+        cursor = codigo
+        return [(tarefa.endpoint, registro) for registro in movimentos]
+
+    yield from em_fatias(periodos_do_extrato(ctx, retomada, marca), ler, lambda: Retomada(inicio_ciclo, cursor), 1)
 
 
 def _sub_recurso_do_titulo(ctx, id_titulo, sub):
@@ -902,6 +961,17 @@ class RepositorioBanco:
                     titulos[int(chave)] = True
         return titulos
 
+    def ler_empresas(self, tenant):
+        """Códigos das empresas do cadastro em raw e se o extrato já foi gravado com empresa alguma vez. O exists
+        para no primeiro movimento com empresa; sem nenhum, percorre o extrato do tenant, O(m), uma vez por carga."""
+        with self.conexao.cursor() as cur:
+            cur.execute("select chave_origem::int from raw.registro where tenant_id = %s and endpoint = 'companies' "
+                        "and chave_origem ~ '^\\d{1,9}$'", (tenant,))
+            empresas = {codigo for (codigo,) in cur.fetchall()}
+            cur.execute("select exists (select 1 from raw.registro where tenant_id = %s "
+                        "and endpoint = 'accounts-statements' and payload ? 'companyId')", (tenant,))
+            return empresas, cur.fetchone()[0]
+
     def ler_retomadas(self, tenant):
         with self.conexao.cursor() as cur:
             cur.execute("select endpoint, iniciada_em, ultimo_id_origem from app.carga_retomada where tenant_id = %s",
@@ -1074,6 +1144,8 @@ class RepositorioBanco:
         # Transação própria: um valor anômalo do balancete não desfaz o staging das obras.
         with self.conexao.transaction(), self.conexao.cursor() as cur:
             cur.execute("select staging.recarregar_contabil(%s)", (tenant,))
+            # depois do contábil, que cria as empresas em app.empresa
+            cur.execute("select staging.recarregar_caixa_diario(%s)", (tenant,))
 
     def ler_eventos_pendentes(self, tenant, origem, limite):
         with self.conexao.cursor() as cur:
@@ -1486,13 +1558,15 @@ def ordenar_pela_marca(plano, marcas):
 
     O balancete mensal vem antes das demais: todo o realizado do painel sai da contabilidade, e o ciclo dos
     títulos de um cliente grande leva dias. Fora a primeira carga, ele custa poucas chamadas por empresa
-    (os meses de revisão), e a retomada guarda o ponto quando a cota corta o histórico no meio.
+    (os meses de revisão), e a retomada guarda o ponto quando a cota corta o histórico no meio. O extrato vem
+    antes dele pelo mesmo motivo (TAREFAS_PRIORITARIAS).
     """
     comuns = [t for t in plano if t in PLANO_COMUM]
     contabeis = [t for t in plano if t in PLANO_CONTABIL]
-    demais = [t for t in plano if t not in PLANO_COMUM and t not in PLANO_CONTABIL]
+    prioritarias = [t for t in plano if t.endpoint in TAREFAS_PRIORITARIAS]
+    demais = [t for t in plano if t not in PLANO_COMUM and t not in PLANO_CONTABIL and t not in prioritarias]
     demais.sort(key=lambda t: (marcas.get(t.endpoint) is not None, marcas.get(t.endpoint) or date.min))
-    return comuns + contabeis + demais
+    return comuns + prioritarias + contabeis + demais
 
 
 # Recursos que completam o painel sem sustentar a folha de conferência: o mapa imobiliário (DRE de viabilidade)
@@ -1651,6 +1725,7 @@ def executar(cliente, repositorio, tenant, hoje, **opcoes):
     ctx.empresas_com_balancete = set(ctx.contas_com_balancete)
     ctx.competencias_fechadas = repositorio.ler_competencias_fechadas(tenant)
     ctx.titulos_receber = repositorio.ler_titulos_receber(tenant)
+    ctx.empresas, ctx.extrato_com_empresa = repositorio.ler_empresas(tenant)
     ctx.retomadas = repositorio.ler_retomadas(tenant)
     ciclo_aberto = bool(ctx.retomadas)
     if "bills" in ctx.retomadas:

@@ -71,6 +71,23 @@ class TesteSondagem(unittest.TestCase):
                                ["--so", "companies"])
         self.assertNotIn("senha-teste", json.dumps(relatorio))
 
+    def test_plano_extrato_chama_uma_vez_por_empresa_e_nao_toca_no_balancete(self):
+        empresas = {"companies": [{"id": 7}, {"id": 9}], "accounts-statements": [{"id": 1}]}
+        with ApiFalsa(rest=empresas) as api:
+            relatorio = sondar({"ORIGEM_URL_BASE": api.url_base, "ORIGEM_AUTENTICACAO": "basic",
+                                "ORIGEM_USUARIO": "usuario-teste", "ORIGEM_SENHA": "senha-teste"},
+                               ["--plano", "extrato"])
+        self.assertEqual([(r["recurso"], r["params"].get("companyId")) for r in relatorio],
+                         [("companies", None), ("extrato-todas", None),
+                          ("extrato-empresa-7", 7), ("extrato-empresa-9", 9)])
+
+    def test_avaliacao_do_filtro_de_empresa(self):
+        for total, por_empresa, esperado in ((10, [4, 6, 0], "filtra por empresa"), (10, [10, 10], "ignora"),
+                                             (10, [4, 5], "nao bate"), (10, [10], "nao da para concluir"),
+                                             (None, [4], "sem resposta"), (10, [4, None], "sem resposta")):
+            with self.subTest(total=total, por_empresa=por_empresa):
+                self.assertIn(esperado, sondar_origem.avaliar_filtro_empresa(total, por_empresa))
+
     def test_timeout_de_leitura_vira_status_zero_sem_derrubar(self):
         with mock.patch.object(sondar_origem.urllib.request, "urlopen", side_effect=TimeoutError) as abrir, \
                 mock.patch.object(sondar_origem.time, "sleep", lambda _: None), \
