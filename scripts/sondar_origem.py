@@ -17,6 +17,10 @@ Uso:
     python scripts/sondar_origem.py --inicio 2025-01-01 --fim 2025-12-31
     python scripts/sondar_origem.py --so trial-balance --mes 2026-08 --empresa 11
     python scripts/sondar_origem.py --plano carga --mes 2026-06
+    python scripts/sondar_origem.py --plano contas
+
+O plano contas le as contas-correntes e confere se o extrato filtra por conta. Numero de conta e
+agencia nao saem na tela nem em dados/brutos: so contagens por banco, tipo e empresa.
 """
 
 import argparse
@@ -40,6 +44,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 PASTA_BRUTOS = RAIZ / "dados" / "brutos"
 BASE = ""  # vem de ORIGEM_URL_BASE no .env
 PAUSA = 0.5  # 120 req/min no pior caso, abaixo das 200 da conta
+PARAMETROS_SIGILOSOS = {"accountNumber"}
 # Bulk tem limite próprio de 20 por minuto, dividido com as outras integrações do cliente.
 PAUSA_BULK = 3.5
 
@@ -302,15 +307,53 @@ def total_informado(conteudo):
     return ((conteudo or {}).get("resultSetMetadata") or {}).get("count")
 
 
-def avaliar_filtro_empresa(total, por_empresa):
-    """O caixa diário depende de a API respeitar companyId no extrato, cuja resposta não diz a empresa."""
+def avaliar_filtro_empresa(total, por_empresa, filtro="empresa"):
+    """O caixa diário depende de a API respeitar companyId no extrato, cuja resposta não diz a empresa nem a conta."""
     if not total or None in por_empresa:
         return "sem resposta suficiente para concluir"
     if sum(por_empresa) == total:
-        return "a API filtra por empresa" if len(por_empresa) > 1 else "uma empresa so, nao da para concluir"
+        return f"a API filtra por {filtro}" if len(por_empresa) > 1 else f"uma {filtro} so, nao da para concluir"
     if all(quantidade == total for quantidade in por_empresa):
-        return "a API ignora o filtro de empresa"
-    return "a soma das empresas nao bate com o total; ver antes de carregar"
+        return f"a API ignora o filtro de {filtro}"
+    return f"a soma por {filtro} nao bate com o total; ver antes de carregar"
+
+
+def contar_por(itens, chave):
+    contagem = {}
+    for item in itens:
+        valor = chave(item)
+        contagem[valor] = contagem.get(valor, 0) + 1
+    return dict(sorted(contagem.items(), key=lambda par: str(par[0])))
+
+
+# Conta corrente é dado bancário: o número só vive na memória, para o filtro do extrato.
+def sondar_contas(sondar, respostas, args):
+    sondar("contas", "checking-accounts", {"accountStatus": "ALL", "limit": 200, "offset": 0}, sigiloso=True)
+    contas = (respostas.get("contas") or {}).get("results") or []
+    print(f"  contas: {len(contas)}; por banco: {contar_por(contas, lambda c: c.get('bankNumber'))}")
+    print(f"  por tipo: {contar_por(contas, lambda c: (c.get('accountType') or {}).get('id'))}; "
+          f"por empresa: {contar_por(contas, lambda c: c.get('companyId'))}; "
+          f"por situacao: {contar_por(contas, lambda c: c.get('accountStatus'))}")
+    if total_informado(respostas.get("contas")) not in (None, len(contas)):
+        print("  mais de 200 contas: so a primeira pagina entrou na conta")
+    pares = list(dict.fromkeys((c.get("companyId"), c.get("accountNumber")) for c in contas if c.get("accountNumber")))
+    # Cada conta custa uma chamada da cota do dia; acima do teto a soma não fecha e só a contagem por conta vale.
+    todas = len(pares) <= args.max_contas
+    if not todas:
+        print(f"  {len(pares)} contas; so as {args.max_contas} primeiras vao ao extrato (--max-contas muda o teto)")
+        pares = pares[:args.max_contas]
+    periodo = {"startDate": args.inicio, "endDate": args.fim, "limit": 1, "offset": 0}
+    sondar("extrato-todas", "accounts-statements", periodo)
+    for indice, (empresa, conta) in enumerate(pares, start=1):
+        filtro = {**periodo, "accountNumber": conta, **({"companyId": empresa} if empresa is not None else {})}
+        sondar(f"extrato-conta-{indice}", "accounts-statements", filtro, sigiloso=True)
+    total = total_informado(respostas.get("extrato-todas"))
+    por_conta = [total_informado(respostas.get(f"extrato-conta-{indice}")) for indice in range(1, len(pares) + 1)]
+    print(f"  movimentos: {total} sem filtro; por conta: {por_conta}")
+    if todas:
+        print(f"  {avaliar_filtro_empresa(total, por_conta, 'conta')}")
+    else:
+        print("  sem todas as contas a soma nao prova o filtro; rode de novo com --max-contas maior")
 
 
 # Uma chamada por empresa, com uma linha cada, porque só a contagem interessa.
@@ -335,9 +378,12 @@ def main():
     parser.add_argument("--so", help="nome de um recurso para testar sozinho")
     parser.add_argument("--mes", help="mes do balancete, aaaa-mm (padrao: mes anterior)")
     parser.add_argument("--empresa", type=int, help="codigo da empresa do balancete")
-    parser.add_argument("--plano", choices=("carga", "extrato"),
+    parser.add_argument("--plano", choices=("carga", "extrato", "contas"),
                         help="carga: a primeira pagina de cada endpoint que a carga usa, com os parametros dela; "
-                             "extrato: confere se a API filtra o extrato por empresa")
+                             "extrato: confere se a API filtra o extrato por empresa; "
+                             "contas: conta as contas-correntes e confere se o extrato filtra por conta")
+    parser.add_argument("--max-contas", type=int, default=20,
+                        help="no plano contas, quantas contas vao ao extrato (uma chamada cada)")
     args = parser.parse_args()
 
     autenticacao = ler_env()
@@ -351,21 +397,26 @@ def main():
     relatorio = []
     respostas = {}
 
-    def sondar(nome, caminho, params, pausa=PAUSA):
+    def sondar(nome, caminho, params, pausa=PAUSA, sigiloso=False):
         url = montar_url(caminho)
         completa = url + ("?" + urllib.parse.urlencode(params) if params else "")
         status, texto, segundos = chamar("GET", completa, cabecalhos)
         qtd = contar_registros(texto) if status == 200 else None
         print(f"  {status:>3} {formato:<14} {nome:<28} {segundos}s" + (f" ({qtd} reg.)" if qtd is not None else ""))
-        relatorio.append({"recurso": nome, "formato": formato, "url": url, "params": params,
+        registrados = {chave: ("oculto" if sigiloso and chave in PARAMETROS_SIGILOSOS else valor)
+                       for chave, valor in params.items()}
+        relatorio.append({"recurso": nome, "formato": formato, "url": url, "params": registrados,
                           "status": status, "segundos": segundos, "registros": qtd,
-                          "erro": None if status == 200 else texto[:400]})
+                          "erro": None if status == 200 or sigiloso else texto[:400]})
         if status == 200:
             try:
                 conteudo = json.loads(texto)
             except ValueError:
                 conteudo = {"_texto": texto}
             respostas[nome] = conteudo
+            if sigiloso:
+                time.sleep(pausa)
+                return
             (PASTA_BRUTOS / f"{nome}__{formato}.json").write_text(
                 json.dumps(conteudo, ensure_ascii=False, indent=1), encoding="utf-8")
         time.sleep(pausa)
@@ -375,6 +426,9 @@ def main():
         args.so = "trial-balance"
     elif args.plano == "extrato":
         sondar_extrato_por_empresa(sondar, respostas, args)
+        args.so = "accounts-statements"
+    elif args.plano == "contas":
+        sondar_contas(sondar, respostas, args)
         args.so = "accounts-statements"
     for nome, caminho, params in ([] if args.plano else recursos(args.inicio, args.fim)):
         contabil_sem_empresa = args.so in CONTABEIS and not args.empresa and nome == "companies"

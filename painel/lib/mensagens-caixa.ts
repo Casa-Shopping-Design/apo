@@ -9,4 +9,11 @@ export const mensagensCaixa = {
   saldoParcial: "O saldo soma só as empresas que têm balancete; a variação soma todas.",
   semConferencia: "Ainda não há mês inteiro de extrato para comparar com a contabilidade.",
   conferenciaIndisponivel: "Não foi possível carregar a conferência agora. Recarregue a página em alguns minutos.",
+  conciliacaoIndisponivel: "Não foi possível carregar a conciliação agora. Recarregue a página em alguns minutos.",
+  pendenciasIndisponiveis: "Não foi possível carregar a lista agora. Recarregue a página em alguns minutos.",
+  conciliacaoSemExtrato: "O extrato ainda não foi lido movimento a movimento. O quadro aparece depois da próxima carga.",
+  semPendencias: "Nenhum movimento sem conciliação neste filtro.",
+  paginaVazia: "Esta página não tem movimentos. Volte para a primeira.",
+  avisoContas:
+    "O extrato do ERP não diz a conta do movimento. A lista pode trazer conta que o financeiro não concilia, como o caixa físico.",
 } as const;
