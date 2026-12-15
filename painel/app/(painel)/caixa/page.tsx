@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { AvisoTelaEmpresa } from "@/componentes/CabecalhoEmpresa";
 import { CartaoValor } from "@/componentes/CartaoValor";
 import { FiltroCaixa } from "@/componentes/FiltroCaixa";
 import { GraficoCaixa } from "@/componentes/GraficoCaixa";
+import { QuadroConciliacaoExtrato } from "@/componentes/QuadroConciliacaoExtrato";
 import { TabelaConferenciaCaixa } from "@/componentes/TabelaConferenciaCaixa";
 import {
   empresasDoFiltro,
@@ -13,10 +15,11 @@ import {
   type FiltroCaixa as Filtro,
   type ResumoCaixa,
 } from "@/lib/caixa";
-import { listarConferenciaCaixa, listarDiasCaixa, listarEmpresasCaixa } from "@/lib/consultas/caixa";
+import { listarConferenciaCaixa, listarDiasCaixa, listarEmpresasCaixa, listarResumoConciliacao } from "@/lib/consultas/caixa";
 import { lerAcessoEmpresas } from "@/lib/consultas/empresas";
 import { formatarData, formatarPercentual, formatarReal } from "@/lib/formatar";
 import { mensagensCaixa } from "@/lib/mensagens-caixa";
+import { enderecoPendencias } from "@/lib/pendencias-extrato";
 
 export const metadata: Metadata = { title: "Caixa diário" };
 
@@ -145,10 +148,12 @@ export default async function PaginaCaixa({ searchParams }: PageProps<"/caixa">)
   if (empresas.length === 0) return <AvisoTelaEmpresa tela={titulo} mensagem={mensagensCaixa.semExtrato} />;
 
   const filtro = lerFiltroCaixa(await searchParams, empresas);
-  const [dias, meses] = await Promise.all([
+  const [dias, meses, conciliacao] = await Promise.all([
     listarDiasCaixa(filtro).catch(() => null),
     listarConferenciaCaixa(filtro.empresaId).catch(() => null),
+    listarResumoConciliacao().catch(() => null),
   ]);
+  const conciliacaoDoFiltro = conciliacao?.filter((empresa) => !filtro.empresaId || empresa.empresaId === filtro.empresaId);
 
   return (
     <>
@@ -171,6 +176,27 @@ export default async function PaginaCaixa({ searchParams }: PageProps<"/caixa">)
         {meses === null && <p role="alert" className="text-alerta">{mensagensCaixa.conferenciaIndisponivel}</p>}
         {meses?.length === 0 && <p>{mensagensCaixa.semConferencia}</p>}
         {meses && meses.length > 0 && <TabelaConferenciaCaixa meses={meses} />}
+      </section>
+      <section aria-labelledby="titulo-conciliacao-erp" className="flex flex-col gap-3 secao">
+        <div className="flex flex-col gap-1">
+          <h2 id="titulo-conciliacao-erp" className="font-serif text-xl font-semibold">Conciliado no ERP?</h2>
+          <p className="text-sm text-suave">
+            Movimentos do extrato que o financeiro ainda não conciliou no ERP, por idade. Clique no número para ver a lista.
+          </p>
+        </div>
+        {conciliacaoDoFiltro === undefined && <p role="alert" className="text-alerta">{mensagensCaixa.conciliacaoIndisponivel}</p>}
+        {conciliacaoDoFiltro && conciliacaoDoFiltro.length === 0 && <p>{mensagensCaixa.conciliacaoSemExtrato}</p>}
+        {conciliacaoDoFiltro && conciliacaoDoFiltro.length > 0 && (
+          <>
+            <QuadroConciliacaoExtrato empresas={conciliacaoDoFiltro} />
+            <Link
+              href={enderecoPendencias({ empresaId: filtro.empresaId })}
+              className="w-fit text-sm text-destaque-forte underline decoration-destaque-forte/30 underline-offset-4 hover:decoration-current"
+            >
+              Ver todos os movimentos sem conciliação
+            </Link>
+          </>
+        )}
       </section>
     </>
   );

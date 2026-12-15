@@ -17,8 +17,11 @@ from api_falsa import ApiFalsa  # noqa: E402
 EMPRESAS = {"companies": [{"id": 7, "name": "Empresa A"}], "units": [{"id": 1, "enterpriseId": 3}]}
 
 
-def sondar(ambiente, argumentos):
-    """Roda a sondagem com o .env do teste e uma pasta temporária; devolve o relatório gravado."""
+def sondar(ambiente, argumentos, saida=None, brutos=None):
+    """Roda a sondagem com o .env do teste e uma pasta temporária; devolve o relatório gravado.
+
+    saida recebe o que a sondagem mostrou na tela e brutos, o texto de todo arquivo gravado na pasta.
+    """
     with tempfile.TemporaryDirectory() as pasta, \
             mock.patch.dict(os.environ, ambiente, clear=True), \
             mock.patch.object(sondar_origem, "PASTA_BRUTOS", Path(pasta)), \
@@ -26,8 +29,10 @@ def sondar(ambiente, argumentos):
             mock.patch.object(sondar_origem, "PAUSA", 0), \
             mock.patch.object(sondar_origem.time, "sleep", lambda _: None), \
             mock.patch.object(sys, "argv", ["sondar_origem.py", *argumentos]), \
-            contextlib.redirect_stdout(io.StringIO()):
+            contextlib.redirect_stdout(saida if saida is not None else io.StringIO()):
         sondar_origem.main()
+        if brutos is not None:
+            brutos.extend(arquivo.read_text(encoding="utf-8") for arquivo in Path(pasta).rglob("*.json"))
         return json.loads((Path(pasta) / "_relatorio_sondagem.json").read_text(encoding="utf-8"))
 
 
@@ -81,12 +86,41 @@ class TesteSondagem(unittest.TestCase):
                          [("companies", None), ("extrato-todas", None),
                           ("extrato-empresa-7", 7), ("extrato-empresa-9", 9)])
 
+    def test_plano_contas_nao_grava_nem_mostra_numero_de_conta(self):
+        contas = [{"companyId": 7, "accountNumber": "conta-sigilosa-a", "agencyNumber": "agencia-sigilosa", "bankNumber": "033",
+                   "accountType": {"id": "B"}, "accountStatus": "ENABLED"},
+                  {"companyId": 9, "accountNumber": "conta-sigilosa-b", "agencyNumber": "agencia-sigilosa", "bankNumber": "001",
+                   "accountType": {"id": "C"}, "accountStatus": "DISABLED"}]
+        saida, brutos = io.StringIO(), []
+        with ApiFalsa(rest={"checking-accounts": contas, "accounts-statements": [{"id": 1}]}) as api:
+            relatorio = sondar({"ORIGEM_URL_BASE": api.url_base, "ORIGEM_AUTENTICACAO": "basic",
+                                "ORIGEM_USUARIO": "usuario-teste", "ORIGEM_SENHA": "senha-teste"},
+                               ["--plano", "contas"], saida, brutos)
+        self.assertEqual([r["recurso"] for r in relatorio], ["contas", "extrato-todas", "extrato-conta-1", "extrato-conta-2"])
+        self.assertEqual(relatorio[2]["params"]["accountNumber"], "oculto")
+        self.assertEqual(relatorio[2]["params"]["companyId"], 7)
+        self.assertTrue(brutos)
+        for texto in (saida.getvalue(), *brutos):
+            self.assertNotIn("sigilosa", texto)
+        self.assertIn("por banco: {'001': 1, '033': 1}", saida.getvalue())
+
+    def test_plano_contas_respeita_o_teto_de_chamadas(self):
+        contas = [{"companyId": 7, "accountNumber": f"conta-{letra}"} for letra in "abcd"]
+        saida = io.StringIO()
+        with ApiFalsa(rest={"checking-accounts": contas, "accounts-statements": [{"id": 1}]}) as api:
+            relatorio = sondar({"ORIGEM_URL_BASE": api.url_base, "ORIGEM_AUTENTICACAO": "basic",
+                                "ORIGEM_USUARIO": "usuario-teste", "ORIGEM_SENHA": "senha-teste"},
+                               ["--plano", "contas", "--max-contas", "2"], saida)
+        self.assertEqual(len([r for r in relatorio if r["recurso"].startswith("extrato-conta")]), 2)
+        self.assertIn("a soma nao prova o filtro", saida.getvalue())
+
     def test_avaliacao_do_filtro_de_empresa(self):
         for total, por_empresa, esperado in ((10, [4, 6, 0], "filtra por empresa"), (10, [10, 10], "ignora"),
                                              (10, [4, 5], "nao bate"), (10, [10], "nao da para concluir"),
                                              (None, [4], "sem resposta"), (10, [4, None], "sem resposta")):
             with self.subTest(total=total, por_empresa=por_empresa):
                 self.assertIn(esperado, sondar_origem.avaliar_filtro_empresa(total, por_empresa))
+        self.assertEqual(sondar_origem.avaliar_filtro_empresa(10, [3, 7], "conta"), "a API filtra por conta")
 
     def test_timeout_de_leitura_vira_status_zero_sem_derrubar(self):
         with mock.patch.object(sondar_origem.urllib.request, "urlopen", side_effect=TimeoutError) as abrir, \
