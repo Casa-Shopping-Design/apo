@@ -104,6 +104,17 @@ class TesteSondagem(unittest.TestCase):
             self.assertNotIn("sigilosa", texto)
         self.assertIn("por banco: {'001': 1, '033': 1}", saida.getvalue())
 
+    def test_plano_contas_sem_permissao_nao_chama_o_extrato(self):
+        saida = io.StringIO()
+        with ApiFalsa(rest={"accounts-statements": [{"id": 1}]},
+                      rotas={"checking-accounts": lambda *_: (403, {"status": 403})}) as api:
+            relatorio = sondar({"ORIGEM_URL_BASE": api.url_base, "ORIGEM_AUTENTICACAO": "basic",
+                                "ORIGEM_USUARIO": "usuario-teste", "ORIGEM_SENHA": "senha-teste"},
+                               ["--plano", "contas"], saida)
+        self.assertEqual([(r["recurso"], r["status"]) for r in relatorio], [("contas", 403)])
+        self.assertIn("liberar checking-accounts", saida.getvalue())
+        self.assertNotIn("ignora", saida.getvalue())
+
     def test_plano_contas_respeita_o_teto_de_chamadas(self):
         contas = [{"companyId": 7, "accountNumber": f"conta-{letra}"} for letra in "abcd"]
         saida = io.StringIO()
@@ -117,7 +128,8 @@ class TesteSondagem(unittest.TestCase):
     def test_avaliacao_do_filtro_de_empresa(self):
         for total, por_empresa, esperado in ((10, [4, 6, 0], "filtra por empresa"), (10, [10, 10], "ignora"),
                                              (10, [4, 5], "nao bate"), (10, [10], "nao da para concluir"),
-                                             (None, [4], "sem resposta"), (10, [4, None], "sem resposta")):
+                                             (None, [4], "sem resposta"), (10, [4, None], "sem resposta"),
+                                             (10, [], "sem resposta")):
             with self.subTest(total=total, por_empresa=por_empresa):
                 self.assertIn(esperado, sondar_origem.avaliar_filtro_empresa(total, por_empresa))
         self.assertEqual(sondar_origem.avaliar_filtro_empresa(10, [3, 7], "conta"), "a API filtra por conta")

@@ -309,7 +309,7 @@ def total_informado(conteudo):
 
 def avaliar_filtro_empresa(total, por_empresa, filtro="empresa"):
     """O caixa diário depende de a API respeitar companyId no extrato, cuja resposta não diz a empresa nem a conta."""
-    if not total or None in por_empresa:
+    if not total or not por_empresa or None in por_empresa:
         return "sem resposta suficiente para concluir"
     if sum(por_empresa) == total:
         return f"a API filtra por {filtro}" if len(por_empresa) > 1 else f"uma {filtro} so, nao da para concluir"
@@ -329,6 +329,9 @@ def contar_por(itens, chave):
 # Conta corrente é dado bancário: o número só vive na memória, para o filtro do extrato.
 def sondar_contas(sondar, respostas, args):
     sondar("contas", "checking-accounts", {"accountStatus": "ALL", "limit": 200, "offset": 0}, sigiloso=True)
+    if "contas" not in respostas:
+        print("  sem acesso a lista de contas-correntes: peca ao cliente para liberar checking-accounts ao usuario de API")
+        return
     contas = (respostas.get("contas") or {}).get("results") or []
     print(f"  contas: {len(contas)}; por banco: {contar_por(contas, lambda c: c.get('bankNumber'))}")
     print(f"  por tipo: {contar_por(contas, lambda c: (c.get('accountType') or {}).get('id'))}; "
