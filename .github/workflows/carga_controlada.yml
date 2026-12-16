@@ -60,9 +60,13 @@ jobs:
     # Um Environment por cliente, cliente-<conta_origem>, com a credencial do ERP e do CRM dele.
     environment: ${{ matrix.ambiente }}
     # Duas cargas do mesmo tenant ao mesmo tempo apagariam o raw uma da outra.
+    # O job parado na aprovação também ocupa o grupo, e em dezembro de 2026 um dia sem aprovação segurou os
+    # seguintes. Por isso o job novo cancela o anterior. Só nasce job novo de pedido admitido, e o índice
+    # carga_pedido_aberto_unico só admite depois que o anterior fechou ou expirou. O que cai aqui é a espera
+    # vencida ou a carga que o banco já expirou por falta de batimento; carga viva não cai.
     concurrency:
       group: carga-${{ matrix.tenant }}
-      cancel-in-progress: false
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 

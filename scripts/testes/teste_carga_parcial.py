@@ -290,6 +290,12 @@ class TesteLogPublico(unittest.TestCase):
         self.assertNotIn("name: Carga ${{ matrix.ambiente }}", fluxo)
 
 
+class TesteFilaDaCarga(unittest.TestCase):
+    def test_job_novo_do_tenant_cancela_a_espera_velha(self):
+        fluxo = (RAIZ / ".github" / "workflows" / "carga_controlada.yml").read_text(encoding="utf-8")
+        self.assertIn("group: carga-${{ matrix.tenant }}\n      cancel-in-progress: true", fluxo)
+
+
 def repositorio_usado(executar):
     return executar.repositorio_classe.call_args.args[0]
 
