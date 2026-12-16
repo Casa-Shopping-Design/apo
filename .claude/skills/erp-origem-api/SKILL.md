@@ -24,7 +24,10 @@ sed -n 15242,15370p .claude/skills/erp-origem-api/referencias/api_webhooks.md
 |---|---|---|
 | Por minuto, por subdomínio | 200 | 20 |
 | Por dia, pacote Free a Enterprise | 100 a 10.000 | 10 a 200 |
-| Por dia, Business / Ultimate / Infinity | 30.000 / 75.000 / 200.000 | 600 / 28.800 / 30.000 |
+| Por dia, Business / Ultimate / Infinity | 30.000 / 75.000 / 200.000 | 600 / 28.800 / 40.000 |
+
+- Conferido na documentação nova (`https://api.sienge.com.br/v1/docs/`, páginas de limites e de pacotes) em 16/12/2026. O limite por minuto vale para o subdomínio inteiro, somando todos os usuários e sistemas do cliente, e devolve 429 até a janela renovar.
+- No REST, só o pacote Free bloqueia ao fim da cota diária. Do Start para cima a tabela não marca bloqueio, e a documentação não diz o que acontece depois da cota (cobrança de excedente ou só registro). Por isso a cota do pacote é decisão de custo do cliente, não trava técnica. O teto de `cota_diaria_rest` do tenant é nosso.
 
 - **Bulk-Data só existe a partir do pacote Ultimate.** A carga planejada usa Bulk para `income`, `outcome`, `sales`, `bank-movement` e orçamento. Construtora em pacote menor precisa do caminho só REST abaixo, que é mais lento e consome cota diária.
 - O limite é compartilhado com as outras integrações do cliente (o CRM de vendas incluído). Pausa entre chamadas, uma requisição por vez, 429 com `Retry-After`.
@@ -51,6 +54,18 @@ No caminho só REST, parcela e rateio por título é N+1 de rede. Aceitável por
 - `outcome.buildingsCosts[]`: `buildingId`, `buildingUnitId`, `costEstimationSheetId`, `rate`. É um array de rateio; a 0012 já explode todos os elementos em `staging.rateio_titulo` (decisão 0002).
 - `outcome` exige `correctionIndexerId` e `correctionDate`.
 - `selectionType` em `income` e `outcome`: `I` emissão, `D` vencimento, `P` pagamento, `B` competência.
+
+## Documentação nova, comparada em 16/12/2026
+
+O fornecedor publicou a documentação em `https://api.sienge.com.br/v1/docs/`, com um OpenAPI por recurso em `yaml-files/<recurso>.yaml`. Os 88 arquivos foram comparados com os da página antiga (`/docs/yaml-files/`), só nas rotas GET que a carga usa. Quase tudo é correção de texto: formato de data, `limit` com padrão 100 e máximo 200, e 401, 403 e 429 listados em toda rota. O que importa para a carga:
+
+- `accounts-receivable/receivable-bills/{id}/installments`: o código da condição aparece como `conditionType`. Na versão antiga era `conditionTypeId`, e é esse o nome que `campos_permitidos.py` e a 0040 leem para separar repasse (`FI`) de venda direta. Nenhuma base real carregou essa rota até 16/12, então o nome que a API devolve ainda não foi visto. No contrato (`sales-contracts`) a API real devolve `paymentConditions[].conditionTypeId`.
+- `accounts-statements`: a resposta passou a trazer `accountNumber` (número da conta corrente), e a rota ganhou o filtro `reconcile=true`, que devolve só os movimentos não conciliados. O número da conta segue a regra da decisão 0026 e fica fora de raw enquanto o João não decidir outra coisa.
+- `units`: `evaluation` aparece como lista. Nas 308 unidades das duas bases reais ele veio nulo, e o SQL lê `evaluation->>'saleValuePrice'` como objeto.
+- `real-estate-map`: `margin.(%)` virou `margin.grossMarginPercentage`. A Verg devolve 400 nessa rota, sem dado para conferir.
+- `cost-centers`: a documentação nova mostra a lista em `costCenters`, mas a API real responde em `results` (20 centros lidos na Verg em 16/12).
+- `building-cost-estimations/{buildingId}/sheets/{building_unit_id}/items`: o nome do parâmetro confirma que o id da planilha é o da unidade construtiva, como o carregador supõe.
+- Bulk assíncrono: `async/{identifier}` e `async/{identifier}/result/{n}` conferem com o código.
 
 ## Carga incremental
 
