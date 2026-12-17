@@ -77,6 +77,17 @@ class TesteContrato(unittest.TestCase):
         self.assertEqual(guardado["salesContractCustomers"], [{"id": 9, "main": True}])
 
 
+class TesteParcelaReceber(unittest.TestCase):
+    def test_codigo_da_condicao_entra_pelos_dois_nomes(self):
+        nome_novo = {"receivableBillId": 9004, "installmentId": 1, "conditionType": "FI", "dueDate": "2099-03-10",
+                     "balanceDue": 4000.0, "carrierId": 3, "generatedTicket": True}
+        nome_antigo = {"receivableBillId": 9001, "installmentId": 2, "conditionTypeId": "FI"}
+        self.assertEqual(filtrar("receivable-bills/installments", nome_novo),
+                         {"receivableBillId": 9004, "installmentId": 1, "conditionType": "FI",
+                          "dueDate": "2099-03-10", "balanceDue": 4000.0})
+        self.assertEqual(filtrar("receivable-bills/installments", nome_antigo), nome_antigo)
+
+
 class TesteRotaEPermissao(unittest.TestCase):
     def test_rota_do_bulk_na_v2_vem_da_variavel(self):
         padrao = ClienteOrigem(ConfiguracaoOrigem.de_ambiente(AMBIENTE_OAUTH))
