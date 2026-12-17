@@ -535,6 +535,13 @@ def _inicio_mes(dia):
     return dia.replace(day=1)
 
 
+def centros_custo_origem(ctx):
+    """Uma leitura por execução, dividida entre o mapa e as empresas das obras."""
+    if "centros_custo_origem" not in ctx.compartilhado:
+        ctx.compartilhado["centros_custo_origem"] = [c for pagina in ctx.cliente.listar("cost-centers") for c in pagina]
+    return ctx.compartilhado["centros_custo_origem"]
+
+
 def mapa_imobiliario(ctx, tarefa, marca):
     """Mês fechado só muda por lançamento retroativo; a carga diária pede de novo o mês anterior à
     marca e os seguintes, e a primeira carga pega a janela inicial inteira."""
@@ -542,8 +549,14 @@ def mapa_imobiliario(ctx, tarefa, marca):
         inicio = _inicio_mes(_inicio_mes(marca) - timedelta(days=1))
     else:
         inicio = _inicio_mes(ctx.hoje - timedelta(days=ctx.janela_dias))
-    for posicao in range(0, len(ctx.obras), OBRAS_POR_CHAMADA):
-        parametros = {"costCentersId": ctx.obras[posicao:posicao + OBRAS_POR_CHAMADA],
+    if not ctx.obras:
+        return
+    # Empreendimento sem centro de custo de mesmo código (na Verg, o 1 e o 18) faz o ERP recusar o lote inteiro
+    # com 400 "Código do centro de custo/empreendimento é inválido".
+    centros = {centro.get("id") for centro in centros_custo_origem(ctx)}
+    obras = [obra for obra in ctx.obras if obra in centros]
+    for posicao in range(0, len(obras), OBRAS_POR_CHAMADA):
+        parametros = {"costCentersId": obras[posicao:posicao + OBRAS_POR_CHAMADA],
                       "startDate": inicio.isoformat(), "endDate": ctx.hoje.isoformat()}
         for pagina in ctx.cliente.listar(tarefa.recurso, parametros):
             for registro in pagina:
@@ -612,7 +625,7 @@ def empresas_das_obras(ctx):
     if "empresas_das_obras" not in ctx.compartilhado:
         obras = set(ctx.obras)
         ctx.compartilhado["empresas_das_obras"] = sorted(
-            {c["idCompany"] for pagina in ctx.cliente.listar("cost-centers") for c in pagina
+            {c["idCompany"] for c in centros_custo_origem(ctx)
              if c.get("id") in obras and c.get("idCompany") is not None}) if obras else []
     return ctx.compartilhado["empresas_das_obras"]
 

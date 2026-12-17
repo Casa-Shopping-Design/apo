@@ -354,6 +354,21 @@ class TesteCargaComplementos(unittest.TestCase):
         for proibido in (NOME_CLIENTE, "Engenheiro", "texto livre", "prometeu", "Bloco A"):
             self.assertNotIn(proibido, tudo)
 
+    def test_mapa_pede_so_empreendimento_que_existe_como_centro_de_custo(self):
+        # Caso da Verg em 17/12/2026: os empreendimentos 1 e 18 não são centro de custo e o ERP recusava o lote.
+        def mapa_do_erp(metodo, consulta, corpo, autorizacao):
+            if set(consulta["costCentersId"].split(",")) - {"101"}:
+                return 400, {"status": 400, "clientMessage": "Código do centro de custo/empreendimento é inválido"}
+            return 200, {"resultSetMetadata": {"count": 2, "offset": 0, "limit": 200},
+                         "results": [mapa(101, "08/2026"), mapa(101, "09/2026")]}
+
+        origem, repo = OrigemComplementos(), RepositorioFalso(obras=(1, 18, 101))
+        relatorio, api = self.rodar(origem, repo, rotas={MAPA: mapa_do_erp})
+        self.assertNotIn(MAPA, [endpoint for endpoint, _ in relatorio.falhas])
+        self.assertEqual([c["consulta"]["costCentersId"] for c in api.chamadas("rest", MAPA)], ["101"])
+        self.assertEqual(repo.contagem()[MAPA], 2)
+        self.assertEqual(len(api.chamadas("rest", "cost-centers")), 2, "cadastro e uma leitura para mapa e empresas")
+
     def test_carga_seguinte_revisa_janela_curta_e_tira_quem_saiu_da_inadimplencia(self):
         origem, repo = OrigemComplementos(), RepositorioFalso()
         self.rodar(origem, repo)
