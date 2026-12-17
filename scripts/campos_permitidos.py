@@ -127,9 +127,10 @@ CAMPOS_PERMITIDOS = {
         "installmentNumber", "statementOrigin", "statementType", "budgetCategories[].percentage",
     ],
     # Parcela a receber por título, sem portador nem boleto. receivableBillId vem na resposta e o carregador
-    # repete, porque título sem parcela grava só ele.
+    # repete, porque título sem parcela grava só ele. O código da condição entra pelos dois nomes: a
+    # documentação antiga dizia conditionTypeId e a nova diz conditionType (migration 0084).
     "receivable-bills/installments": [
-        "receivableBillId", "installmentId", "conditionTypeId", "dueDate", "balanceDue",
+        "receivableBillId", "installmentId", "conditionTypeId", "conditionType", "dueDate", "balanceDue",
     ],
     # Item de orçamento por planilha; obra e unidade construtiva vêm do caminho e o carregador acrescenta.
     "building-cost-estimations/items": ["buildingId", "buildingUnitId", "id", "wbsCode", "description", "totalPrice"],

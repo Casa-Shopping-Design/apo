@@ -3,7 +3,7 @@
 -- a obra com Bulk que não recebe o REST, a recarga repetida sem duplicar e os privilégios da função.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(31);
+select plan(32);
 
 insert into app.tenant (id, razao_social) values ('0e000000-0000-4000-8000-0000000000c4', 'Construtora Só REST');
 insert into app.centro_custo (id, tenant_id, id_origem, nome) values
@@ -59,10 +59,15 @@ insert into raw.registro (tenant_id, endpoint, payload, hash_registro, chave_ori
   ('0e000000-0000-4000-8000-0000000000c4', 'accounts-statements',
    '{"id": 6, "value": 77.0, "date": "2026-06-05", "type": "Income", "billId": 5001, "installmentNumber": 1}', 'e6', '6');
 
--- A receber: contrato 801 da Norte com título 9001; 803 na obra com Bulk.
+-- A receber: contrato 801 da Norte com título 9001; 802 da Sul com título 9004, cuja parcela traz o código da
+-- condição pelo nome da documentação nova (conditionType, 0084); 803 na obra com Bulk.
 insert into raw.registro (tenant_id, endpoint, payload, hash_registro, chave_origem) values
   ('0e000000-0000-4000-8000-0000000000c4', 'sales-contracts',
    '{"id": 801, "enterpriseId": 41, "situation": "Emitido", "contractDate": "2026-01-10", "value": 300000, "receivableBillId": 9001}', 'c801', '801'),
+  ('0e000000-0000-4000-8000-0000000000c4', 'sales-contracts',
+   '{"id": 802, "enterpriseId": 42, "situation": "Emitido", "contractDate": "2026-02-10", "value": 200000, "receivableBillId": 9004}', 'c802', '802'),
+  ('0e000000-0000-4000-8000-0000000000c4', 'receivable-bills/installments',
+   '{"receivableBillId": 9004, "installmentId": 1, "conditionType": "FI", "dueDate": "2099-03-10", "balanceDue": 4000}', 'p9004', '9004'),
   ('0e000000-0000-4000-8000-0000000000c4', 'sales-contracts',
    '{"id": 803, "enterpriseId": 43, "situation": "Emitido", "contractDate": "2026-01-10", "value": 1, "receivableBillId": 9003}', 'c803', '803'),
   ('0e000000-0000-4000-8000-0000000000c4', 'receivable-bills/installments',
@@ -183,6 +188,11 @@ select results_eq(
     where tenant_id = '0e000000-0000-4000-8000-0000000000c4' and contrato_id_origem = 801 order by 1, 2$$,
   $$values (1, 1, '2026-09-05'::date, 300.0::numeric), (3, 1, '2026-06-05'::date, 1000.0::numeric)$$,
   'recebimento sem número de parcela e pagamento do a pagar ficam fora do recebido');
+select results_eq(
+  $$select tipo_condicao, origem, saldo from staging.parcela_receber
+    where tenant_id = '0e000000-0000-4000-8000-0000000000c4' and contrato_id_origem = 802$$,
+  $$values ('FI', 'repasse', 4000::numeric)$$,
+  'código da condição pelo nome novo (conditionType) também marca o repasse');
 select is((select count(*) from staging.parcela_receber where tenant_id = '0e000000-0000-4000-8000-0000000000c4' and contrato_id_origem = 803),
   0::bigint, 'obra com Bulk de a receber não recebe parcela do REST');
 select is((select count(*) from staging.parcela_receber where tenant_id = '0e000000-0000-4000-8000-0000000000c4'
@@ -213,7 +223,7 @@ select results_eq(
            (select count(*) from staging.parcela_receber where tenant_id = '0e000000-0000-4000-8000-0000000000c4'),
            (select count(*) from staging.recebimento where tenant_id = '0e000000-0000-4000-8000-0000000000c4'),
            (select count(*) from staging.item_orcamento where tenant_id = '0e000000-0000-4000-8000-0000000000c4')$$,
-  $$values (5::bigint, 7::bigint, 2::bigint, 5::bigint, 2::bigint, 3::bigint)$$,
+  $$values (5::bigint, 7::bigint, 2::bigint, 6::bigint, 2::bigint, 3::bigint)$$,
   'recarregar de novo não duplica nada');
 select lives_ok($$select staging.recarregar_financeiro_rest('0e000000-0000-4000-8000-0000000000c4')$$,
   'chamar o REST duas vezes seguidas também não falha');
