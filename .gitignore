@@ -13,3 +13,4 @@ negocio/
 dados/contabil/trial-balance.json
 dados/contabil/extrato.json
 .claude/launch.json
+.publicacao/
