@@ -46,7 +46,8 @@ CAMPOS_CONFIGURACAO = (
     ("cota_diaria_bulk", "cota_diaria_bulk", int, "teto de chamadas Bulk por execução (padrão 600)"),
     ("timeout_segundos", "timeout_segundos", float, "tempo máximo por chamada (padrão 60)"),
     ("modo_carga", "modo_carga", str, "manual (só pelo botão) ou agendado (dias 1 e 15 no horário, mais o botão)"),
-    ("horario_carga", "horario_carga", str, "hora da carga agendada dos dias 1 e 15, hh:mm em America/Sao_Paulo"),
+    ("horario_carga", "horario_carga", str,
+     "início da janela da carga agendada, que vai até a meia-noite, hh:mm em America/Sao_Paulo (padrão 22:00)"),
     ("teto_pedidos_manuais_dia", "teto_pedidos_manuais_dia", int, "pedidos pelo botão por dia (padrão 6)"),
     ("cota_diaria_crm", "cota_diaria_crm", int, "teto de chamadas ao CRM por dia (padrão 2000)"),
 )

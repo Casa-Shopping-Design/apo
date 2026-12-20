@@ -115,7 +115,7 @@ Uma segunda carga logo depois confirma que nada duplicou: contagem de `raw.regis
 
 ## 8. Agenda
 
-Para a carga dos dias 1 e 15, rode o cadastro com `--modo-carga agendado --horario-carga 03:00` e ligue `CARGA_CONTROLADA_ATIVA=true` em https://github.com/Casa-Shopping-Design/apo/settings/variables/actions. A variável vale para todos os clientes de uma vez.
+Para a carga dos dias 1 e 15, rode o cadastro com `--modo-carga agendado --horario-carga 22:00` (a carga sai entre 22h e meia-noite, depois do expediente) e ligue `CARGA_CONTROLADA_ATIVA=true` em https://github.com/Casa-Shopping-Design/apo/settings/variables/actions. A variável vale para todos os clientes de uma vez.
 
 ## Quando a carga para
 
