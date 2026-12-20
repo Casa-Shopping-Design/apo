@@ -2,8 +2,9 @@ name: Carga controlada
 
 on:
   # A cada 15 minutos, em minutos quebrados: o GitHub atrasa os agendamentos da hora cheia e pode pular
-  # passagens; a passagem seguinte admite o que ficou. Repositório sem commit por 60 dias tem o agendamento
-  # desligado pelo GitHub, e só um commit ou um disparo manual religam.
+  # passagens; a passagem seguinte admite o que ficou. O pedido de agenda só nasce e só é admitido das 22h à
+  # meia-noite de São Paulo (0085): noite sem nenhuma passagem nessa faixa fica sem carga agendada. Repositório
+  # sem commit por 60 dias tem o agendamento desligado pelo GitHub, e só um commit ou um disparo manual religam.
   schedule:
     - cron: "7,22,37,52 * * * *"
   workflow_dispatch:

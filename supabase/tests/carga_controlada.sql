@@ -112,9 +112,10 @@ select ok(
 select ok(not (select prosecdef from pg_proc where oid = 'app.sessao_com_segundo_fator()'::regprocedure),
   'a conferência do segundo fator roda com o papel de quem chama');
 
--- Checks da configuração
+-- Checks da configuração. Desde a 0085 a coluna nasce com 22:00, então o horário vazio vai explícito.
 select throws_ok(
-  $$update app.origem_configuracao set modo_carga = 'agendado' where tenant_id = '0e000000-0000-4000-8000-0000000000a1'$$,
+  $$update app.origem_configuracao set modo_carga = 'agendado', horario_carga = null
+    where tenant_id = '0e000000-0000-4000-8000-0000000000a1'$$,
   '23514', null, 'modo agendado sem horário viola o check');
 select throws_ok(
   $$update app.origem_configuracao set modo_carga = 'cron' where tenant_id = '0e000000-0000-4000-8000-0000000000a1'$$,
@@ -437,6 +438,9 @@ select is((select chamadas from app.consumo_requisicoes_dia
   where tenant_id = '0e000000-0000-4000-8000-0000000000a1' and sistema = 'erp_bulk'), 1,
   'o consumo separa Bulk de REST');
 select throws_ok($$select app.reservar_pedidos(0)$$, 'P0001', null, 'teto global zero é recusado');
+-- O pedido de E é de agenda e só entra na janela do cliente (0085). Com 00:00 a janela está aberta em qualquer
+-- hora em que o teste rode.
+update app.origem_configuracao set horario_carga = '00:00' where tenant_id = '0e000000-0000-4000-8000-0000000000e1';
 -- Pendentes por ordem de criação: C (inativo, fora), F (sem cota, fora), B, E (3 min depois). Teto 1 pega só B.
 select results_eq(
   $$select pedido_id, conta_origem from app.reservar_pedidos(1)$$,
@@ -510,6 +514,7 @@ select ok(not has_function_privilege('anon', 'app.vencimento_agenda(time, timest
 -- Agenda: vencido o dia 1 ou 15, cria uma vez por quinzena; tenant com pedido aberto espera a próxima passagem
 delete from app.carga_pedido where tenant_id = '0e000000-0000-4000-8000-0000000000d1';
 -- B ficou agendado às 02:30 no teste do check. Sem voltar todos a manual, a contagem dependeria da hora em que o teste roda.
+-- O horário 00:00 deixa aberta a janela da 0085 em qualquer hora.
 update app.origem_configuracao set modo_carga = 'manual', horario_carga = null;
 update app.origem_configuracao set modo_carga = 'agendado', horario_carga = '00:00'
   where tenant_id in ('0e000000-0000-4000-8000-0000000000e1', '0e000000-0000-4000-8000-0000000000a1');
