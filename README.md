@@ -1,6 +1,6 @@
 # APO
 
-APO, Agente da Governança Financeira, mostra ao gestor da construtora a viabilidade, as vendas, os custos e o resultado de cada empreendimento num só lugar, com um assistente de IA que responde em português usando só os números do banco. Os dados vêm do ERP de origem e do CRM de vendas, carregados toda madrugada. Este repositório guarda a demo que será apresentada a João Braga em outubro de 2026 e serve de base para o MVP.
+APO, Agente da Governança Financeira, mostra ao gestor da construtora a viabilidade, as vendas, os custos e o resultado de cada empreendimento num só lugar, com um assistente de IA que responde em português usando só os números do banco. Os dados vêm do ERP de origem e do CRM de vendas, carregados à noite, depois do expediente da construtora. Este repositório guarda a demo que será apresentada a João Braga em outubro de 2026 e serve de base para o MVP.
 
 Leia `CONTEXTO.md` antes de qualquer coisa. Ele resume o que foi decidido, o que está aberto e onde estão os documentos completos.
 
@@ -63,5 +63,6 @@ O diretor vê as três obras; a gerente vê só o Residencial Aurora.
 | Escopo do MVP (Claude Doc) | arquitetura completa: ingestão, RLS, LGPD, RAG, cronograma de 16 semanas |
 | Apresentação para João Braga (Claude Doc) | o que mostrar na reunião e o que pedir a ele |
 | Plano de construção da demo (Claude Doc) | as 3 semanas de trabalho, telas, dados e roteiro |
+| `docs/manutencao.md` | onde mexer, o que rodar e o que não fazer para manter a aplicação |
 
 Os links estão em `docs/README.md`. Os três podem ser exportados em PDF ou DOCX pelo próprio documento.

@@ -1,0 +1,293 @@
+name: Publicação
+
+# Leva um commit da main para o branch producao, que a Vercel publica em app.apotecs.com.br.
+# Cada job depende do anterior: validação mecânica, testes no commit exato, parecer do agente validador,
+# aprovação humana no Environment producao, avanço do branch e conferência do site no ar.
+# Roteiro de quem publica: docs/operacao/publicacao.md.
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Commit da main a publicar (SHA). Vazio publica a ponta da main.
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+# Uma publicação por vez, sem cancelar a que está esperando aprovação.
+concurrency:
+  group: publicacao
+  cancel-in-progress: false
+
+env:
+  SITE_PRODUCAO: https://app.apotecs.com.br
+  PROJETO_VERCEL: apo-producao
+
+jobs:
+  validacao:
+    name: Validação mecânica
+    # O disparo por outro branch rodaria a versão do workflow daquele branch.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Só a DATABASE_URL de leitura do banco de produção.
+    environment: publicacao-banco
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      commit: ${{ steps.validar.outputs.commit }}
+      base: ${{ steps.validar.outputs.base }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Environment que não existe nasce vazio no primeiro uso, e aí o push sairia sem ninguém aprovar.
+      - name: Revisor obrigatório no Environment producao
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          revisores="$(gh api "repos/$GH_REPO/environments/producao" \
+            --jq '[.protection_rules[] | select(.type == "required_reviewers") | .reviewers[]] | length' 2>/dev/null)" \
+            || revisores=0
+          if ! [[ "$revisores" =~ ^[0-9]+$ ]] || [ "$revisores" -lt 1 ]; then
+            echo "## Validação mecânica reprovada" >> "$GITHUB_STEP_SUMMARY"
+            echo "O Environment producao não tem revisor obrigatório. Configure em Settings, Environments antes de publicar (docs/operacao/publicacao.md)." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "O Environment producao exige aprovação de revisor." >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+
+      - name: Dependências
+        run: pip install -r scripts/dependencias.txt
+
+      - name: Main, producao e migrations
+        id: validar
+        env:
+          COMMIT: ${{ inputs.commit }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [ -n "$COMMIT" ] && ! [[ "$COMMIT" =~ ^[0-9a-f]{7,40}$ ]]; then
+            echo "## Validação mecânica reprovada" >> "$GITHUB_STEP_SUMMARY"
+            echo "A entrada commit precisa ser um SHA (7 a 40 caracteres hexadecimais) ou ficar vazia." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          python scripts/validar_publicacao.py --commit "$COMMIT"
+
+  testes:
+    name: Testes no commit
+    needs: validacao
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+    with:
+      commit: ${{ needs.validacao.outputs.commit }}
+
+  parecer:
+    name: Parecer do agente validador
+    needs: [validacao, testes]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Só a ANTHROPIC_API_KEY. O agente não recebe token do GitHub nem credencial de banco.
+    environment: validador
+    permissions:
+      contents: read
+    steps:
+      # Sem credencial gravada no .git: o agente lê a pasta inteira.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.validacao.outputs.commit }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Material do agente
+        env:
+          COMMIT: ${{ needs.validacao.outputs.commit }}
+          BASE: ${{ needs.validacao.outputs.base }}
+        run: |
+          set -euo pipefail
+          mkdir -p .publicacao
+          git diff "$BASE" "$COMMIT" -- . ':(exclude)painel/package-lock.json' > .publicacao/diferenca.patch
+          git diff --name-status --no-renames "$BASE" "$COMMIT" > .publicacao/arquivos.txt
+          git diff --stat=200 "$BASE" "$COMMIT" > .publicacao/estatistica.txt
+          {
+            echo "## Testes no commit"
+            echo
+            echo "Lint, tipos, Vitest, auditoria, carregador, pgTAP e Playwright passaram em \`${COMMIT:0:12}\`."
+            echo
+            echo "O intervalo tem $(wc -l < .publicacao/arquivos.txt) arquivos mudados e $(git rev-list --count "$BASE..$COMMIT") commits."
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      # Versão travada; trocar de versão é mudança revisada por PR.
+      - name: Claude Code
+        run: npm install --global @anthropic-ai/claude-code@2.1.352
+
+      # --bare e --restricted ignoram hooks, MCP e configuração do repositório, que o próprio diff pode trazer.
+      # --tools deixa só leitura. Sem parecer legível o passo seguinte derruba o job.
+      - name: Agente validador
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          MODELO: ${{ vars.MODELO_VALIDADOR || 'sonnet' }}
+          ORCAMENTO_USD: ${{ vars.ORCAMENTO_VALIDADOR_USD || '5' }}
+          COMMIT: ${{ needs.validacao.outputs.commit }}
+          BASE: ${{ needs.validacao.outputs.base }}
+        run: |
+          set -uo pipefail
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "Falta o segredo ANTHROPIC_API_KEY no Environment validador." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          awk 'contagem >= 2 { print; next } /^---$/ { contagem++ }' .claude/agents/validador-publicacao.md \
+            > "$RUNNER_TEMP/validador.md"
+          printf '%s\n' \
+            "Dê o parecer sobre a publicação do intervalo producao ($BASE) até o commit $COMMIT." \
+            "O material está em .publicacao/. Siga o roteiro do system prompt e devolva só o parecer no esquema." \
+            > "$RUNNER_TEMP/pedido.txt"
+          claude --bare --restricted -p \
+            --tools Read,Grep,Glob \
+            --permission-mode dontAsk \
+            --no-session-persistence \
+            --model "$MODELO" \
+            --max-turns 80 \
+            --max-budget-usd "$ORCAMENTO_USD" \
+            --append-system-prompt-file "$RUNNER_TEMP/validador.md" \
+            --output-format json \
+            --json-schema "$(python3 scripts/interpretar_parecer.py --esquema)" \
+            < "$RUNNER_TEMP/pedido.txt" > "$RUNNER_TEMP/parecer.json"
+          echo "A CLI terminou com código $?."
+
+      - name: Veredito
+        run: python3 scripts/interpretar_parecer.py "$RUNNER_TEMP/parecer.json"
+
+  publicacao:
+    name: Avançar o producao
+    needs: [validacao, parecer]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # O Environment producao tem revisor obrigatório: o job espera a aprovação de uma pessoa.
+    environment:
+      name: producao
+      url: https://app.apotecs.com.br
+    permissions:
+      contents: write
+    outputs:
+      instante: ${{ steps.avancar.outputs.instante }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      # Push sem force: o GitHub recusa o que não for avanço. A comparação com a base pega o producao que
+      # mudou entre a validação e a aprovação.
+      - name: Push do commit no producao
+        id: avancar
+        env:
+          COMMIT: ${{ needs.validacao.outputs.commit }}
+          BASE: ${{ needs.validacao.outputs.base }}
+        run: |
+          set -euo pipefail
+          # A conferência só aceita status da Vercel gravado depois deste instante.
+          echo "instante=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+          git fetch --quiet origin producao
+          atual="$(git rev-parse origin/producao)"
+          if [ "$atual" != "$BASE" ]; then
+            echo "O producao mudou depois da validação (era ${BASE:0:12}, agora ${atual:0:12}). Dispare a publicação de novo." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          git push origin "$COMMIT:refs/heads/producao"
+          {
+            echo "## Producao avançado"
+            echo
+            echo "O producao passou de \`${BASE:0:12}\` para \`${COMMIT:0:12}\`, na publicação disparada por $GITHUB_TRIGGERING_ACTOR."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  conferencia:
+    name: Conferência do site no ar
+    needs: [validacao, publicacao]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      statuses: read
+    steps:
+      - name: Espera o deploy da Vercel
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          COMMIT: ${{ needs.validacao.outputs.commit }}
+          DESDE: ${{ needs.publicacao.outputs.instante }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DESDE" ]; then
+            echo "O job de publicação não informou o instante do push; sem ele não dá para separar o deploy novo do antigo." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          # A Vercel grava o status com o nome do projeto no fim; o projeto apo, da demo, não termina igual.
+          # O commit já chega aqui com um sucesso antigo, do deploy de prévia que a Vercel faz da main, então
+          # só vale status gravado depois do push. A lista vem do mais novo para o mais antigo.
+          for tentativa in $(seq 1 75); do
+            situacao="$(gh api "repos/$GH_REPO/commits/$COMMIT/statuses?per_page=100" \
+              --jq '[.[] | select((.context | startswith("Vercel")) and (.context | endswith(env.PROJETO_VERCEL)) and .created_at >= env.DESDE)] | first | .state // "ausente"')"
+            echo "Tentativa $tentativa: $situacao"
+            case "$situacao" in
+              success)
+                echo "Deploy da Vercel no $PROJETO_VERCEL terminou com sucesso." >> "$GITHUB_STEP_SUMMARY"
+                exit 0 ;;
+              failure|error)
+                echo "O deploy da Vercel no $PROJETO_VERCEL falhou ($situacao)." >> "$GITHUB_STEP_SUMMARY"
+                exit 1 ;;
+            esac
+            sleep 20
+          done
+          echo "O status do deploy da Vercel no $PROJETO_VERCEL não chegou em 25 minutos." >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+
+      - name: Página de entrada e cabeçalhos
+        run: |
+          set -euo pipefail
+          codigo="$(curl -sS -o /dev/null -D "$RUNNER_TEMP/cabecalhos.txt" -w '%{http_code}' --max-time 30 "$SITE_PRODUCAO/entrar")"
+          faltando=()
+          for cabecalho in content-security-policy x-content-type-options referrer-policy strict-transport-security; do
+            grep -qi "^$cabecalho:" "$RUNNER_TEMP/cabecalhos.txt" || faltando+=("$cabecalho")
+          done
+          {
+            echo "## Site no ar"
+            echo
+            echo "\`$SITE_PRODUCAO/entrar\` respondeu $codigo."
+            if [ "${#faltando[@]}" -gt 0 ]; then
+              echo "Cabeçalhos ausentes: ${faltando[*]}."
+            else
+              echo "Os quatro cabeçalhos de segurança estão presentes."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          [ "$codigo" = "200" ] && [ "${#faltando[@]}" -eq 0 ]
+
+      - name: Como voltar atrás
+        if: failure()
+        env:
+          COMMIT: ${{ needs.validacao.outputs.commit }}
+          BASE: ${{ needs.validacao.outputs.base }}
+        run: |
+          cat >> "$GITHUB_STEP_SUMMARY" <<RESUMO
+          ## A conferência falhou: como voltar atrás
+
+          O producao já está em \`${COMMIT:0:12}\`. Ele não aceita force push, então não dá para apontar o branch de volta.
+
+          1. Para tirar do ar agora: na Vercel, projeto $PROJETO_VERCEL, aba Deployments, abra o deploy de produção anterior (commit \`${BASE:0:12}\`) e use Instant Rollback. O site volta em segundos e o git fica como está.
+          2. Para corrigir de vez: reverta na main por PR (\`git revert\` dos commits do intervalo ou a correção) e publique de novo por esta esteira.
+          3. Migration não volta com o código. Se o problema é do banco, a correção é uma migration nova.
+
+          Roteiro completo em docs/operacao/publicacao.md.
+          RESUMO

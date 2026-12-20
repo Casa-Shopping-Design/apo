@@ -2,13 +2,23 @@ name: CI
 
 on:
   pull_request:
+  # A esteira de publicação (publicacao.yml) chama este mesmo CI no commit que vai subir.
+  workflow_call:
+    inputs:
+      commit:
+        description: Commit a testar. Vazio testa o do evento.
+        type: string
+        required: false
+        default: ""
 
 # Só leitura do repositório: nenhum job comenta em PR, publica pacote ou grava token.
 permissions:
   contents: read
 
+# Chamado pela esteira não há número de PR; sem o run_id, duas publicações cairiam no mesmo grupo e uma
+# cancelaria a outra.
 concurrency:
-  group: ci-${{ github.event.pull_request.number }}
+  group: ci-${{ github.event.pull_request.number || format('publicacao-{0}', github.run_id) }}
   cancel-in-progress: true
 
 jobs:
@@ -21,6 +31,8 @@ jobs:
         working-directory: painel
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.commit }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
@@ -40,6 +52,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.commit }}
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
@@ -60,6 +74,8 @@ jobs:
       NEXT_TELEMETRY_DISABLED: 1
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.commit }}
 
       - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
         with:

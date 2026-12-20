@@ -82,3 +82,4 @@ Geral:
 
 - Codex não faz commit nem push. Entrega os arquivos e os comandos; João commita.
 - Antes de entregar, conferir a mudança contra as seções acima e dizer o que foi verificado.
+- Para mudar a aplicação, comece pelo guia de manutenção em `docs/manutencao.md`.
