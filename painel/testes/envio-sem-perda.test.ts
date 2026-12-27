@@ -103,7 +103,9 @@ describe("CadastroSegundoFator", () => {
     expect(html).toContain("Não consegue ler o código? Digite a chave");
     expect(html).toContain('id="codigo"');
     expect(html).toContain("Confirmar e entrar");
-    const chave = /<details[^>]*>[^]*<code[^>]*>([^]*)<\/code>/.exec(html)?.[1].replace(/<[^>]+>/g, "");
+    const trecho = /<details[^>]*>[^]*<code[^>]*>([^]*)<\/code>/.exec(html)?.[1] ?? "";
+    // Junta só o texto dos grupos da chave; tirar as marcas com replace deixaria passar marca aninhada.
+    const chave = [...trecho.matchAll(/>([A-Z2-7]+)</g)].map((grupo) => grupo[1]).join("");
     expect(chave).toBe("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567");
   });
 });

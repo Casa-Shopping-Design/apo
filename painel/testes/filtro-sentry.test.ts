@@ -28,7 +28,8 @@ describe("filtro do Sentry", () => {
 });
 
 describe("token do webhook do CRM no caminho da URL", () => {
-  const token = "tk_4f9a1c7e2b6d8e03";
+  // Valor inventado e sem cara de chave, para a varredura de segredos não acusar o próprio teste.
+  const token = "token-de-teste-do-crm";
   const caminho = `/api/origem/crm/${token}`;
 
   it("sai da URL, da transação, do breadcrumb, do contexto, do trecho e da mensagem do erro", () => {
@@ -89,8 +90,8 @@ describe("amostragem dos rastros", () => {
 
   it.each([
     ["nome com a rota parametrizada", { name: "POST /api/origem/crm/[chave]" }],
-    ["nome com o token", { name: "POST /api/origem/crm/tk_4f9a1c7e2b6d8e03" }],
-    ["rota só no atributo", { name: "POST", attributes: { "http.target": "/api/origem/crm/tk_4f9a1c7e2b6d8e03" } }],
+    ["nome com o token", { name: "POST /api/origem/crm/token-de-teste-do-crm" }],
+    ["rota só no atributo", { name: "POST", attributes: { "http.target": "/api/origem/crm/token-de-teste-do-crm" } }],
     ["rota só na requisição", { name: "POST", normalizedRequest: { url: "https://painel.teste.invalid/api/origem/erp" } }],
   ])("não amostra %s", (_caso, contexto) => {
     expect(amostrarRastro({ ...contexto, inheritOrSampleWith: () => 1 })).toBe(0);

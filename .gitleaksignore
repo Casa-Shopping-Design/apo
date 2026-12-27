@@ -5,3 +5,7 @@
 # ("CHAVE_PUBLICA" e uma senha inventada). O exemplo foi reescrito com variáveis no commit seguinte.
 1416afad692339e1fd52475a1fb2f87e0fa69997:docs/operacao/protecao-login.md:curl-auth-header:34
 1416afad692339e1fd52475a1fb2f87e0fa69997:docs/operacao/protecao-login.md:generic-api-key:34
+
+# painel/testes/filtro-sentry.test.ts no commit 50674e9: token inventado do teste que confere a retirada do
+# token do webhook do CRM dos eventos do Sentry. O valor foi trocado por um sem cara de chave no commit seguinte.
+50674e9b6556aa16a841d77fc4e49cefa3b682a8:painel/testes/filtro-sentry.test.ts:generic-api-key:31
