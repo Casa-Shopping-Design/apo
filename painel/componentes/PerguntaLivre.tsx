@@ -81,10 +81,11 @@ export function PerguntaLivre({ limiteLinhas, semDados }: { limiteLinhas: number
 
       <div aria-live="polite" aria-busy={enviando} className="flex flex-col gap-3">
         {enviando && (
-          <div className="flex flex-col gap-2 secao" aria-label="Consultando os dados">
-            <div className="h-5 w-2/3 animate-pulse rounded bg-trilho" />
-            <div className="h-4 w-full animate-pulse rounded bg-trilho" />
-            <div className="h-4 w-5/6 animate-pulse rounded bg-trilho" />
+          <div className="flex flex-col gap-2 secao">
+            <p className="sr-only">Consultando os dados.</p>
+            <div className="h-5 w-2/3 rounded bg-trilho motion-safe:animate-pulse" />
+            <div className="h-4 w-full rounded bg-trilho motion-safe:animate-pulse" />
+            <div className="h-4 w-5/6 rounded bg-trilho motion-safe:animate-pulse" />
           </div>
         )}
 
@@ -110,9 +111,9 @@ export function PerguntaLivre({ limiteLinhas, semDados }: { limiteLinhas: number
               limiteLinhas={limiteLinhas}
             />
             {resposta.sql && (
-              <details className="rounded-lg border border-borda bg-superficie p-3">
-                <summary className="cursor-pointer text-sm font-medium">Ver a consulta</summary>
-                <pre className="mt-2 overflow-x-auto text-xs whitespace-pre-wrap">{resposta.sql}</pre>
+              <details className="rounded-lg border border-borda bg-superficie">
+                <summary className="cursor-pointer p-3 text-sm font-medium">Ver a consulta</summary>
+                <pre className="mx-3 mb-3 overflow-x-auto text-xs whitespace-pre-wrap">{resposta.sql}</pre>
               </details>
             )}
           </>

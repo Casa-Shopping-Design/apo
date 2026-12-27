@@ -36,9 +36,10 @@ export default async function PaginaEscolherObra() {
               <li key={obra.id}>
                 <Link
                   href={`/obras/${obra.id}/unidades`}
-                  className="flex min-h-12 items-center quadro px-4 font-semibold hover:border-texto"
+                  className="flex min-h-12 items-center justify-between gap-3 quadro px-4 font-semibold text-destaque-forte hover:border-destaque-forte"
                 >
                   {obra.nome}
+                  <span aria-hidden="true">→</span>
                 </Link>
               </li>
             ))}

@@ -1,8 +1,10 @@
 import Link from "next/link";
-import { textoAlerta, type AlertaObra } from "@/lib/alertas";
+import { LinkDetalheAlerta } from "@/componentes/LinkDetalheAlerta";
+import { destinoAlerta, textoAlerta, type AlertaObra } from "@/lib/alertas";
 import { mensagens } from "@/lib/mensagens";
 
-// Na visão geral cada alerta leva o nome da obra; na obra e no relatório, não. Relatório impresso não tem link.
+// Na visão geral cada alerta leva o nome da obra; na obra e no relatório, não. Relatório impresso não tem link,
+// e na tela da obra o alerta que apontaria para ela mesma também fica sem.
 export function ListaAlertas({
   alertas,
   mostrarObra,
@@ -16,7 +18,6 @@ export function ListaAlertas({
     <ul className="flex flex-col divide-y divide-borda">
       {alertas.map((alerta) => {
         const texto = textoAlerta(alerta);
-        const destino = `/obras/${alerta.centro_custo_id}${texto.tela ? `/${texto.tela}` : ""}`;
         return (
           <li
             key={`${alerta.centro_custo_id}-${alerta.tipo}`}
@@ -30,16 +31,10 @@ export function ListaAlertas({
               <p className="text-sm text-suave">{texto.detalhe}</p>
             </div>
             {comLinks && (
-              <Link
-                href={destino}
-                className="ml-3.5 w-fit shrink-0 text-sm font-medium text-destaque-forte underline decoration-destaque-forte/30 underline-offset-4 hover:decoration-current sm:ml-0"
-              >
-                Ver detalhes
-                <span className="sr-only">
-                  {" "}
-                  de {texto.titulo.toLowerCase()} em {alerta.obra}
-                </span>
-              </Link>
+              <LinkDetalheAlerta
+                destino={destinoAlerta(alerta.centro_custo_id, texto.tela)}
+                assunto={`de ${texto.titulo.toLowerCase()} em ${alerta.obra}`}
+              />
             )}
           </li>
         );
@@ -60,7 +55,10 @@ function AlertasPorObra({ alertas, comLinks }: { alertas: AlertaObra[]; comLinks
         <div key={grupo[0].centro_custo_id} className="flex flex-col gap-3">
           <h3 className="font-serif text-lg font-semibold">
             {comLinks ? (
-              <Link href={`/obras/${grupo[0].centro_custo_id}`} className="underline-offset-4 hover:text-destaque-forte hover:underline">
+              <Link
+                href={`/obras/${grupo[0].centro_custo_id}`}
+                className="-my-2 inline-flex min-h-11 items-center text-destaque-forte underline-offset-4 hover:underline"
+              >
                 {grupo[0].obra}
               </Link>
             ) : (

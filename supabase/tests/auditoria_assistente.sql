@@ -76,7 +76,6 @@ select set_config('request.jwt.claims', '{"sub": "0a000000-0000-4000-8000-000000
 set local role authenticated;
 select set_config('teste.p1', app.reservar_pergunta('00000000-0000-4000-8000-0000000025c1', 'Quanto a obra recebeu?')::text, true);
 select set_config('teste.p2', app.reservar_pergunta('00000000-0000-4000-8000-0000000025c2', 'Quantas parcelas?')::text, true);
-select set_config('teste.p3', app.reservar_pergunta('00000000-0000-4000-8000-0000000025c3', 'Qual o total a receber?')::text, true);
 
 -- Gerente chama concluir_pergunta direto tentando gravar SQL falso
 select throws_ok(
@@ -147,7 +146,9 @@ select results_eq(
 );
 set local role authenticated;
 
--- Execução pelo caminho do servidor: sql_executado gravado uma vez, depois concluída como ok
+-- Execução pelo caminho do servidor: sql_executado gravado uma vez, depois concluída como ok. A terceira
+-- pergunta da gerente é reservada aqui, com a primeira já concluída, porque só duas ficam abertas juntas (0088).
+select set_config('teste.p3', app.reservar_pergunta('00000000-0000-4000-8000-0000000025c3', 'Qual o total a receber?')::text, true);
 select lives_ok(
   format($$select app.registrar_sql_executado(%s, 'select 1 as n', pg_temp.assinar('select 1 as n'))$$, current_setting('teste.p3')),
   'SQL assinado é gravado na reserva da própria gerente'

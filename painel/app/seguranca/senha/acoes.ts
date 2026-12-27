@@ -30,6 +30,7 @@ const mensagemProblema: Record<ProblemaSenha, string> = {
   curta: mensagens.senha.curta,
   longa: mensagens.senha.longa,
   diferente: mensagens.senha.diferente,
+  obvia: mensagens.senha.fraca,
 };
 
 const mensagemRecusa: Record<Exclude<RecusaSenha, "segundo_fator" | "sem_sessao">, string> = {
@@ -62,7 +63,7 @@ async function executarTroca(estadoRecebido: EstadoSenha, formulario: FormData):
   estado = { ...estado, pedirSenhaAtual: exigeSenhaAtual };
 
   const nova = formulario.get("nova");
-  const problema = conferirNovaSenha(nova, formulario.get("confirmacao"));
+  const problema = conferirNovaSenha(nova, formulario.get("confirmacao"), dadosUsuario.user.email);
   if (problema) return { ...estado, erro: mensagemProblema[problema] };
 
   const senhaAtual = formulario.get("atual");

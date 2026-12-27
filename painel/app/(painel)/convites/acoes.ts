@@ -6,6 +6,8 @@ import { idClienteValido } from "@/lib/cliente-ativo";
 import { registrar, type CamposLog } from "@/lib/log";
 import { mensagens } from "@/lib/mensagens";
 import { comRegistroAcao, lerContextoRequisicao, rotaAcao } from "@/lib/registro-requisicao";
+import { decidirDestino } from "@/lib/supabase/nivel-acesso";
+import { lerNivelSessao } from "@/lib/supabase/sessao";
 import { criarClienteServidor } from "@/lib/supabase/servidor";
 import { mensagemRecusaConvite, resultadoRecusa, type EstadoUsuarios } from "@/lib/usuarios-cliente";
 
@@ -26,6 +28,14 @@ async function executarResposta(formulario: FormData): Promise<EstadoUsuarios> {
     return { erro: mensagens.convites.indisponivel, aviso: null };
   }
   campos.user_id = data.user.id;
+
+  // A mesma barreira do layout e da troca de cliente: Server Action não passa pelo layout, e sem ela quem deve o
+  // segundo fator aceitaria o convite e trocaria de construtora só com a senha.
+  const nivel = await lerNivelSessao(supabase);
+  if (decidirDestino({ ...nivel, caminho: "/" }) !== "liberado") {
+    registrar("warn", "resposta a convite sem segundo fator", { ...campos, resultado: "negado", motivo: "segundo_fator" });
+    return { erro: mensagens.convites.semSegundoFator, aviso: null };
+  }
 
   const cliente = formulario.get("cliente");
   const resposta = formulario.get("resposta");

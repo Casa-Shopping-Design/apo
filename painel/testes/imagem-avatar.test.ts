@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { caminhoAvatar, detectarFormatoAvatar, limiteBytesAvatar, validarImagemAvatar } from "../lib/imagem-avatar";
+import { caminhoAvatar, detectarFormatoAvatar, imagemInteira, limiteBytesAvatar, validarImagemAvatar } from "../lib/imagem-avatar";
 
 // Cabeçalhos mínimos de cada formato, com bytes quaisquer depois, como chegam do arquivo enviado.
 const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
@@ -56,5 +56,28 @@ describe("caminhoAvatar", () => {
     expect(caminhoAvatar(tenant, 1765370000123, { extensao: "jpg", tipo: "image/jpeg" })).toMatch(
       new RegExp(`^${tenant}/avatar-[0-9]{1,16}\\.(png|webp|jpg)$`),
     );
+  });
+});
+
+describe("imagemInteira", () => {
+  const formatoPng = { extensao: "png", tipo: "image/png" } as const;
+  const formatoJpeg = { extensao: "jpg", tipo: "image/jpeg" } as const;
+  const formatoWebp = { extensao: "webp", tipo: "image/webp" } as const;
+  const fimPng = [0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82];
+  const pngInteira = Uint8Array.from([...png, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, ...fimPng]);
+
+  it("aceita PNG com IHDR e IEND, JPEG fechado e WebP com o tamanho declarado", () => {
+    expect(imagemInteira(pngInteira, formatoPng)).toBe(true);
+    expect(imagemInteira(Uint8Array.from([...jpeg, 0x00, 0xff, 0xd9]), formatoJpeg)).toBe(true);
+    const corpoWebp = new Uint8Array(0x24 + 8);
+    corpoWebp.set(webp);
+    expect(imagemInteira(corpoWebp, formatoWebp)).toBe(true);
+  });
+
+  it("recusa assinatura de PNG seguida de lixo, PNG cortado, JPEG sem fecho e WebP de tamanho errado", () => {
+    expect(imagemInteira(Uint8Array.from([...png.slice(0, 8), 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]), formatoPng)).toBe(false);
+    expect(imagemInteira(pngInteira.slice(0, pngInteira.length - 4), formatoPng)).toBe(false);
+    expect(imagemInteira(jpeg, formatoJpeg)).toBe(false);
+    expect(imagemInteira(webp, formatoWebp)).toBe(false);
   });
 });

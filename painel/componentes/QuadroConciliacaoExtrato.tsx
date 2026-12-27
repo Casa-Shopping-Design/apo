@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { alvoToque } from "@/lib/alvo-toque";
 import { formatarData, formatarInteiro, formatarPercentual, formatarReal } from "@/lib/formatar";
 import {
   enderecoPendencias,
@@ -9,7 +10,8 @@ import {
 } from "@/lib/pendencias-extrato";
 
 const celula = "px-3 py-2.5 text-right whitespace-nowrap";
-const link = "underline decoration-borda underline-offset-4 hover:decoration-current";
+// O número tem um ou dois algarismos: em tela de toque o link ganha também largura mínima, alinhado à direita.
+const link = `underline decoration-borda underline-offset-4 hover:decoration-current ${alvoToque} pointer-coarse:inline-block pointer-coarse:min-w-11`;
 
 // Cada número de pendência leva à lista filtrada; zero fica sem link.
 function Contagem({ quantidade, destino }: { quantidade: number; destino: string }) {

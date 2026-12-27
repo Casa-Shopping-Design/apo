@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   caminhosSenha,
   conferirNovaSenha,
+  senhaObvia,
   destinoDepoisDoSegundoFator,
   lerLink,
   motivoRecusaSenha,
@@ -107,5 +108,27 @@ describe("sessaoAbertaPorLink", () => {
     ["otp"],
   ])("não conta %j como sessão aberta pelo link na última hora", (amr) => {
     expect(sessaoAbertaPorLink(amr, agora)).toBe(false);
+  });
+});
+
+describe("senhaObvia", () => {
+  it.each(["123456789012", "aaaaaaaaaaaa", "password1234", "Senha@123456", "abababababab"])("recusa %s", (senha) => {
+    expect(senhaObvia(senha)).toBe(true);
+  });
+
+  it("recusa o próprio e-mail e o nome da conta com enfeite", () => {
+    expect(senhaObvia("maria.souza@construtora.com.br", "maria.souza@construtora.com.br")).toBe(true);
+    expect(senhaObvia("Maria.Souza2026!", "maria.souza@construtora.com.br")).toBe(true);
+  });
+
+  it("aceita frase comum de 12 caracteres ou mais, inclusive com a palavra senha no meio", () => {
+    expect(senhaObvia("frase com 12")).toBe(false);
+    expect(senhaObvia("minha senha do canteiro 7")).toBe(false);
+    expect(senhaObvia("cavalo-bateria-grampo", "ana@construtora.com.br")).toBe(false);
+  });
+
+  it("conferirNovaSenha devolve obvia só depois de tamanho e confirmação", () => {
+    expect(conferirNovaSenha("123456789012", "123456789012")).toBe("obvia");
+    expect(conferirNovaSenha("123456789012", "outra coisa")).toBe("diferente");
   });
 });

@@ -20,6 +20,7 @@ import { assinarTexto, lerChaveAssinatura } from "@/lib/chave-assinatura";
 import { montarTabela, redigirResposta } from "@/lib/assistente/responder";
 import { registrar, type CamposLog, type ResultadoLog } from "@/lib/log";
 import { mensagens } from "@/lib/mensagens";
+import { requisicaoDeOutraOrigem } from "@/lib/origem-requisicao";
 import { registrarRequisicaoPainel } from "@/lib/registro-requisicao";
 import { decidirDestino } from "@/lib/supabase/nivel-acesso";
 import { criarClienteServidor } from "@/lib/supabase/servidor";
@@ -166,6 +167,12 @@ async function responderPergunta(
       duracao_ms: Math.round(performance.now() - inicio),
     });
   };
+
+  // Página de outro endereço, inclusive o de outro cliente no mesmo domínio, não pergunta com o cookie daqui.
+  if (requisicaoDeOutraOrigem(request)) {
+    anotar("negado", { motivo: "outra_origem" });
+    return responderErro(403, mensagens.paginas.origemRecusada, idRequisicao);
+  }
 
   // getUser valida o token no Auth; getClaims dá o perfil e o tenant que o hook gravou no JWT validado.
   const supabase = await criarClienteServidor();
@@ -325,13 +332,20 @@ async function responderPergunta(
     }
 
     const validacao = validarSql(geracao.sql, perfil);
-    anotar("ok", { linhas: execucao.totalLinhas });
+    const semLinhas = execucao.linhas.length === 0;
+    // Sem prazo para a redação o texto fixo apontaria para uma tabela vazia.
+    if (semLinhas) texto = mensagens.assistente.semDados;
+    // Texto fixo, fora do alcance do modelo: a conta da consulta usa número que não saiu de nenhuma view.
+    const avisoNumero = !semLinhas && validacao.ok && validacao.numeroDigitado;
+    anotar("ok", { linhas: execucao.totalLinhas, ...(avisoNumero ? { motivo: "numero_digitado" } : {}) });
     return Response.json(
       {
         ok: true,
         idRequisicao,
         pergunta,
-        texto,
+        texto: avisoNumero ? `${texto} ${mensagens.assistente.numeroDigitado}` : texto,
+        // O chat flutuante não tem a tabela da tela completa: com este sinal ele mostra as primeiras linhas.
+        soTabela: texto === mensagens.assistente.respostaSoTabela,
         tabela: montarTabela(execucao.linhas, geracao.formatos),
         consultadoEm: hojeEmBrasilia(),
         // SQL só para o diretor; os demais perfis nunca recebem o texto da consulta.

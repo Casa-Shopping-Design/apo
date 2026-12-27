@@ -1,9 +1,10 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { salvarAssistente } from "@/app/(painel)/assistente/configuracao/acoes";
 import { AvatarAssistente } from "@/componentes/AvatarAssistente";
 import { nomeMaximoAssistente, type EstadoConfiguracaoAssistente } from "@/lib/assistente-configuracao";
+import { useEnvioSemPerda } from "@/lib/envio-sem-perda";
 import { limiteBytesAvatar } from "@/lib/imagem-avatar";
 import { mensagens } from "@/lib/mensagens";
 
@@ -12,14 +13,22 @@ const estadoInicial: EstadoConfiguracaoAssistente = { erro: null, aviso: null };
 const classeCampo =
   "min-h-11 rounded-lg border border-borda bg-superficie px-3.5 text-[15px] text-texto focus-visible:border-destaque-forte";
 
+// Depois de salvar, o arquivo escolhido e a caixa de remover saem, para um segundo clique não repetir o envio.
+function limparImagem(formulario: HTMLFormElement) {
+  const arquivo = formulario.elements.namedItem("imagem");
+  if (arquivo instanceof HTMLInputElement) arquivo.value = "";
+  const remover = formulario.elements.namedItem("remover");
+  if (remover instanceof HTMLInputElement) remover.checked = false;
+}
+
 // O servidor confere tamanho e formato de novo; o aviso aqui só evita mandar 1 MB para ouvir não.
 export function FormularioAssistente({ nome, avatarUrl }: { nome: string; avatarUrl: string | null }) {
-  const [estado, acao, enviando] = useActionState(salvarAssistente, estadoInicial);
+  const { estado, acao, aoEnviar, enviando } = useEnvioSemPerda(salvarAssistente, estadoInicial, limparImagem);
   const [arquivoGrande, setArquivoGrande] = useState(false);
   const erro = arquivoGrande ? mensagens.assistenteConfiguracao.imagemInvalida : estado.erro;
 
   return (
-    <form action={acao} className="flex max-w-xl flex-col gap-5">
+    <form action={acao} onSubmit={aoEnviar} className="flex max-w-xl flex-col gap-5">
       <div className="flex items-center gap-4">
         <AvatarAssistente url={avatarUrl} className="size-16 text-suave" />
         <p className="text-sm text-suave">
@@ -54,7 +63,7 @@ export function FormularioAssistente({ nome, avatarUrl }: { nome: string; avatar
           accept="image/png,image/webp,image/jpeg"
           aria-describedby="assistente-imagem-dica"
           onChange={(evento) => setArquivoGrande((evento.target.files?.[0]?.size ?? 0) > limiteBytesAvatar)}
-          className="text-sm"
+          className="min-h-11 max-w-full text-sm file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-lg file:border file:border-solid file:border-borda file:bg-superficie file:px-4 file:text-sm file:font-semibold file:text-texto hover:file:border-texto"
         />
         <p id="assistente-imagem-dica" className="text-sm text-suave">
           PNG, WebP ou JPEG de até 256 KB, de preferência quadrado. A imagem aparece redonda.
@@ -82,7 +91,7 @@ export function FormularioAssistente({ nome, avatarUrl }: { nome: string; avatar
       <button
         type="submit"
         disabled={enviando || arquivoGrande}
-        className="min-h-11 cursor-pointer self-start rounded-lg bg-menu px-5 text-sm font-semibold text-menu-texto hover:bg-menu-ativo disabled:cursor-not-allowed disabled:bg-trilho disabled:text-suave"
+        className="min-h-12 w-full cursor-pointer rounded-lg bg-menu px-6 text-base font-semibold text-menu-texto transition-colors enabled:hover:bg-menu-ativo disabled:cursor-not-allowed disabled:bg-trilho disabled:text-suave motion-reduce:transition-none sm:w-fit"
       >
         {enviando ? "Salvando..." : "Salvar"}
       </button>

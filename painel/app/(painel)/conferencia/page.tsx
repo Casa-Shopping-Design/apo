@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AvisoTelaEmpresa } from "@/componentes/CabecalhoEmpresa";
 import { TabelaFolhaConferencia, type ColunaFolha } from "@/componentes/TabelaFolhaConferencia";
 import { linhasForaDasObras, obraTemMovimento, totaisDaFolha } from "@/lib/conferencia-financeiro";
 import { buscarUltimaCarga } from "@/lib/consultas/carga";
@@ -56,26 +57,15 @@ async function carregar() {
   }
 }
 
-function Aviso({ texto, erro = false }: { texto: string; erro?: boolean }) {
-  return (
-    <>
-      <h1 className="font-serif text-[28px] font-semibold">{titulo}</h1>
-      <p role={erro ? "alert" : undefined} className={erro ? "text-alerta" : undefined}>
-        {texto}
-      </p>
-    </>
-  );
-}
-
 // O perfil é conferido antes de qualquer leitura; esconder o item do menu não protege a rota.
 export default async function PaginaConferencia() {
   const permitido = await podeVerConferencia().catch(() => false);
-  if (!permitido) return <Aviso texto={mensagens.conferencia.restrita} />;
+  if (!permitido) return <AvisoTelaEmpresa tela={titulo} mensagem={mensagens.conferencia.restrita} />;
 
   const dados = await carregar();
-  if (dados === null) return <Aviso texto={mensagens.conferencia.indisponivel} erro />;
-  if (dados.ultimaCarga === null) return <Aviso texto={mensagens.conferencia.semCarga} />;
-  if (dados.obras.length === 0) return <Aviso texto={mensagens.conferencia.semObras} />;
+  if (dados === null) return <AvisoTelaEmpresa tela={titulo} mensagem={mensagens.conferencia.indisponivel} erro />;
+  if (dados.ultimaCarga === null) return <AvisoTelaEmpresa tela={titulo} mensagem={mensagens.conferencia.semCarga} />;
+  if (dados.obras.length === 0) return <AvisoTelaEmpresa tela={titulo} mensagem={mensagens.conferencia.semObras} />;
 
   const comMovimento = dados.obras.filter(obraTemMovimento);
   const semMovimento = dados.obras.filter((obra) => !obraTemMovimento(obra));

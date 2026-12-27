@@ -9,12 +9,15 @@ import { comRegistroAcao, lerContextoRequisicao, rotaAcao } from "@/lib/registro
 import { caminhosAcesso, decidirDestino } from "@/lib/supabase/nivel-acesso";
 import { criarClienteServidor } from "@/lib/supabase/servidor";
 import { lerNivelSessao } from "@/lib/supabase/sessao";
+import { caminhoDeVolta } from "@/lib/volta-entrada";
 
 export type EstadoEntrar = { erro: string | null; email: string };
 
+// Conta bloqueada responde igual a senha errada: mensagem própria confirmaria que o e-mail tem conta. O motivo
+// real fica só na auditoria.
 const mensagemDoMotivo: Record<MotivoEntradaRecusada, string> = {
   credenciais_invalidas: mensagens.entrar.credenciaisInvalidas,
-  conta_bloqueada: mensagens.entrar.contaBloqueada,
+  conta_bloqueada: mensagens.entrar.credenciaisInvalidas,
   muitas_tentativas: mensagens.entrar.muitasTentativas,
   desafio_recusado: mensagens.entrar.desafioRecusado,
   indisponivel: mensagens.entrar.indisponivel,
@@ -62,7 +65,8 @@ async function executarEntrada(formulario: FormData): Promise<EstadoEntrar> {
     });
   }
 
-  // Mandar para "/" e deixar o layout redirecionar de novo mostra a tela certa com o endereço errado.
+  // Mandar para "/" e deixar o layout redirecionar de novo mostra a tela certa com o endereço errado. Quem caiu
+  // aqui com a sessão expirada volta para a tela em que estava; o campo vem do navegador e passa pela validação.
   const destino = decidirDestino({ ...(await lerNivelSessao(supabase)), caminho: "/" });
-  redirect(destino === "liberado" ? "/" : caminhosAcesso[destino]);
+  redirect(destino === "liberado" ? caminhoDeVolta(formulario.get("voltar")) : caminhosAcesso[destino]);
 }

@@ -69,6 +69,221 @@
   background: var(--color-superficie);
 }
 
+/* Tabela mais larga que a tela: a borda direita esmaece enquanto houver coluna escondida e volta ao normal no
+   fim da rolagem. A linha do tempo de rolagem só existe quando o conteúdo passa da largura, então tabela que
+   cabe inteira não muda. Navegador sem o recurso mostra a tabela sem o esmaecimento. */
+@property --esmaecer-fim {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes sinal-rolagem-lateral {
+  from {
+    --esmaecer-fim: 2.5rem;
+  }
+  95% {
+    --esmaecer-fim: 2.5rem;
+  }
+  to {
+    --esmaecer-fim: 0px;
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  @media screen {
+    .overflow-x-auto {
+      mask-image: linear-gradient(to right, black calc(100% - var(--esmaecer-fim)), transparent);
+      animation: sinal-rolagem-lateral linear both;
+      animation-timeline: scroll(self inline);
+    }
+  }
+}
+
+/* Tela em que a tabela larga não cabe ao lado do menu: celular e tablet. Só tela, porque a folha impressa em pé
+   também tem menos de 64rem e não deve receber o ajuste de coluna estreita. */
+@custom-variant tela-estreita (@media screen and (width < 64rem));
+
+/* Dica de arrastar a tabela: aparece só enquanto a moldura ao lado tem coluna escondida, porque a linha do tempo
+   de rolagem fica inativa quando o conteúdo cabe. Navegador sem o recurso mostra a dica em tela estreita, onde
+   as tabelas largas sempre rolam. */
+@keyframes dica-rolagem-aparece {
+  from,
+  to {
+    max-height: 6rem;
+    padding-bottom: 0.75rem;
+    visibility: visible;
+  }
+}
+
+.dica-rolagem {
+  display: none;
+  padding-bottom: 0.75rem;
+}
+
+@media screen and (width < 64rem) {
+  .dica-rolagem {
+    display: block;
+  }
+}
+
+/* Coluna presa à esquerda da tabela que rola: enquanto há coluna escondida ela ganha um fio e um esmaecido
+   curto, para o número que passa por baixo aparecer como coberto e não como outro valor. O fio é sombra porque
+   a borda colapsada da tabela não acompanha a célula presa; o esmaecido cobre só o respiro da célula vizinha. */
+@keyframes coluna-presa-fio {
+  from,
+  to {
+    box-shadow: 1px 0 0 var(--color-borda);
+  }
+}
+
+@keyframes coluna-presa-esmaecido {
+  from,
+  to {
+    opacity: 1;
+  }
+}
+
+@media screen {
+  .coluna-presa::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    left: 100%;
+    width: 0.75rem;
+    background: inherit;
+    mask-image: linear-gradient(to right, black, transparent);
+    pointer-events: none;
+    opacity: 0;
+  }
+}
+
+/* Navegador sem linha do tempo de rolagem não sabe se há coluna escondida: o fio fica fixo onde a tabela
+   costuma rolar, que é a tela estreita e a moldura de colunas iguais. */
+@supports not ((animation-timeline: scroll()) and (timeline-scope: none)) {
+  @media screen {
+    .moldura-colunas-iguais .coluna-presa {
+      box-shadow: 1px 0 0 var(--color-borda);
+    }
+
+    .moldura-colunas-iguais .coluna-presa::after {
+      opacity: 1;
+    }
+  }
+
+  @media screen and (width < 64rem) {
+    .coluna-presa {
+      box-shadow: 1px 0 0 var(--color-borda);
+    }
+
+    .coluna-presa::after {
+      opacity: 1;
+    }
+  }
+}
+
+@keyframes sinal-rolagem-lateral-curto {
+  from {
+    --esmaecer-fim: 1.25rem;
+  }
+  95% {
+    --esmaecer-fim: 1.25rem;
+  }
+  to {
+    --esmaecer-fim: 0px;
+  }
+}
+
+/* Tabela que sempre rola (demonstrativo mês a mês, DRE de viabilidade): as colunas de valor ficam da mesma
+   largura e a rolagem encaixa coluna a coluna, para nenhum número parar pela metade atrás da coluna presa.
+   Para o encaixe valer também no fim da rolagem, a coluna presa cresce o resto da divisão da moldura pela
+   largura da coluna, e sobra à direita só uma ponta da coluna seguinte, que a última coluna devolve em
+   respiro. Os 2px são a borda da moldura. Sem mod() ou sem unidade de contêiner, a coluna presa fica na largura
+   mínima e o encaixe vale do início até a penúltima parada. */
+@media screen {
+  .moldura-colunas-iguais {
+    --presa-minima: 9.5rem;
+    --coluna-igual: 10rem;
+    --ponta-seguinte: 0.75rem;
+    --largura-presa: var(--presa-minima);
+  }
+
+  @media (width >= 64rem) {
+    .moldura-colunas-iguais {
+      --presa-minima: 16rem;
+    }
+  }
+
+  @supports (width: mod(10px, 3px)) and (width: 1cqw) {
+    .moldura-colunas-iguais {
+      container-type: inline-size;
+      --largura-presa: calc(
+        var(--presa-minima) +
+          mod(max(0px, 100cqw - 2px - var(--presa-minima) - var(--ponta-seguinte)), var(--coluna-igual))
+      );
+    }
+  }
+
+  .moldura-colunas-iguais > .overflow-x-auto {
+    scroll-snap-type: x mandatory;
+    scroll-padding-left: var(--largura-presa);
+    /* Mais curto que a ponta somada ao respiro da célula, para a borda esmaecida não clarear os centavos. */
+    animation-name: sinal-rolagem-lateral-curto;
+  }
+
+  .moldura-colunas-iguais .coluna-presa {
+    width: var(--largura-presa);
+    min-width: var(--largura-presa);
+    max-width: var(--largura-presa);
+    overflow-wrap: anywhere;
+  }
+
+  .moldura-colunas-iguais thead th:not(.coluna-presa) {
+    min-width: var(--coluna-igual);
+    scroll-snap-align: start;
+  }
+
+  .moldura-colunas-iguais thead th:last-child {
+    min-width: calc(var(--coluna-igual) + var(--ponta-seguinte));
+  }
+
+  .moldura-colunas-iguais tr > :last-child:not(.coluna-presa) {
+    padding-right: calc(0.75rem + var(--ponta-seguinte));
+  }
+}
+
+@supports (animation-timeline: scroll()) and (timeline-scope: none) {
+  @media screen {
+    .com-dica-rolagem {
+      timeline-scope: --rolagem-tabela;
+    }
+
+    .com-dica-rolagem > .overflow-x-auto {
+      scroll-timeline: --rolagem-tabela inline;
+    }
+
+    .dica-rolagem {
+      display: block;
+      max-height: 0;
+      overflow: hidden;
+      padding-bottom: 0;
+      visibility: hidden;
+      animation: dica-rolagem-aparece linear both;
+      animation-timeline: --rolagem-tabela;
+    }
+
+    .coluna-presa {
+      animation: coluna-presa-fio linear both;
+      animation-timeline: --rolagem-tabela;
+    }
+
+    .coluna-presa::after {
+      animation: coluna-presa-esmaecido linear both;
+      animation-timeline: --rolagem-tabela;
+    }
+  }
+}
+
 /* Algarismos da mesma largura e na altura da maiúscula, para os reais alinharem de uma linha para outra. */
 body {
   font-variant-numeric: tabular-nums lining-nums;
@@ -78,13 +293,30 @@ html {
   font-size: 100%;
 }
 
+/* No celular a barra do menu fica presa no topo; âncora e foco param abaixo dela, não atrás. */
+@media (width < 48rem) {
+  html {
+    scroll-padding-top: 4.5rem;
+  }
+}
+
+/* Campo com letra menor que 16 px faz o Safari do iPhone dar zoom ao tocar. Fora de camada, a regra vence a
+   classe de tamanho do componente só em tela de toque. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"]),
+  select,
+  textarea {
+    font-size: 1rem;
+  }
+}
+
 body {
   background: var(--color-fundo);
   color: var(--color-texto);
 }
 
 /* O foco fica na camada base para a classe do componente poder trocar a cor do anel quando precisar. O
-   turquesa tem 3:1 sobre o branco, o fundo e o menu escuro, então o anel aparece em qualquer parte da tela. */
+   turquesa forte passa de 3:1 sobre o branco, o fundo da página e o cinza do item ativo do menu. */
 @layer base {
   h1,
   h2,
@@ -93,8 +325,14 @@ body {
   }
 
   :focus-visible {
-    outline: 3px solid var(--color-destaque);
+    outline: 3px solid var(--color-destaque-forte);
     outline-offset: 2px;
+  }
+
+  /* Texto só para leitor de tela (sr-only) é absoluto: sem este relative ele escapa da moldura de rolagem e
+     alarga a página inteira no celular. Na camada base, perde para sticky, absolute e fixed do componente. */
+  .overflow-x-auto {
+    position: relative;
   }
 
   /* A coluna fixa da tabela tem fundo próprio, que cobria o fio da linha; assim o fio atravessa a tabela toda. */
@@ -102,6 +340,12 @@ body {
   td.sticky {
     background-clip: padding-box;
   }
+}
+
+/* Enquanto a tela ainda mostra o esqueleto de carregamento, o rodapé não anuncia o fim de uma página que nem
+   chegou. O esqueleto marca a si mesmo com data-esqueleto. */
+main:has([data-esqueleto]) + footer {
+  visibility: hidden;
 }
 
 /* Relatório impresso: fundo branco para não gastar tinta e margem de folha A4. */
@@ -120,4 +364,16 @@ body {
 @utility figura {
   border-left: 2px solid var(--color-borda);
   padding-left: 1rem;
+}
+
+/* Tela que imprime deitada (comparativo entre obras): a tabela não cabe na folha em pé. A classe
+   folha-paisagem só marca a tela; a página nomeada vai no body, porque posta só no bloco da tabela o
+   navegador quebraria a folha antes e depois dele e a data da carga sairia sozinha numa folha em pé. */
+@page paisagem {
+  size: A4 landscape;
+  margin: 12mm;
+}
+
+body:has(.folha-paisagem) {
+  page: paisagem;
 }

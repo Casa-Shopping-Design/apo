@@ -15,7 +15,7 @@ export default function PaginaEsqueciSenha() {
         <p className="text-[15px] text-suave">Digite o e-mail que você usa para entrar. Mandamos um link para criar uma senha nova.</p>
       </div>
       <FormularioEsqueciSenha chaveDesafio={lerChaveDesafio()} />
-      <Link href={caminhosAcesso.entrar} className="text-sm text-suave underline decoration-borda underline-offset-4 hover:text-texto hover:decoration-current">
+      <Link href={caminhosAcesso.entrar} className="text-sm text-suave underline decoration-borda underline-offset-4 hover:text-texto hover:decoration-current pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:w-fit pointer-coarse:items-center">
         Voltar para a entrada
       </Link>
     </MolduraAcesso>

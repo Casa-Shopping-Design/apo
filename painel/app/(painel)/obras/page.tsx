@@ -26,9 +26,9 @@ export default async function PaginaObras() {
 
   return (
     <>
-      {/* Só esta tela imprime deitada: a tabela não cabe na folha em pé. */}
-      <style>{"@page { size: A4 landscape; }"}</style>
-      <h1 className="font-serif text-[28px] font-semibold">Comparativo entre obras</h1>
+      {/* Só esta tela imprime deitada: a tabela não cabe na folha em pé. A regra está no globals.css, porque a
+          CSP não aceita <style> na página. */}
+      <h1 className="folha-paisagem font-serif text-[28px] font-semibold">Comparativo entre obras</h1>
       {linhas === null && (
         <p role="alert" className="text-alerta">
           {mensagens.posicao.indisponivel}

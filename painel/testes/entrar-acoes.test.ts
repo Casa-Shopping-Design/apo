@@ -69,11 +69,12 @@ function clienteBanco() {
   };
 }
 
-function formulario(email: string, senha: string, respostaDesafio?: string): FormData {
+function formulario(email: string, senha: string, respostaDesafio?: string, voltar?: string): FormData {
   const dados = new FormData();
   dados.set("email", email);
   dados.set("senha", senha);
   if (respostaDesafio !== undefined) dados.set("cf-turnstile-response", respostaDesafio);
+  if (voltar !== undefined) dados.set("voltar", voltar);
   return dados;
 }
 
@@ -140,6 +141,13 @@ describe("entrar", () => {
     expect(funcoesChamadas()).toEqual([]);
   });
 
+  it("conta bloqueada responde igual a senha errada, e o motivo real fica só na auditoria", async () => {
+    auth.erroEntrada = { code: "user_banned", status: 400 };
+    const { entrar } = await acoes();
+    expect((await entrar(estado, formulario(email, "x"))).erro).toBe(mensagens.entrar.credenciaisInvalidas);
+    expect(banco.chamadas[0].argumentos?.p_motivo).toBe("conta_bloqueada");
+  });
+
   it("muitas tentativas no Auth viram o motivo curto correspondente", async () => {
     auth.erroEntrada = { code: "over_request_rate_limit", status: 429 };
     const { entrar } = await acoes();
@@ -162,6 +170,28 @@ describe("entrar", () => {
     await expect(entrar(estado, formulario(email, "x"))).rejects.toThrow("REDIRECIONAMENTO");
     expect(banco.chamadas).toEqual([{ funcao: "registrar_entrada", argumentos: { p_ip: ipCliente } }]);
     expect(roteador.destinos).toEqual(["/"]);
+  });
+
+  it("quem caiu na entrada com a sessão expirada volta para a tela em que estava", async () => {
+    const { entrar } = await acoes();
+    await expect(entrar(estado, formulario(email, "x", undefined, "/auditoria?de=2026-11-09"))).rejects.toThrow("REDIRECIONAMENTO");
+    expect(roteador.destinos).toEqual(["/auditoria?de=2026-11-09"]);
+  });
+
+  it.each(["https://atacante.com", "//atacante.com", "/\\atacante.com", "/%2F%2Fatacante.com", "/api/carga"])(
+    "caminho de volta %s não é seguido: a entrada vai para a visão geral",
+    async (voltar) => {
+      const { entrar } = await acoes();
+      await expect(entrar(estado, formulario(email, "x", undefined, voltar))).rejects.toThrow("REDIRECIONAMENTO");
+      expect(roteador.destinos).toEqual(["/"]);
+    },
+  );
+
+  it("quem ainda deve o segundo fator vai para ele, não para o caminho de volta", async () => {
+    auth.perfil = "diretor";
+    const { entrar } = await acoes();
+    await expect(entrar(estado, formulario(email, "x", undefined, "/caixa"))).rejects.toThrow("REDIRECIONAMENTO");
+    expect(roteador.destinos).toEqual([caminhosAcesso.cadastrar]);
   });
 
   it("diretor em aal1 registra a entrada e vai cadastrar o segundo fator", async () => {

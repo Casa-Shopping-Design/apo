@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it } from "vitest";
-import { conferirSessaoNoAuth, lerNivelSessao } from "../lib/supabase/sessao";
+import { conferirSessaoNoAuth, lerNivelSessao, temCookieSessao } from "../lib/supabase/sessao";
 
 const idUsuario = "5f0c2a52-8e0b-4f0e-9d7c-2b1b4a6f3c11";
 
@@ -11,6 +11,8 @@ const auth = {
   aal: "aal1" as string | null,
   fatores: 0,
   fatoresFora: false,
+  subdominioNoClaim: undefined as unknown,
+  subdominioDoUsuario: undefined as unknown,
 };
 
 const banco = {
@@ -32,7 +34,12 @@ function clienteSimulado(): SupabaseClient {
               claims: {
                 sub: idUsuario,
                 aal: auth.aal ?? undefined,
-                app_metadata: { perfil: auth.perfilNoClaim ?? undefined, exige_segundo_fator: auth.exigeNoClaim ?? undefined },
+                app_metadata: {
+                  perfil: auth.perfilNoClaim ?? undefined,
+                  exige_segundo_fator: auth.exigeNoClaim ?? undefined,
+                  subdominio: auth.subdominioNoClaim,
+                },
+                user_metadata: { subdominio: auth.subdominioDoUsuario },
               },
             }
           : null,
@@ -62,7 +69,16 @@ function clienteSimulado(): SupabaseClient {
 }
 
 beforeEach(() => {
-  Object.assign(auth, { logado: true, perfilNoClaim: null, exigeNoClaim: null, aal: "aal1", fatores: 0, fatoresFora: false });
+  Object.assign(auth, {
+    logado: true,
+    perfilNoClaim: null,
+    exigeNoClaim: null,
+    aal: "aal1",
+    fatores: 0,
+    fatoresFora: false,
+    subdominioNoClaim: undefined,
+    subdominioDoUsuario: undefined,
+  });
   Object.assign(banco, { perfil: null, exige: null, exigeFora: false, operador: false, operadorFora: false, fora: false, consultas: 0 });
 });
 
@@ -78,8 +94,30 @@ describe("lerNivelSessao com o claim de perfil no JWT", () => {
       exigeSegundoFator: null,
       aal: "aal1",
       temFator: false,
+      subdominio: null,
     });
     expect(banco.consultas).toBe(0);
+  });
+
+  it("lê o subdomínio do cliente ativo de app_metadata, sem consultar o banco", async () => {
+    auth.perfilNoClaim = "leitura";
+    auth.subdominioNoClaim = "aurora";
+    expect((await lerNivelSessao(clienteSimulado())).subdominio).toBe("aurora");
+    expect(banco.consultas).toBe(0);
+  });
+
+  it("nunca lê o subdomínio de user_metadata, que o próprio usuário edita", async () => {
+    auth.perfilNoClaim = "leitura";
+    auth.subdominioDoUsuario = "vizinha";
+    expect((await lerNivelSessao(clienteSimulado())).subdominio).toBeNull();
+  });
+
+  it("subdomínio fora do formato no claim conta como ausente", async () => {
+    auth.perfilNoClaim = "leitura";
+    for (const valor of ["Aurora", "aurora.atacante.com", "demo", 7, null, ""]) {
+      auth.subdominioNoClaim = valor;
+      expect((await lerNivelSessao(clienteSimulado())).subdominio).toBeNull();
+    }
   });
 
   it("procura fator de quem exige e ainda está em aal1", async () => {
@@ -184,8 +222,20 @@ describe("lerNivelSessao sem usuário", () => {
   it("não consulta o banco", async () => {
     auth.logado = false;
     const nivel = await lerNivelSessao(clienteSimulado());
-    expect(nivel).toEqual({ usuarioId: null, perfil: null, perfilLido: true, exigeSegundoFator: null, aal: null, temFator: false });
+    expect(nivel).toEqual({ usuarioId: null, perfil: null, perfilLido: true, exigeSegundoFator: null, aal: null, temFator: false, subdominio: null });
     expect(banco.consultas).toBe(0);
+  });
+});
+
+describe("temCookieSessao", () => {
+  it("conta o token da sessão, inteiro ou em pedaços", () => {
+    expect(temCookieSessao(["sb-local-auth-token"])).toBe(true);
+    expect(temCookieSessao(["cliente_ativo", "sb-local-auth-token.0", "sb-local-auth-token.1"])).toBe(true);
+  });
+
+  it("o verificador do PKCE e os outros cookies não contam como sessão", () => {
+    expect(temCookieSessao(["sb-local-auth-token-code-verifier", "apo_definir_senha"])).toBe(false);
+    expect(temCookieSessao([])).toBe(false);
   });
 });
 

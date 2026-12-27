@@ -233,12 +233,16 @@ select is(
 
 -- Limite por hora: o diretor já tem uma reserva; mais 29 passam, a 31ª é recusada. Desde a 0075 a pendente
 -- conta no teto diário pelo teto por pergunta, então o teto sobe só neste trecho para isolar o limite por hora.
+-- Desde a 0088 só duas perguntas do usuário ficam abertas juntas, então cada uma das 29 é concluída antes da
+-- seguinte. Na 31ª o diretor tem uma aberta só: a recusa vem da contagem da hora, não das simultâneas.
 reset role;
 update app.parametro_assistente set teto_diario_usd = 100;
 select set_config('request.jwt.claims', '{"sub": "0a000000-0000-4000-8000-00000000d101", "role": "authenticated", "aal": "aal2"}', true);
 set local role authenticated;
 select lives_ok(
-  $$select app.reservar_pergunta(gen_random_uuid(), 'pergunta repetida') from generate_series(1, 29)$$,
+  $$select app.concluir_pergunta(app.reservar_pergunta(gen_random_uuid(), 'pergunta repetida'),
+                                 null, null, 'erro', null, null, null, null, null)
+    from generate_series(1, 29)$$,
   'diretor faz 30 perguntas na hora'
 );
 select throws_ok(

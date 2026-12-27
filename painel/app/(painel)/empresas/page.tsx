@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AvisoTelaEmpresa } from "@/componentes/CabecalhoEmpresa";
+import { alvoToque } from "@/lib/alvo-toque";
 import { lerAcessoEmpresas, listarEmpresas } from "@/lib/consultas/empresas";
 import { listarContasAClassificar } from "@/lib/consultas/mapa-contas";
 import { nomeExibido, situacaoIdentidade, type ResumoEmpresa } from "@/lib/empresa";
@@ -51,7 +52,10 @@ function CartaoEmpresa({ empresa }: { empresa: ResumoEmpresa }) {
     <article aria-labelledby={idTitulo} className="flex h-full flex-col gap-4 secao">
       <header className="flex flex-col gap-1">
         <h2 id={idTitulo} className="font-serif text-xl font-semibold">
-          <Link href={`/empresas/${empresa.empresaId}`} className="underline-offset-4 hover:text-destaque-forte hover:underline">
+          <Link
+            href={`/empresas/${empresa.empresaId}`}
+            className="-my-2 inline-flex min-h-11 items-center text-destaque-forte underline-offset-4 hover:underline"
+          >
             {nomeExibido(empresa)}
           </Link>
         </h2>
@@ -113,7 +117,10 @@ export default async function PaginaEmpresas() {
         </p>
         {acesso.editarMapa && (
           <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
-            <Link href="/empresas/mapa-contas" className="w-fit font-medium text-destaque-forte underline decoration-destaque-forte/30 underline-offset-4 hover:decoration-current">
+            <Link
+              href="/empresas/mapa-contas"
+              className={`w-fit font-medium text-destaque-forte underline decoration-destaque-forte/30 underline-offset-4 hover:decoration-current ${alvoToque}`}
+            >
               Mapa de contas
             </Link>
             {aClassificar.length > 0 && (

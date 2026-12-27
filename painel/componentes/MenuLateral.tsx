@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { IconeMenu } from "@/componentes/IconeMenu";
 import { MarcaApo } from "@/componentes/MarcaApo";
 import { SeletorCliente } from "@/componentes/SeletorCliente";
@@ -12,12 +12,13 @@ import { gruposMenu, itemAtivo } from "@/lib/menu";
 // O contorno de foco fica para dentro, senão a borda do menu corta o contorno do item. O ! vence a regra global.
 const classeFoco = "focus-visible:outline-offset-[-3px]!";
 
-const classeRodape = `flex min-h-11 items-center rounded-md px-3 text-sm text-suave hover:bg-trilho hover:text-texto md:min-h-9 ${classeFoco}`;
+const classeRodape = `flex min-h-11 items-center rounded-md px-3 text-sm text-suave hover:bg-trilho hover:text-texto md:min-h-9 md:pointer-coarse:min-h-11 ${classeFoco}`;
 
 // perfil é o nome mostrado; codigoPerfil é o valor cru que decide os grupos. clientes traz os vínculos vivos:
 // com mais de um, o nome da construtora vira seletor.
-// No celular os itens ficam atrás do botão Menu, para a tela começar pelo conteúdo; a partir de md o menu
-// fica sempre aberto na lateral. O item ativo leva fundo, negrito e ícone turquesa, para não depender só da cor.
+// No celular os itens ficam atrás do botão Menu, para a tela começar pelo conteúdo, e a barra acompanha a
+// rolagem: numa tela longa a pessoa troca de tela sem voltar ao topo. A partir de md o menu fica sempre
+// aberto na lateral. O item ativo leva fundo, negrito e ícone turquesa, para não depender só da cor.
 export function MenuLateral({
   perfil,
   codigoPerfil,
@@ -33,10 +34,21 @@ export function MenuLateral({
   const [aberto, setAberto] = useState(false);
   const comSeletor = mostrarSeletorCliente(clientes);
 
+  useEffect(() => {
+    if (!aberto) return;
+    function fecharComEsc(evento: KeyboardEvent) {
+      if (evento.key === "Escape") setAberto(false);
+    }
+    document.addEventListener("keydown", fecharComEsc);
+    return () => document.removeEventListener("keydown", fecharComEsc);
+  }, [aberto]);
+
   return (
     <nav
       aria-label="Menu principal"
-      className="border-b border-borda bg-superficie px-4 py-3 text-texto print:hidden md:sticky md:top-0 md:flex md:h-screen md:w-[240px] md:shrink-0 md:flex-col md:overflow-y-auto md:border-r md:border-b-0 md:px-3 md:py-4"
+      className={`sticky top-0 z-30 border-b border-borda bg-superficie px-4 py-2 text-texto print:hidden md:flex md:h-dvh md:w-[240px] md:shrink-0 md:flex-col md:overflow-y-auto md:border-r md:border-b-0 md:px-3 md:py-4 ${
+        aberto ? "max-md:max-h-dvh max-md:overflow-y-auto max-md:overscroll-contain" : ""
+      }`}
     >
       <div className="flex items-center justify-between gap-3">
         <MarcaApo className="text-[17px] md:px-3 md:pb-5" />
@@ -71,7 +83,7 @@ export function MenuLateral({
                           href={item.destino}
                           aria-current={ativo ? "page" : undefined}
                           onClick={() => setAberto(false)}
-                          className={`group flex min-h-11 items-center gap-3 rounded-md px-3 text-[15px] md:min-h-9 ${classeFoco} ${
+                          className={`group flex min-h-11 items-center gap-3 rounded-md px-3 text-[15px] md:min-h-9 md:pointer-coarse:min-h-11 ${classeFoco} ${
                             ativo
                               ? "bg-trilho font-semibold text-texto [&_svg]:text-destaque-forte"
                               : "text-suave hover:bg-trilho hover:text-texto"

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AvisoTelaEmpresa } from "@/componentes/CabecalhoEmpresa";
+import { alvoToque } from "@/lib/alvo-toque";
 import { listarPendencias, listarResumoConciliacao } from "@/lib/consultas/caixa";
 import { lerAcessoEmpresas } from "@/lib/consultas/empresas";
 import { formatarData, formatarInteiro, formatarReal } from "@/lib/formatar";
@@ -117,7 +118,7 @@ export default async function PaginaPendencias({ searchParams }: PageProps<"/cai
   return (
     <>
       <header className="flex flex-col gap-2">
-        <Link href="/caixa" className="w-fit text-sm text-suave underline decoration-borda underline-offset-4 hover:text-texto hover:decoration-current print:hidden">
+        <Link href="/caixa" className={`w-fit text-sm text-suave underline decoration-borda underline-offset-4 hover:text-texto hover:decoration-current print:hidden ${alvoToque}`}>
           Voltar para o caixa diário
         </Link>
         <h1 className="font-serif text-[28px] font-semibold">{titulo}</h1>

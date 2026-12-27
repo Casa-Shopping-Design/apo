@@ -1,15 +1,16 @@
 "use client";
 
-import { useActionState } from "react";
 import { verificarSegundoFator, type EstadoVerificacao } from "@/app/seguranca/segundo-fator/acoes";
+import { useEnvioSemPerda } from "@/lib/envio-sem-perda";
 
 const estadoInicial: EstadoVerificacao = { erro: null };
 
 const classeCampo =
   "min-h-12 rounded-lg border border-borda bg-superficie px-3.5 text-center font-mono text-2xl tracking-[0.4em] text-texto focus-visible:border-destaque-forte";
 
+// Sem aoEnviar de propósito: código recusado não se corrige, digita-se o próximo, então o campo volta vazio.
 export function VerificacaoSegundoFator() {
-  const [estado, acao, enviando] = useActionState(verificarSegundoFator, estadoInicial);
+  const { estado, acao, enviando } = useEnvioSemPerda(verificarSegundoFator, estadoInicial);
 
   return (
     <form action={acao} className="flex flex-col gap-4.5" noValidate>
@@ -32,8 +33,8 @@ export function VerificacaoSegundoFator() {
           className={classeCampo}
         />
         <p id="ajuda-verificacao" className="text-sm text-suave">
-          O código muda a cada 30 segundos. Perdeu o celular? Peça ao administrador da construtora para remover o
-          aparelho antigo.
+          O código muda a cada 30 segundos. Perdeu o celular? Peça ao diretor da construtora para acionar o suporte
+          do APO, que remove o aparelho antigo depois de confirmar que o pedido é seu.
         </p>
       </div>
       {estado.erro && (
@@ -44,7 +45,7 @@ export function VerificacaoSegundoFator() {
       <button
         type="submit"
         disabled={enviando}
-        className="min-h-12 cursor-pointer rounded-lg bg-menu text-base font-semibold text-menu-texto disabled:cursor-wait disabled:opacity-70"
+        className="min-h-12 cursor-pointer rounded-lg bg-menu text-base font-semibold text-menu-texto transition-colors enabled:hover:bg-menu-ativo disabled:cursor-wait disabled:bg-trilho disabled:text-suave motion-reduce:transition-none"
       >
         {enviando ? "Confirmando..." : "Confirmar"}
       </button>

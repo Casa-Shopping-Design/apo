@@ -83,9 +83,14 @@ select lives_ok(
   'pergunta de 500 caracteres é reservada'
 );
 
--- Vinte pendentes somam o teto diário (20 x US$ 0,25 = US$ 5): a vigésima primeira é recusada
-select count(*) from (select app.reservar_pergunta(gen_random_uuid(), 'Quanto entra no mês?') from generate_series(1, 19)) reservas;
+-- Vinte pendentes somam o teto diário (20 x US$ 0,25 = US$ 5): a vigésima primeira é recusada. Desde a 0088
+-- só duas do usuário ficam abertas juntas, então as outras dezenove entram com três minutos: fora da janela de
+-- pergunta em andamento e dentro dos dez minutos em que a reserva ainda não as fecha.
 reset role;
+insert into app.pergunta_assistente (user_id, tenant_id, id_requisicao, pergunta, resultado, criado_em)
+select '0a000000-0000-4000-8000-0000000075a1', '0e000000-0000-4000-8000-0000000075a1', gen_random_uuid(),
+       'Quanto entra no mês?', 'pendente', now() - interval '3 minutes'
+from generate_series(1, 19);
 select is(
   (select count(*) from app.pergunta_assistente
    where tenant_id = '0e000000-0000-4000-8000-0000000075a1' and resultado = 'pendente' and custo_estimado is null),

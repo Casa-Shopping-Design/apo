@@ -39,4 +39,6 @@ jobs:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           RESUMO_REMETENTE: ${{ secrets.RESUMO_REMETENTE }}
           PAINEL_URL_BASE: ${{ secrets.PAINEL_URL_BASE }}
+          # Domínio dos endereços de cliente; é nome público, por isso variável e não segredo. Vazio, o link segue o PAINEL_URL_BASE.
+          PAINEL_DOMINIO_BASE: ${{ vars.PAINEL_DOMINIO_BASE }}
         run: python scripts/enviar_resumo_semanal.py --enviar

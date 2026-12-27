@@ -51,6 +51,16 @@ export default async function PaginaEstoqueObra({ params }: PageProps<"/obras/[i
         tela={tela}
         obra={dados.obra.nome}
         nota="Estoque é disponível, reservada e em proposta, pelo preço de tabela de hoje. O ritmo é a média de vendas menos distratos dos últimos seis meses."
+        acao={
+          estoque.unidades_estoque > 0 && (
+            <Link
+              href={`/obras/${id}/simulacao`}
+              className="inline-flex min-h-11 items-center rounded-lg bg-menu px-4 font-semibold whitespace-nowrap text-menu-texto hover:bg-menu-ativo"
+            >
+              Simular a venda do estoque
+            </Link>
+          )
+        }
       />
 
       {dados.tipologias.length === 0 ? (
@@ -80,17 +90,6 @@ export default async function PaginaEstoqueObra({ params }: PageProps<"/obras/[i
         </div>
         {dados.vso.length === 0 ? <p>{mensagens.estoque.semVendas}</p> : <GraficoVso linhas={dados.vso} />}
       </section>
-
-      {estoque.unidades_estoque > 0 && (
-        <p>
-          <Link
-            href={`/obras/${id}/simulacao`}
-            className="inline-flex min-h-11 items-center rounded-lg bg-menu px-4 font-semibold text-menu-texto hover:bg-menu-ativo"
-          >
-            Simular a venda do estoque
-          </Link>
-        </p>
-      )}
     </>
   );
 }

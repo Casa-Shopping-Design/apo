@@ -61,13 +61,17 @@ function valorCelula(obra: PosicaoObra, coluna: ColunaValor): string {
 
 function LinkObra({ obra }: { obra: PosicaoObra }) {
   return (
-    <Link href={`/obras/${obra.centro_custo_id}`} className="font-medium text-destaque-forte underline-offset-4 hover:underline">
+    <Link
+      href={`/obras/${obra.centro_custo_id}`}
+      className="-my-3 inline-flex min-h-11 items-center font-medium text-destaque-forte underline-offset-4 hover:underline"
+    >
       {obra.obra}
     </Link>
   );
 }
 
-// Tabela larga em tela grande; em tela estreita cada obra vira um cartão com as mesmas colunas.
+// Tabela larga em tela grande; em tela estreita cada obra vira um cartão com as mesmas colunas. No celular os
+// cartões ficam recolhidos: são 18 linhas por obra depois dos cartões da visão geral, e quem quer o detalhe abre.
 export function TabelaObras({ obras }: { obras: PosicaoObra[] }) {
   const [coluna, setColuna] = useState<ColunaOrdem>("obra");
   const [direcao, setDirecao] = useState<Direcao>("asc");
@@ -110,7 +114,7 @@ export function TabelaObras({ obras }: { obras: PosicaoObra[] }) {
                 aria-sort={ariaSort("obra")}
                 className="sticky top-0 left-0 z-10 border-b border-borda bg-superficie px-4 py-3 text-left font-medium"
               >
-                <button type="button" onClick={() => alternar("obra")} className="cursor-pointer font-medium">
+                <button type="button" onClick={() => alternar("obra")} className="-my-3 min-h-11 min-w-11 cursor-pointer text-left font-medium">
                   Obra
                   {seta("obra")}
                 </button>
@@ -123,7 +127,7 @@ export function TabelaObras({ obras }: { obras: PosicaoObra[] }) {
                   className="sticky top-0 border-b border-borda bg-superficie px-4 py-3 text-right align-bottom font-medium"
                 >
                   <span className="inline-flex items-center justify-end gap-1.5">
-                    <button type="button" onClick={() => alternar(item.chave)} className="cursor-pointer text-right font-medium">
+                    <button type="button" onClick={() => alternar(item.chave)} className="-my-3 min-h-11 min-w-11 cursor-pointer text-right font-medium">
                       {item.rotulo}
                       {seta(item.chave)}
                     </button>
@@ -150,49 +154,52 @@ export function TabelaObras({ obras }: { obras: PosicaoObra[] }) {
         </table>
       </div>
 
-      <div className="flex flex-col gap-3 md:hidden">
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="ordem-cartoes" className="text-sm font-medium">
-            Ordenar por
-          </label>
-          <div className="flex gap-2">
-            <select
-              id="ordem-cartoes"
-              value={coluna}
-              onChange={(evento) => setColuna(evento.target.value as ColunaOrdem)}
-              className="min-h-11 min-w-0 flex-1 rounded-lg border border-borda bg-superficie px-3"
-            >
-              {(Object.keys(rotulosOrdem) as ColunaOrdem[]).map((chave) => (
-                <option key={chave} value={chave}>
-                  {rotulosOrdem[chave]}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              onClick={() => setDirecao(direcao === "asc" ? "desc" : "asc")}
-              className="min-h-11 shrink-0 cursor-pointer rounded-lg border border-borda bg-superficie px-3 text-sm"
-            >
-              {direcao === "asc" ? "Crescente" : "Decrescente"}
-            </button>
-          </div>
-        </div>
-        <ul className="flex flex-col gap-3">
-          {ordenadas.map((obra) => (
-            <li key={obra.centro_custo_id} className="secao">
-              <LinkObra obra={obra} />
-              <dl className="mt-3 flex flex-col gap-1.5 text-sm">
-                {colunas.map((item) => (
-                  <div key={item.chave} className="flex flex-wrap justify-between gap-x-3">
-                    <dt className="text-suave">{item.rotulo}</dt>
-                    <dd className="font-medium tabular-nums">{valorCelula(obra, item.chave)}</dd>
-                  </div>
+      <details className="md:hidden">
+        <summary className="w-fit cursor-pointer py-2.5 font-semibold">Ver as {colunas.length} colunas de cada obra</summary>
+        <div className="mt-2 flex flex-col gap-3">
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="ordem-cartoes" className="text-sm font-medium">
+              Ordenar por
+            </label>
+            <div className="flex gap-2">
+              <select
+                id="ordem-cartoes"
+                value={coluna}
+                onChange={(evento) => setColuna(evento.target.value as ColunaOrdem)}
+                className="min-h-11 min-w-0 flex-1 rounded-lg border border-borda bg-superficie px-3"
+              >
+                {(Object.keys(rotulosOrdem) as ColunaOrdem[]).map((chave) => (
+                  <option key={chave} value={chave}>
+                    {rotulosOrdem[chave]}
+                  </option>
                 ))}
-              </dl>
-            </li>
-          ))}
-        </ul>
-      </div>
+              </select>
+              <button
+                type="button"
+                onClick={() => setDirecao(direcao === "asc" ? "desc" : "asc")}
+                className="min-h-11 shrink-0 cursor-pointer rounded-lg border border-borda bg-superficie px-3 text-sm"
+              >
+                {direcao === "asc" ? "Crescente" : "Decrescente"}
+              </button>
+            </div>
+          </div>
+          <ul className="flex flex-col gap-3">
+            {ordenadas.map((obra) => (
+              <li key={obra.centro_custo_id} className="secao">
+                <LinkObra obra={obra} />
+                <dl className="mt-3 flex flex-col gap-1.5 text-sm">
+                  {colunas.map((item) => (
+                    <div key={item.chave} className="flex flex-wrap justify-between gap-x-3">
+                      <dt className="text-suave">{item.rotulo}</dt>
+                      <dd className="font-medium tabular-nums">{valorCelula(obra, item.chave)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </details>
     </section>
   );
 }

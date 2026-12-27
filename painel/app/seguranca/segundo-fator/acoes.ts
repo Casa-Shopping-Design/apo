@@ -9,10 +9,13 @@ import { cookieDefinirSenha, destinoDepoisDoSegundoFator } from "@/lib/senha";
 import { caminhosAcesso } from "@/lib/supabase/nivel-acesso";
 import { criarClienteServidor } from "@/lib/supabase/servidor";
 
+// uriAutenticador é o endereço otpauth:// que abre o aplicativo no próprio celular. Ele carrega o segredo,
+// como o QR: fica só no estado do formulário, nunca em log, URL da página ou armazenamento do navegador.
 export type EstadoCadastro = {
   fatorId: string | null;
   qrCode: string | null;
   segredo: string | null;
+  uriAutenticador: string | null;
   erro: string | null;
 };
 
@@ -96,7 +99,7 @@ export async function cadastrarSegundoFator(estadoAnterior: EstadoCadastro, form
 }
 
 async function iniciarCadastro(supabase: ClienteServidor, contexto: ContextoRequisicao): Promise<EstadoCadastro> {
-  const estadoVazio: EstadoCadastro = { fatorId: null, qrCode: null, segredo: null, erro: null };
+  const estadoVazio: EstadoCadastro = { fatorId: null, qrCode: null, segredo: null, uriAutenticador: null, erro: null };
 
   const { data: nivel } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   const fatores = await supabase.auth.mfa.listFactors();
@@ -118,6 +121,7 @@ async function iniciarCadastro(supabase: ClienteServidor, contexto: ContextoRequ
     fatorId: resultado.data.id,
     qrCode: resultado.data.totp.qr_code,
     segredo: resultado.data.totp.secret,
+    uriAutenticador: resultado.data.totp.uri,
     erro: null,
   };
 }

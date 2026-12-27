@@ -2,7 +2,7 @@
 // na tela; o mapa de unidades tem o seu próprio, no formato da grade.
 export default function CarregandoTela() {
   return (
-    <div aria-busy="true" className="flex flex-col gap-7">
+    <div aria-busy="true" data-esqueleto className="flex flex-col gap-7">
       <p role="status" className="sr-only">
         Carregando os números da tela.
       </p>

@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
 import { salvarEstudo, type EstadoEstudo } from "@/app/(painel)/obras/[id]/dre/estudo/acoes";
+import { useEnvioSemPerda } from "@/lib/envio-sem-perda";
 
 export type CampoEstudo = { linha: string; rotulo: string; valor: string };
 
@@ -19,14 +19,16 @@ const classeCampo =
   "min-h-11 rounded-lg border border-borda bg-superficie px-3.5 text-[15px] text-texto focus-visible:border-destaque-forte";
 const classeValor = `${classeCampo} text-right tabular-nums`;
 
-// Campos sem controle de estado: o navegador guarda o que foi digitado e a Server Action lê o FormData.
+// Campos sem controle de estado: o navegador guarda o que foi digitado e a Server Action lê o FormData. O
+// envio passa por useEnvioSemPerda para os valores continuarem na tela quando o servidor recusa.
 // Toda gravação cria uma versão nova; não existe salvar por cima.
 export function FormularioEstudo({ centroCustoId, descricao, dataBase, hoje, campos }: Propriedades) {
-  const [estado, acao, enviando] = useActionState(salvarEstudo, estadoInicial);
-  const idAviso = estado.erro ? "erro-estudo" : estado.sucesso ? "sucesso-estudo" : undefined;
+  const { estado, acao, aoEnviar, enviando } = useEnvioSemPerda(salvarEstudo, estadoInicial);
+  const sucesso = estado.erro ? null : estado.sucesso;
+  const idAviso = estado.erro ? "erro-estudo" : sucesso ? "sucesso-estudo" : undefined;
 
   return (
-    <form action={acao} className="flex flex-col gap-5" noValidate aria-describedby={idAviso}>
+    <form action={acao} onSubmit={aoEnviar} className="flex flex-col gap-5" noValidate aria-describedby={idAviso}>
       <input type="hidden" name="centro_custo_id" value={centroCustoId} />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -84,17 +86,17 @@ export function FormularioEstudo({ centroCustoId, descricao, dataBase, hoje, cam
           {estado.erro}
         </p>
       )}
-      {estado.sucesso && (
+      {sucesso && (
         <p id="sucesso-estudo" role="status" className="rounded-lg border border-entrada px-3.5 py-2.5 text-sm text-entrada">
           {estado.versao !== null ? `Versão ${estado.versao}. ` : ""}
-          {estado.sucesso}
+          {sucesso}
         </p>
       )}
 
       <button
         type="submit"
         disabled={enviando}
-        className="min-h-12 w-fit cursor-pointer rounded-lg bg-menu px-6 text-base font-semibold text-menu-texto disabled:cursor-wait disabled:opacity-70"
+        className="min-h-12 w-full cursor-pointer rounded-lg bg-menu px-6 text-base font-semibold text-menu-texto transition-colors enabled:hover:bg-menu-ativo disabled:cursor-wait disabled:bg-trilho disabled:text-suave motion-reduce:transition-none sm:w-fit"
       >
         {enviando ? "Gravando..." : "Gravar versão nova"}
       </button>

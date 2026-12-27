@@ -2,7 +2,7 @@ import { formatoUuid } from "@/lib/uuid";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AbasObra } from "@/componentes/AbasObra";
-import { CartaoIndicador, IndicadoresObra } from "@/componentes/CartaoIndicador";
+import { IndicadoresObra } from "@/componentes/CartaoIndicador";
 import { GraficoFluxo } from "@/componentes/GraficoFluxo";
 import { IndicadorVgv } from "@/componentes/IndicadorVgv";
 import { FaixaResultado } from "@/componentes/FaixaResultado";
@@ -80,7 +80,10 @@ export default async function PaginaObra({ params, searchParams }: PageProps<"/o
   return (
     <>
       <div className="flex flex-col gap-2">
-        <Link href="/" className="text-sm text-suave underline decoration-borda underline-offset-4 hover:text-texto hover:decoration-current">
+        <Link
+          href="/"
+          className="-my-3 flex min-h-11 w-fit items-center text-sm text-suave underline decoration-borda underline-offset-4 hover:text-texto hover:decoration-current"
+        >
           Visão geral
         </Link>
         <h1 className="font-serif text-[28px] font-semibold">{posicao.obra}</h1>
@@ -113,24 +116,6 @@ export default async function PaginaObra({ params, searchParams }: PageProps<"/o
         ) : (
           <GraficoFluxo serie={serie} comAtraso={mesesAtraso > 0} mesAtual={mesAtual} />
         )}
-      </section>
-
-      <section aria-labelledby="titulo-vencidos" className="flex flex-col gap-4 secao">
-        <h2 id="titulo-vencidos" className="font-serif text-xl font-semibold">
-          Vencidos
-        </h2>
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-          <CartaoIndicador
-            rotulo="Entrada direta vencida"
-            chave="vencido_direto"
-            valores={[{ valor: Number(posicao.vencido_direto) }]}
-          />
-          <CartaoIndicador
-            rotulo="Repasse atrasado"
-            chave="repasse_atrasado"
-            valores={[{ valor: Number(posicao.repasse_atrasado) }]}
-          />
-        </div>
       </section>
     </>
   );

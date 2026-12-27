@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
 import { salvarSenha, type EstadoSenha } from "@/app/seguranca/senha/acoes";
+import { useEnvioSemPerda } from "@/lib/envio-sem-perda";
 
 const classeCampo =
   "min-h-12 rounded-lg border border-borda bg-superficie px-3.5 text-[15px] text-texto focus-visible:border-destaque-forte";
@@ -38,13 +38,14 @@ function Campo({ id, rotulo, autoComplete, invalido, ajuda }: {
 }
 
 // veioDoLink: a pessoa chegou pelo link de recuperação ou de convite, e o Auth dispensa a senha atual.
+// Quando o servidor pede o código do e-mail, as senhas digitadas ficam nos campos; o servidor não devolve senha.
 export function FormularioSenha({ veioDoLink }: { veioDoLink: boolean }) {
   const estadoInicial: EstadoSenha = { erro: null, pedirSenhaAtual: !veioDoLink, pedirCodigo: false };
-  const [estado, acao, enviando] = useActionState(salvarSenha, estadoInicial);
+  const { estado, acao, aoEnviar, enviando } = useEnvioSemPerda(salvarSenha, estadoInicial);
   const invalido = estado.erro !== null;
 
   return (
-    <form action={acao} className="flex flex-col gap-4.5" noValidate>
+    <form action={acao} onSubmit={aoEnviar} className="flex flex-col gap-4.5" noValidate>
       {estado.pedirSenhaAtual && (
         <Campo id="atual" rotulo="Senha atual" autoComplete="current-password" invalido={invalido} />
       )}
@@ -83,7 +84,7 @@ export function FormularioSenha({ veioDoLink }: { veioDoLink: boolean }) {
       <button
         type="submit"
         disabled={enviando}
-        className="min-h-12 cursor-pointer rounded-lg bg-menu text-base font-semibold text-menu-texto disabled:cursor-wait disabled:opacity-70"
+        className="min-h-12 cursor-pointer rounded-lg bg-menu text-base font-semibold text-menu-texto transition-colors enabled:hover:bg-menu-ativo disabled:cursor-wait disabled:bg-trilho disabled:text-suave motion-reduce:transition-none"
       >
         {enviando ? "Salvando..." : "Salvar senha"}
       </button>

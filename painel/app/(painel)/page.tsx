@@ -19,6 +19,7 @@ import { percentualOuSemBase, type ResumoCarteiraDre, type ResumoDre } from "@/l
 import type { ResumoEmpresa } from "@/lib/empresa";
 import { mesDe, rotuloMes } from "@/lib/empresa-periodo";
 import { formatarReal } from "@/lib/formatar";
+import { colunasDoGrupo, ordenarGruposParaGrade } from "@/lib/grade-obras";
 import { mensagens } from "@/lib/mensagens";
 import { somarSemValor, semPendenciaDeValor, type UnidadesSemValor } from "@/lib/unidades-sem-preco";
 import { agruparPorEmpresa, obraComMovimento, type EmpresaCadastro, type EmpresaDaObra } from "@/lib/visao-geral";
@@ -74,9 +75,10 @@ function CaixaEmpresa({ resumo }: { resumo: ResumoEmpresa | undefined }) {
 }
 
 // O resultado da obra é DRE, não caixa: fica numa linha à parte, com o caminho para a DRE de viabilidade.
+// A linha encosta no pé do cartão, para ficar na mesma altura nos cartões da mesma fileira.
 function MargemObra({ margem, centroCustoId }: { margem: ResumoDre; centroCustoId: string }) {
   return (
-    <p className="border-t border-borda pt-4 text-sm text-suave">
+    <p className="mt-auto border-t border-borda pt-4 text-sm text-suave">
       Margem operacional{" "}
       <span className="font-semibold text-texto tabular-nums">
         {percentualOuSemBase(margem.margemOperacionalViabilidade)}
@@ -105,15 +107,20 @@ function CartaoObra({
   margem: ResumoDre | undefined;
 }) {
   const Titulo = nivelTitulo;
+  // O nome é o caminho para a tela da obra: leva a cor de link e a altura de toque, sem aumentar o cartão.
+  // Os indicadores ficam lado a lado só quando o cartão tem largura para dois valores em reais.
   return (
-    <article aria-labelledby={`obra-${obra.centro_custo_id}`} className="flex h-full flex-col gap-5 secao">
+    <article aria-labelledby={`obra-${obra.centro_custo_id}`} className="@container flex h-full flex-col gap-5 secao">
       <Titulo id={`obra-${obra.centro_custo_id}`} className="font-serif text-xl font-semibold">
-        <Link href={`/obras/${obra.centro_custo_id}`} className="underline-offset-4 hover:text-destaque-forte hover:underline">
+        <Link
+          href={`/obras/${obra.centro_custo_id}`}
+          className="-my-2 inline-flex min-h-11 items-center text-destaque-forte underline-offset-4 hover:underline"
+        >
           {obra.obra}
         </Link>
       </Titulo>
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-        <div className="sm:col-span-2">
+      <div className="grid grid-cols-1 gap-5 @sm:grid-cols-2">
+        <div className="@sm:col-span-2">
           <IndicadorVgv valores={obra} semValor={semValor} />
         </div>
         <IndicadoresObra posicao={obra} />
@@ -123,7 +130,15 @@ function CartaoObra({
   );
 }
 
-const gradeObras = "grid grid-cols-1 gap-x-10 gap-y-10 xl:grid-cols-2 2xl:grid-cols-3";
+// A grade mede a largura da área de conteúdo, não a da janela: duas colunas a partir de 768 px e três a partir
+// de 1024 px, com o menu lateral aberto ou não.
+const colunasGrade = "grid grid-cols-1 gap-x-8 @3xl:grid-cols-2 @5xl:grid-cols-3";
+
+const larguraGrupo: Record<1 | 2 | 3, string> = {
+  1: "",
+  2: "@3xl:col-span-2",
+  3: "@3xl:col-span-2 @5xl:col-span-3",
+};
 
 // Centros de custo do ERP sem nenhum valor no painel ficam numa lista recolhida, com link, para não esconder
 // nada de quem procura um deles.
@@ -183,33 +198,45 @@ export default async function PaginaVisaoGeral() {
           )}
           <SecaoAlertas alertas={alertas} mostrarObra={comMovimento.length > 1} />
           {comMovimento.length === 0 && <p>{mensagens.posicao.semObrasComValor}</p>}
-          {comSecoes
-            ? grupos.map((grupo) => (
-                <section
-                  key={grupo.empresa ?? "sem-empresa"}
-                  aria-label={grupo.empresa ?? "Obras sem empresa no cadastro"}
-                  className="flex flex-col gap-6"
-                >
-                  <div className="flex flex-col gap-1 border-b border-borda pb-2">
-                    <h2 className="font-serif text-2xl font-semibold">{grupo.empresa ?? "Sem empresa no cadastro"}</h2>
-                    {grupo.empresaId && <CaixaEmpresa resumo={resumoPorEmpresa.get(grupo.empresaId)} />}
-                  </div>
-                  <ul aria-label={`Obras de ${grupo.empresa ?? "empresa não identificada"}`} className={gradeObras}>
-                    {grupo.obras.map((obra) => (
-                      <li key={obra.centro_custo_id}>
-                        <CartaoObra
-                          obra={obra}
-                          nivelTitulo="h3"
-                          semValor={semValor[obra.centro_custo_id] ?? semPendenciaDeValor}
-                          margem={margens.get(obra.centro_custo_id)}
-                        />
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ))
-            : comMovimento.length > 0 && (
-                <ul aria-label="Obras" className={gradeObras}>
+          {comSecoes ? (
+            // Cada empresa ocupa na grade tantas colunas quantas obras tem; o título e os cartões seguem as
+            // linhas da grade de fora, então empresas vizinhas ficam alinhadas mesmo com títulos de alturas
+            // diferentes. A margem negativa tira do primeiro bloco o respiro que separa uma fileira da outra.
+            <div className="@container">
+              <div className={`-mt-6 gap-y-4 ${colunasGrade}`}>
+                {ordenarGruposParaGrade(grupos).map((grupo) => (
+                  <section
+                    key={grupo.empresa ?? "sem-empresa"}
+                    aria-label={grupo.empresa ?? "Obras sem empresa no cadastro"}
+                    className={`row-span-2 grid grid-cols-subgrid grid-rows-subgrid ${larguraGrupo[colunasDoGrupo(grupo.obras.length)]}`}
+                  >
+                    <div className="col-span-full flex flex-col gap-1 border-b border-borda pt-6 pb-2">
+                      <h2 className="font-serif text-xl font-semibold">{grupo.empresa ?? "Sem empresa no cadastro"}</h2>
+                      {grupo.empresaId && <CaixaEmpresa resumo={resumoPorEmpresa.get(grupo.empresaId)} />}
+                    </div>
+                    <ul
+                      aria-label={`Obras de ${grupo.empresa ?? "empresa não identificada"}`}
+                      className="col-span-full grid grid-cols-subgrid gap-y-8"
+                    >
+                      {grupo.obras.map((obra) => (
+                        <li key={obra.centro_custo_id}>
+                          <CartaoObra
+                            obra={obra}
+                            nivelTitulo="h3"
+                            semValor={semValor[obra.centro_custo_id] ?? semPendenciaDeValor}
+                            margem={margens.get(obra.centro_custo_id)}
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ))}
+              </div>
+            </div>
+          ) : (
+            comMovimento.length > 0 && (
+              <div className="@container">
+                <ul aria-label="Obras" className={`gap-y-8 ${colunasGrade}`}>
                   {comMovimento.map((obra) => (
                     <li key={obra.centro_custo_id}>
                       <CartaoObra
@@ -221,7 +248,9 @@ export default async function PaginaVisaoGeral() {
                     </li>
                   ))}
                 </ul>
-              )}
+              </div>
+            )
+          )}
           {comMovimento.length > 0 && <TabelaObras obras={comMovimento} />}
           <CentrosSemMovimento centros={semMovimento} />
         </>

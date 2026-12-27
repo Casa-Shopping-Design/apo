@@ -16,7 +16,7 @@ export default async function PaginaSenha() {
   return (
     <>
       <div className="flex flex-col gap-2">
-        <h1 className="font-serif text-3xl font-semibold">{veioDoLink ? "Criar senha" : "Trocar senha"}</h1>
+        <h1 className="font-serif text-[28px] font-semibold">{veioDoLink ? "Criar senha" : "Trocar senha"}</h1>
         <p className="text-[15px] leading-relaxed text-suave">
           {veioDoLink
             ? "Escolha a senha que você vai usar para entrar no APO."
@@ -25,7 +25,7 @@ export default async function PaginaSenha() {
       </div>
       <FormularioSenha veioDoLink={veioDoLink} />
       {!veioDoLink && (
-        <Link href="/" className="text-sm text-suave underline decoration-borda underline-offset-4 hover:text-texto hover:decoration-current">
+        <Link href="/" className="inline-flex min-h-11 items-center self-start text-sm text-suave underline decoration-borda underline-offset-4 hover:text-texto hover:decoration-current">
           Voltar ao painel
         </Link>
       )}

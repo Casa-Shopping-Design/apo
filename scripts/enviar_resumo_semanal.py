@@ -3,6 +3,9 @@
 Sem argumento de envio, só grava a prévia em HTML, um arquivo por usuário, no diretório de --previa.
 Com --enviar, manda pelo Resend. O log sai em JSON e só tem contagens.
 
+O link do e-mail é o endereço do cliente, https://<subdominio>.<PAINEL_DOMINIO_BASE>, quando o tenant tem
+subdomínio e a variável existe. Sem um dos dois, vale o PAINEL_URL_BASE.
+
     python scripts/enviar_resumo_semanal.py --previa /tmp/resumo
     python scripts/enviar_resumo_semanal.py --enviar
 """
@@ -10,6 +13,7 @@ Com --enviar, manda pelo Resend. O log sai em JSON e só tem contagens.
 import argparse
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -29,6 +33,8 @@ URL_RESEND = "https://api.resend.com/emails"
 INTERVALO_ENVIO_S = 0.6
 TENTATIVAS = 3
 TEMPO_LIMITE_S = 20
+# Só o domínio, sem esquema, porta nem caminho: o script monta o https e o subdomínio na frente.
+PADRAO_DOMINIO_BASE = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+\Z")
 
 
 class ErroEnvio(Exception):
@@ -103,6 +109,25 @@ def ler_painel_url_base(enviar):
     return valor
 
 
+def ler_painel_dominio_base():
+    """Domínio dos endereços de cliente, ou None quando a variável está vazia e o link segue o endereço único."""
+    valor = os.environ.get("PAINEL_DOMINIO_BASE", "").strip().lower()
+    if not valor:
+        return None
+    if not PADRAO_DOMINIO_BASE.match(valor):
+        registrar("configuracao_incompleta", variavel="PAINEL_DOMINIO_BASE",
+                  motivo="precisa ser só o domínio, sem https nem barra")
+        sys.exit(2)
+    return valor
+
+
+def endereco_do_painel(destinatario, painel_url_base, painel_dominio_base):
+    """Cliente sem subdomínio, como a demo, continua recebendo o link do endereço único."""
+    if painel_dominio_base and destinatario.subdominio:
+        return f"https://{destinatario.subdominio}.{painel_dominio_base}"
+    return painel_url_base
+
+
 def coletar_do_banco(periodo):
     with psycopg.connect(os.environ["DATABASE_URL"]) as conexao:
         conexao.execute("set transaction read only")
@@ -116,6 +141,7 @@ def main(argv=None):
     load_dotenv()
     argumentos = ler_argumentos(argv)
     painel_url_base = ler_painel_url_base(argumentos.enviar)
+    painel_dominio_base = ler_painel_dominio_base()
     if argumentos.enviar:
         chave_api = variavel_obrigatoria("RESEND_API_KEY")
         remetente = variavel_obrigatoria("RESUMO_REMETENTE")
@@ -130,10 +156,12 @@ def main(argv=None):
 
     if argumentos.previa:
         argumentos.previa.mkdir(parents=True, exist_ok=True)
-    enviados = falhas = 0
+    enviados = falhas = com_endereco_proprio = 0
     status_falhas = {}
     for indice, pacote in enumerate(coleta.pacotes):
-        html = montar_html(pacote.obras, periodo, painel_url_base, agora)
+        endereco = endereco_do_painel(pacote.destinatario, painel_url_base, painel_dominio_base)
+        com_endereco_proprio += endereco != painel_url_base
+        html = montar_html(pacote.obras, periodo, endereco, agora)
         if argumentos.previa:
             (argumentos.previa / nome_arquivo_previa(pacote.destinatario)).write_text(html, encoding="utf-8")
         if not argumentos.enviar:
@@ -143,7 +171,7 @@ def main(argv=None):
         chave = f"resumo-semanal-{periodo.hoje:%Y-%m-%d}-{pacote.destinatario.user_id}-{pacote.destinatario.tenant_id}"
         try:
             enviar_pelo_resend(chave_api, remetente, pacote.destinatario.email, assunto(pacote.obras, periodo), html,
-                               montar_texto(pacote.obras, periodo, painel_url_base, agora), chave)
+                               montar_texto(pacote.obras, periodo, endereco, agora), chave)
             enviados += 1
         except ErroEnvio as erro:
             falhas += 1
@@ -154,6 +182,7 @@ def main(argv=None):
         modo="envio" if argumentos.enviar else "previa",
         destinatarios=coleta.destinatarios,
         com_resumo=len(coleta.pacotes),
+        com_endereco_proprio=com_endereco_proprio,
         sem_obra=coleta.sem_obra,
         divergentes_rls=coleta.divergentes,
         obras_no_resumo=sum(len(pacote.obras) for pacote in coleta.pacotes),

@@ -35,6 +35,7 @@ import {
 } from "@/lib/empresa-periodo";
 import { formatarPercentual } from "@/lib/formatar";
 import { mensagensEmpresa } from "@/lib/mensagens-empresa";
+import { correcaoPeriodo, textoCorrecaoPeriodo } from "@/lib/periodo-filtro";
 
 export const metadata: Metadata = { title: "Empresa" };
 
@@ -190,7 +191,10 @@ export default async function PaginaEmpresa({ params, searchParams }: PageProps<
   }
 
   const limites = { primeira: empresa.primeiraCompetencia, ultima: empresa.ultimaCompetencia };
-  const lido = lerPeriodo(await searchParams, limites);
+  const busca = await searchParams;
+  const lido = lerPeriodo(busca, limites);
+  // Mês aceito é o que a leitura usaria sozinho: dentro da contabilidade carregada e no formato aaaa-mm.
+  const correcao = correcaoPeriodo(busca, (mes) => lerPeriodo({ ate: mes }, limites).fim === mes, mesDe(limites.ultima));
   const periodo = lido.aba === "conferencia" && !acesso.editarMapa ? { ...lido, aba: "balanco" as const } : lido;
   const relatorio = periodo.aba === "conferencia" ? null : relatorios[periodo.aba];
 
@@ -202,6 +206,11 @@ export default async function PaginaEmpresa({ params, searchParams }: PageProps<
         nota={`${textoObras(empresa.obras)}. Contabilidade carregada de ${rotuloMes(mesDe(limites.primeira))} a ${rotuloMes(mesDe(limites.ultima))}.`}
       />
       <SeletorPeriodoEmpresa periodo={periodo} meses={mesesDisponiveis(limites)} />
+      {correcao && (
+        <p role="status" className="text-sm text-atencao">
+          {textoCorrecaoPeriodo(correcao, rotuloMes(periodo.inicio), rotuloMes(periodo.fim))}
+        </p>
+      )}
       <AbasEmpresa id={id} periodo={periodo} comConferencia={acesso.editarMapa} />
       <p className="text-sm text-suave">
         {relatorio ? descreverPeriodo(periodo) : `Posição acumulada no fim de ${rotuloMes(periodo.fim)}.`}

@@ -49,6 +49,7 @@ export function ExplicacaoIndicador({
     };
   }, [aberta, alinhamento]);
 
+  // No toque, a área clicável do botão cresce para 44 px por um pseudo-elemento, sem mexer no alinhamento do rótulo.
   return (
     <span className="inline-flex align-middle print:hidden">
       <button
@@ -62,7 +63,7 @@ export function ExplicacaoIndicador({
         onKeyDown={(evento) => {
           if (evento.key === "Escape") setAberta(false);
         }}
-        className="group inline-flex size-6 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-destaque"
+        className="group relative inline-flex size-6 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-destaque-forte pointer-coarse:before:absolute pointer-coarse:before:-inset-2.5 pointer-coarse:before:content-['']"
       >
         <span
           aria-hidden="true"

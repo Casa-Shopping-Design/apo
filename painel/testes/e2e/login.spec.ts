@@ -149,6 +149,8 @@ test("diretor abre a folha de conferência com as três obras e a gerente vê o 
   // A demo tem finalidade demo: as perguntas com nome de obra continuam, junto das novas.
   await paginaDiretor.goto("/assistente");
   await expect(paginaDiretor.getByRole("button", { name: "Quanto cada obra tem a pagar neste mês?" })).toBeVisible();
+  // As perguntas ficam em grupos por assunto e só o primeiro chega aberto.
+  await paginaDiretor.getByText("Vendas e estoque").click();
   await expect(paginaDiretor.getByRole("button", { name: "Quantas unidades disponíveis estão sem preço no ERP?" })).toBeVisible();
   await expect(
     paginaDiretor.getByRole("button", { name: "Quanto entra de repasse na Parque das Águas nos próximos 6 meses?" }),
