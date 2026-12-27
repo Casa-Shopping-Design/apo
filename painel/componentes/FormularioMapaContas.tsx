@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { gravarMapaContas, type EstadoMapa } from "@/app/(painel)/empresas/mapa-contas/acoes";
+import { useEnvioSemPerda } from "@/lib/envio-sem-perda";
 import { maximoItensMapa, mudancasMapa, type OpcaoLinha } from "@/lib/mapa-contas";
 
 export type ContaFormulario = {
@@ -32,19 +33,20 @@ function textoLinhaAtual(conta: ContaFormulario, rotulosLinha: Record<string, st
 
 // Só as contas alteradas vão para a Server Action, num campo JSON; a validação e o banco repetem as regras.
 export function FormularioMapaContas({ contas, opcoesPorGrupo, rotulosLinha }: Propriedades) {
-  const [estado, acao, enviando] = useActionState(gravarMapaContas, estadoInicial);
+  const { estado, acao, aoEnviar, enviando } = useEnvioSemPerda(gravarMapaContas, estadoInicial);
+  const sucesso = estado.erro ? null : estado.sucesso;
   const originais = useMemo(() => new Map(contas.map((conta) => [conta.conta, conta.linha])), [contas]);
   const [escolhas, mudarEscolhas] = useState(() => new Map(contas.map((conta) => [conta.conta, conta.linha ?? ""])));
   const mudancas = useMemo(() => mudancasMapa(originais, escolhas), [originais, escolhas]);
   const contasAlteradas = useMemo(() => new Set(mudancas.map((item) => item.conta)), [mudancas]);
-  const idAviso = estado.erro ? "erro-mapa" : estado.sucesso ? "sucesso-mapa" : undefined;
+  const idAviso = estado.erro ? "erro-mapa" : sucesso ? "sucesso-mapa" : undefined;
 
   function escolher(conta: string, linha: string) {
     mudarEscolhas((anteriores) => new Map(anteriores).set(conta, linha));
   }
 
   return (
-    <form action={acao} className="flex flex-col gap-4" noValidate aria-describedby={idAviso}>
+    <form action={acao} onSubmit={aoEnviar} className="flex flex-col gap-4" noValidate aria-describedby={idAviso}>
       <input type="hidden" name="itens" value={JSON.stringify(mudancas)} />
       <div className="relative overflow-x-auto quadro">
         <table className="w-full min-w-[900px] border-collapse text-sm">
@@ -111,9 +113,9 @@ export function FormularioMapaContas({ contas, opcoesPorGrupo, rotulosLinha }: P
           {estado.erro}
         </p>
       )}
-      {estado.sucesso && (
+      {sucesso && (
         <p id="sucesso-mapa" role="status" className="rounded-lg border border-entrada px-3.5 py-2.5 text-sm text-entrada">
-          {estado.sucesso}
+          {sucesso}
         </p>
       )}
 
@@ -121,7 +123,7 @@ export function FormularioMapaContas({ contas, opcoesPorGrupo, rotulosLinha }: P
         <button
           type="submit"
           disabled={enviando || mudancas.length === 0 || mudancas.length > maximoItensMapa}
-          className="min-h-12 w-fit cursor-pointer rounded-lg bg-menu px-6 text-base font-semibold text-menu-texto disabled:cursor-not-allowed disabled:opacity-60"
+          className="min-h-12 w-full cursor-pointer rounded-lg bg-menu px-6 text-base font-semibold text-menu-texto transition-colors enabled:hover:bg-menu-ativo disabled:cursor-not-allowed disabled:bg-trilho disabled:text-suave motion-reduce:transition-none sm:w-fit"
         >
           {enviando ? "Gravando..." : "Gravar mapa"}
         </button>

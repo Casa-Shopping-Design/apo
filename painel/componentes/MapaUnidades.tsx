@@ -1,8 +1,12 @@
+"use client";
+
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { IndicadorVgv } from "@/componentes/IndicadorVgv";
 import type { ValoresVgv } from "@/lib/consultas/posicao";
 import { formatarData, formatarReal } from "@/lib/formatar";
+import { calcularPosicaoBalao, type PosicaoBalao } from "@/lib/posicao-balao";
 import type { UnidadesSemValor } from "@/lib/unidades-sem-preco";
 import {
   enderecoFiltroSituacao,
@@ -16,6 +20,9 @@ import {
   type UnidadeMapa,
 } from "@/lib/grade-unidades";
 
+// O componente roda também no navegador por dois motivos: o detalhe da unidade abre no toque, e pedaço de SVG
+// mandado pelo servidor em fluxo chega com style inline, que a CSP de produção recusa.
+
 // Fundo claro com texto escuro em todas as situações; cada uma tem também ícone de forma própria
 // e rótulo escrito, porque cor sozinha não identifica a situação (WCAG 1.4.1).
 const estiloSituacao: Record<SituacaoUnidade, { fundo: string; icone: string }> = {
@@ -28,6 +35,9 @@ const estiloSituacao: Record<SituacaoUnidade, { fundo: string; icone: string }> 
     icone: "text-suave",
   },
 };
+
+// Área e índice saem com até três casas, como o ERP manda; as funções de lib/formatar arredondariam para uma.
+const formatoMedida = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 3 });
 
 function IconeSituacao({ situacao }: { situacao: SituacaoUnidade }) {
   const classe = `size-3.5 shrink-0 ${estiloSituacao[situacao].icone}`;
@@ -50,83 +60,171 @@ function IconeSituacao({ situacao }: { situacao: SituacaoUnidade }) {
   );
 }
 
-function valorOuAviso(valor: number | null, formatar: (numero: number) => string): string {
-  return valor === null ? "sem valor" : formatar(Number(valor));
+function valorOuAviso(valor: number | null): string {
+  return valor === null ? "sem valor" : formatarReal(Number(valor));
 }
 
-function DetalheUnidade({ unidade, id, alinharDireita }: { unidade: UnidadeMapa; id: string; alinharDireita: boolean }) {
-  return (
+type TextoDetalhe = { titulo: string; valores: { rotulo: string; valor: string }[]; notas: string[] };
+
+// O mesmo texto serve ao balão na tela e ao aviso do leitor de tela.
+function descreverUnidade(unidade: UnidadeMapa): TextoDetalhe {
+  const valores = [
+    { rotulo: "Valor hoje", valor: valorOuAviso(unidade.valor) },
+    { rotulo: "Por m²", valor: valorOuAviso(unidade.valor_m2) },
+  ];
+  if (unidade.area_privativa !== null) {
+    valores.push({ rotulo: "Área", valor: `${formatoMedida.format(Number(unidade.area_privativa))} m²` });
+  }
+  const notas = [unidade.origem_valor ? rotulosOrigemValor[unidade.origem_valor] : "Sem preço cadastrado."];
+  if (unidade.origem_valor === "tabela" && unidade.indice) {
+    const valorIndice = unidade.indice_valor === null ? "" : ` ${formatoMedida.format(Number(unidade.indice_valor))}`;
+    const referencia = unidade.indice_referencia ? `, referência ${formatarData(unidade.indice_referencia)}` : "";
+    const tabela = unidade.tabela ? `. Tabela de preço: ${unidade.tabela}` : "";
+    notas.push(`${unidade.indice}${valorIndice}${referencia}${tabela}.`);
+  }
+  return { titulo: `${unidade.unidade}, ${rotulosSituacao[unidade.situacao].nome.toLowerCase()}`, valores, notas };
+}
+
+function fraseDetalhe(unidade: UnidadeMapa): string {
+  const texto = descreverUnidade(unidade);
+  const valores = texto.valores.map((item) => `${item.rotulo}: ${item.valor}`).join("; ");
+  return `${texto.titulo}. ${valores}. ${texto.notas.join(" ")}`;
+}
+
+// Um balão só para a grade inteira, no fim do body e com posição fixa: dentro da moldura que rola para o lado
+// ele seria cortado. A posição entra pelo CSSOM depois de abrir, que a CSP aceita; a largura é a mesma que
+// calcularPosicaoBalao usa (256 px, ou a tela menos 8 px de cada lado). Aberto pelo mouse, deixa o ponteiro
+// passar para as unidades de baixo; aberto por toque ou teclado, fica até fechar.
+function BalaoUnidade({
+  unidade,
+  id,
+  idBotao,
+  fixado,
+}: {
+  unidade: UnidadeMapa;
+  id: string;
+  idBotao: string;
+  fixado: boolean;
+}) {
+  const balao = useRef<HTMLDivElement>(null);
+  const [posicao, setPosicao] = useState<PosicaoBalao | null>(null);
+  const texto = descreverUnidade(unidade);
+
+  useLayoutEffect(() => {
+    function posicionar() {
+      const botao = document.getElementById(idBotao);
+      if (!botao || !balao.current) return;
+      const retangulo = botao.getBoundingClientRect();
+      const metadeDireita = retangulo.left + retangulo.width / 2 > window.innerWidth / 2;
+      setPosicao(
+        calcularPosicaoBalao(
+          retangulo,
+          balao.current.offsetHeight,
+          { largura: window.innerWidth, altura: window.innerHeight },
+          metadeDireita ? "direita" : "esquerda",
+        ),
+      );
+    }
+    posicionar();
+    // Captura para ouvir também a rolagem lateral da grade, não só a da página.
+    window.addEventListener("scroll", posicionar, true);
+    window.addEventListener("resize", posicionar);
+    return () => {
+      window.removeEventListener("scroll", posicionar, true);
+      window.removeEventListener("resize", posicionar);
+    };
+  }, [idBotao]);
+
+  return createPortal(
     <div
+      ref={balao}
       id={id}
-      role="tooltip"
-      className={`absolute top-full z-20 mt-1 hidden w-60 rounded-lg border border-borda bg-superficie p-3 text-left text-[13px] leading-snug font-normal text-texto shadow-lg group-focus-within:block group-hover:block ${
-        alinharDireita ? "right-0" : "left-0"
+      data-balao-unidade=""
+      style={posicao ? { top: posicao.top, left: posicao.left } : { top: 0, left: 0, visibility: "hidden" }}
+      className={`fixed z-50 w-64 max-w-[calc(100vw-1rem)] rounded-lg border border-borda bg-superficie p-3 text-left text-[13px] leading-snug font-normal text-texto shadow-lg print:hidden ${
+        fixado ? "" : "pointer-events-none"
       }`}
     >
-      <p className="font-semibold">
-        {unidade.unidade}, {rotulosSituacao[unidade.situacao].nome.toLowerCase()}
-      </p>
+      <p className="font-semibold">{texto.titulo}</p>
       <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5">
-        <dt className="text-suave">Valor hoje</dt>
-        <dd className="text-right tabular-nums">{valorOuAviso(unidade.valor, formatarReal)}</dd>
-        <dt className="text-suave">Por m²</dt>
-        <dd className="text-right tabular-nums">{valorOuAviso(unidade.valor_m2, formatarReal)}</dd>
-        {unidade.area_privativa !== null && (
-          <>
-            <dt className="text-suave">Área</dt>
-            <dd className="text-right tabular-nums">{Number(unidade.area_privativa).toLocaleString("pt-BR")} m²</dd>
-          </>
-        )}
+        {texto.valores.map((item) => (
+          <div key={item.rotulo} className="contents">
+            <dt className="text-suave">{item.rotulo}</dt>
+            <dd className="text-right tabular-nums">{item.valor}</dd>
+          </div>
+        ))}
       </dl>
-      <p className="mt-1.5 text-suave">
-        {unidade.origem_valor ? rotulosOrigemValor[unidade.origem_valor] : "Sem preço cadastrado."}
-      </p>
-      {unidade.origem_valor === "tabela" && unidade.indice && (
-        <p className="text-suave">
-          {unidade.indice}
-          {unidade.indice_valor !== null && ` ${Number(unidade.indice_valor).toLocaleString("pt-BR")}`}
-          {unidade.indice_referencia && `, referência ${formatarData(unidade.indice_referencia)}`}
-          {unidade.tabela && `. Tabela de preço: ${unidade.tabela}`}.
+      {texto.notas.map((nota, indice) => (
+        <p key={nota} className={`text-suave ${indice === 0 ? "mt-1.5" : ""}`}>
+          {nota}
         </p>
-      )}
-    </div>
+      ))}
+    </div>,
+    document.body,
   );
 }
 
+type AcoesCelula = {
+  aoAlternar: (unidadeId: number) => void;
+  aoEntrar: (unidadeId: number) => void;
+  aoSair: (unidadeId: number) => void;
+  aoPerderFoco: (unidadeId: number) => void;
+};
+
 // Na grade a tipologia já está no título da seção, então a célula mostra só andar e posição;
-// o leitor de tela recebe o nome inteiro.
-function CelulaUnidade({
+// o leitor de tela recebe o nome inteiro. Com memo, abrir ou fechar um detalhe redesenha só as células
+// que mudaram, não as centenas da obra.
+const CelulaUnidade = memo(function CelulaUnidade({
   unidade,
   rotuloVisivel,
-  alinharDireita,
+  idBotao,
+  idBalao,
+  aberta,
+  nomeQuebra = false,
+  acoes,
 }: {
   unidade: UnidadeMapa;
   rotuloVisivel: string;
-  alinharDireita: boolean;
+  idBotao: string;
+  idBalao: string;
+  aberta: boolean;
+  nomeQuebra?: boolean;
+  acoes: AcoesCelula;
 }) {
-  const idDetalhe = `unidade-${unidade.unidade_id}`;
   const rotulo = rotulosSituacao[unidade.situacao];
+  const id = unidade.unidade_id;
   return (
-    <div className="group relative">
-      <div
-        tabIndex={0}
-        aria-describedby={idDetalhe}
-        className={`flex min-h-12 flex-col justify-center gap-0.5 rounded-md border-l-4 px-1 py-1 ${estiloSituacao[unidade.situacao].fundo}`}
-      >
-        <span className="text-[13px] font-semibold whitespace-nowrap tabular-nums">
-          <span aria-hidden="true">{rotuloVisivel}</span>
-          <span className="sr-only">{unidade.unidade}</span>
-        </span>
-        <span className="flex items-center gap-0.5 text-[12px] whitespace-nowrap">
-          <IconeSituacao situacao={unidade.situacao} />
-          <span aria-hidden="true">{rotulo.abreviado}</span>
-          <span className="sr-only">{rotulo.nome}</span>
-        </span>
-      </div>
-      <DetalheUnidade unidade={unidade} id={idDetalhe} alinharDireita={alinharDireita} />
-    </div>
+    <button
+      type="button"
+      id={idBotao}
+      data-celula-unidade=""
+      aria-expanded={aberta}
+      aria-controls={aberta ? idBalao : undefined}
+      onClick={() => acoes.aoAlternar(id)}
+      onBlur={(evento) => {
+        // Foco que foi para outro controle fecha; clique em área sem foco fica por conta do toque fora.
+        if (evento.relatedTarget) acoes.aoPerderFoco(id);
+      }}
+      onPointerEnter={(evento) => {
+        if (evento.pointerType === "mouse") acoes.aoEntrar(id);
+      }}
+      onPointerLeave={(evento) => {
+        if (evento.pointerType === "mouse") acoes.aoSair(id);
+      }}
+      className={`flex min-h-12 w-full min-w-16 cursor-pointer flex-col justify-center gap-0.5 rounded-md border-l-4 px-1 py-1 text-left hover:brightness-95 aria-expanded:ring-2 aria-expanded:ring-texto ${estiloSituacao[unidade.situacao].fundo}`}
+    >
+      <span className={`text-[13px] font-semibold tabular-nums ${nomeQuebra ? "break-words" : "whitespace-nowrap"}`}>
+        <span aria-hidden="true">{rotuloVisivel}</span>
+        <span className="sr-only">{unidade.unidade}</span>
+      </span>
+      <span className="flex items-center gap-0.5 text-[12px] whitespace-nowrap">
+        <IconeSituacao situacao={unidade.situacao} />
+        <span aria-hidden="true">{rotulo.abreviado}</span>
+        <span className="sr-only">{rotulo.nome}</span>
+      </span>
+    </button>
   );
-}
+});
 
 // A legenda é o filtro: cada situação liga ou desliga no clique, e nenhuma ligada mostra todas.
 // São links com o filtro na URL, então funciona sem JavaScript e o endereço pode ser guardado.
@@ -149,7 +247,7 @@ function FiltroSituacao({
           <Link
             href={base}
             aria-current={filtro.length === 0 ? "true" : undefined}
-            className={`${classeOpcao} ${filtro.length === 0 ? "border-menu bg-menu text-menu-texto" : "border-borda bg-superficie"}`}
+            className={`${classeOpcao} ${filtro.length === 0 ? "border-menu bg-menu text-menu-texto" : "border-borda bg-superficie hover:border-texto"}`}
           >
             Todas
           </Link>
@@ -161,7 +259,7 @@ function FiltroSituacao({
               <Link
                 href={enderecoFiltroSituacao(base, filtro, situacao)}
                 aria-current={ligada ? "true" : undefined}
-                className={`${classeOpcao} ${ligada ? "border-menu bg-menu text-menu-texto" : "border-borda bg-superficie"}`}
+                className={`${classeOpcao} ${ligada ? "border-menu bg-menu text-menu-texto" : "border-borda bg-superficie hover:border-texto"}`}
               >
                 <span className={ligada ? "rounded-full bg-superficie p-0.5" : undefined}>
                   <IconeSituacao situacao={situacao} />
@@ -215,6 +313,24 @@ function TotaisObra({
   );
 }
 
+// A coluna do andar fica presa à esquerda quando a grade rola. A sombra da cor do fundo cobre os 4 px de folga
+// da moldura, por onde as células apareceriam ao passar por baixo.
+const classeAndar =
+  "sticky left-0 z-10 bg-fundo text-xs font-medium text-suave shadow-[-0.25rem_0_0_0_var(--color-fundo)]";
+
+// No celular o rótulo do andar encolhe para o número, para quatro posições caberem em 360 px sem rolar.
+function RotuloAndar({ andar }: { andar: number }) {
+  if (andar === 0) return <>{rotuloAndar(andar)}</>;
+  return (
+    <>
+      <span aria-hidden="true" className="sm:hidden">
+        {andar}º
+      </span>
+      <span className="max-sm:sr-only">{rotuloAndar(andar)}</span>
+    </>
+  );
+}
+
 export function MapaUnidades({
   unidades,
   vgv,
@@ -228,8 +344,58 @@ export function MapaUnidades({
   filtro: SituacaoUnidade[];
   semValor: UnidadesSemValor;
 }) {
-  const grade = montarGrade(unidades);
-  const visiveis = filtrarGrade(grade, filtro);
+  const prefixo = useId();
+  const idBalao = `${prefixo}-detalhe`;
+  // fixada abriu por toque, clique ou teclado e fica até fechar; sobre é a unidade debaixo do mouse.
+  const [fixada, setFixada] = useState<number | null>(null);
+  const [sobre, setSobre] = useState<number | null>(null);
+
+  // O(u log u) para montar a grade e O(u) para o dicionário, uma vez por carga; u fica na casa de centenas.
+  const grade = useMemo(() => montarGrade(unidades), [unidades]);
+  const visiveis = useMemo(() => filtrarGrade(grade, filtro), [grade, filtro]);
+  const porId = useMemo(() => new Map(unidades.map((unidade) => [unidade.unidade_id, unidade])), [unidades]);
+
+  const fechar = useCallback(() => {
+    setFixada(null);
+    setSobre(null);
+  }, []);
+
+  const acoes = useMemo<AcoesCelula>(
+    () => ({
+      aoAlternar: (unidadeId) => {
+        setFixada((atual) => (atual === unidadeId ? null : unidadeId));
+        setSobre(null);
+      },
+      aoEntrar: (unidadeId) => setSobre(unidadeId),
+      aoSair: (unidadeId) => setSobre((atual) => (atual === unidadeId ? null : atual)),
+      aoPerderFoco: (unidadeId) => setFixada((atual) => (atual === unidadeId ? null : atual)),
+    }),
+    [],
+  );
+
+  const temDetalheAberto = fixada !== null || sobre !== null;
+  useEffect(() => {
+    if (!temDetalheAberto) return;
+    function aoPressionar(evento: PointerEvent) {
+      const alvo = evento.target;
+      if (alvo instanceof Element && alvo.closest("[data-celula-unidade], [data-balao-unidade]")) return;
+      fechar();
+    }
+    function aoTeclar(evento: KeyboardEvent) {
+      if (evento.key === "Escape") fechar();
+    }
+    document.addEventListener("pointerdown", aoPressionar);
+    document.addEventListener("keydown", aoTeclar);
+    return () => {
+      document.removeEventListener("pointerdown", aoPressionar);
+      document.removeEventListener("keydown", aoTeclar);
+    };
+  }, [temDetalheAberto, fechar]);
+
+  const idAberta = sobre ?? fixada;
+  const unidadeAberta = idAberta === null ? undefined : porId.get(idAberta);
+  const unidadeFixada = fixada === null ? undefined : porId.get(fixada);
+  const idBotao = (unidadeId: number) => `${prefixo}-unidade-${unidadeId}`;
 
   // Em tela larga os totais ficam ao lado da grade e acompanham a rolagem, no lugar da faixa vazia à direita.
   return (
@@ -238,7 +404,11 @@ export function MapaUnidades({
         <FiltroSituacao base={base} filtro={filtro} totais={grade.totais} />
         <p className="text-sm text-suave" aria-live="polite">
           {filtro.length > 0 && `${visiveis.exibidas} de ${unidades.length} unidades no filtro. `}
-          Passe o mouse ou use a tecla Tab sobre uma unidade para ver o valor de hoje e de onde ele vem.
+          Toque ou passe o mouse sobre uma unidade para ver o valor de hoje e de onde ele vem. No teclado, Enter abre
+          e Esc fecha.
+        </p>
+        <p role="status" className="sr-only">
+          {unidadeFixada ? fraseDetalhe(unidadeFixada) : ""}
         </p>
 
         {visiveis.exibidas === 0 && <p>Nenhuma unidade nesta situação.</p>}
@@ -246,54 +416,62 @@ export function MapaUnidades({
         {visiveis.blocos.map((bloco) => (
           <section key={bloco.tipologia} className="flex flex-col gap-2">
             <h2 className="font-serif text-xl font-semibold">Tipologia {bloco.tipologia}</h2>
-            <table className="w-full max-w-3xl table-fixed border-separate border-spacing-0 text-left xl:max-w-none">
-              <caption className="sr-only">
-                Unidades da tipologia {bloco.tipologia} por andar e posição, com a situação de cada uma
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col" className="w-[4.5rem] text-xs font-medium text-suave">
-                    <span className="sr-only">Andar</span>
-                  </th>
-                  {bloco.posicoes.map((posicao) => (
-                    <th key={posicao} scope="col" className="px-0.5 pb-1 text-xs font-medium text-suave">
-                      <span className="sr-only">Posição </span>
-                      {String(posicao).padStart(2, "0")}
+            {/* Com muitas posições por andar a grade rola para o lado dentro da moldura, com o andar preso à
+                esquerda. A folga de 4 px deixa o anel de foco das células da borda inteiro, e a posição relativa
+                prende na moldura os textos de leitor de tela, que senão alargariam a página. */}
+            <div className="relative -m-1 max-w-3xl overflow-x-auto p-1 xl:max-w-none">
+              <table className="w-full border-separate border-spacing-0 text-left">
+                <caption className="sr-only">
+                  Unidades da tipologia {bloco.tipologia} por andar e posição, com a situação de cada uma
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col" className={`${classeAndar} sm:w-[4.5rem]`}>
+                      <span className="sr-only">Andar</span>
                     </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {bloco.andares.map((linha) => (
-                  <tr key={linha.andar}>
-                    <th scope="row" className="pr-1 text-xs font-medium whitespace-nowrap text-suave">
-                      {rotuloAndar(linha.andar)}
-                    </th>
-                    {linha.celulas.map((unidade, indice) =>
-                      typeof unidade === "object" ? (
-                        <td key={unidade.unidade_id} className="p-0.5">
-                          <CelulaUnidade
-                            unidade={unidade}
-                            rotuloVisivel={`${String(linha.andar).padStart(2, "0")}${String(bloco.posicoes[indice]).padStart(2, "0")}`}
-                            alinharDireita={indice >= linha.celulas.length / 2}
-                          />
-                        </td>
-                      ) : (
-                        <td key={`${unidade}-${bloco.posicoes[indice]}`} className="p-0.5">
-                          {unidade === "fora_do_filtro" ? (
-                            <div className="min-h-12 rounded-md border border-dashed border-borda">
-                              <span className="sr-only">Fora do filtro</span>
-                            </div>
-                          ) : (
-                            <span className="sr-only">Sem unidade</span>
-                          )}
-                        </td>
-                      ),
-                    )}
+                    {bloco.posicoes.map((posicao) => (
+                      <th key={posicao} scope="col" className="px-0.5 pb-1 text-xs font-medium text-suave">
+                        <span className="sr-only">Posição </span>
+                        {String(posicao).padStart(2, "0")}
+                      </th>
+                    ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {bloco.andares.map((linha) => (
+                    <tr key={linha.andar}>
+                      <th scope="row" className={`${classeAndar} pr-1 whitespace-nowrap`}>
+                        <RotuloAndar andar={linha.andar} />
+                      </th>
+                      {linha.celulas.map((unidade, indice) =>
+                        typeof unidade === "object" ? (
+                          <td key={unidade.unidade_id} className="p-0.5">
+                            <CelulaUnidade
+                              unidade={unidade}
+                              rotuloVisivel={`${String(linha.andar).padStart(2, "0")}${String(bloco.posicoes[indice]).padStart(2, "0")}`}
+                              idBotao={idBotao(unidade.unidade_id)}
+                              idBalao={idBalao}
+                              aberta={fixada === unidade.unidade_id}
+                              acoes={acoes}
+                            />
+                          </td>
+                        ) : (
+                          <td key={`${unidade}-${bloco.posicoes[indice]}`} className="p-0.5">
+                            {unidade === "fora_do_filtro" ? (
+                              <div className="min-h-12 min-w-16 rounded-md border border-dashed border-borda">
+                                <span className="sr-only">Fora do filtro</span>
+                              </div>
+                            ) : (
+                              <span className="sr-only">Sem unidade</span>
+                            )}
+                          </td>
+                        ),
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </section>
         ))}
 
@@ -301,10 +479,18 @@ export function MapaUnidades({
           <section className="flex flex-col gap-2">
             <h2 className="font-serif text-xl font-semibold">Outras unidades</h2>
             <p className="text-sm text-suave">Unidades cujo nome não segue o padrão tipologia, andar e posição.</p>
-            <ul className="grid max-w-3xl grid-cols-3 gap-1 sm:grid-cols-4 xl:max-w-none">
-              {visiveis.foraDoPadrao.map((unidade, indice) => (
+            <ul className="grid max-w-3xl grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-1 xl:max-w-none">
+              {visiveis.foraDoPadrao.map((unidade) => (
                 <li key={unidade.unidade_id}>
-                  <CelulaUnidade unidade={unidade} rotuloVisivel={unidade.unidade} alinharDireita={indice % 3 === 2} />
+                  <CelulaUnidade
+                    unidade={unidade}
+                    rotuloVisivel={unidade.unidade}
+                    idBotao={idBotao(unidade.unidade_id)}
+                    idBalao={idBalao}
+                    aberta={fixada === unidade.unidade_id}
+                    nomeQuebra
+                    acoes={acoes}
+                  />
                 </li>
               ))}
             </ul>
@@ -313,6 +499,16 @@ export function MapaUnidades({
       </div>
 
       <TotaisObra totais={grade.totais} vgv={vgv} semValor={semValor} />
+
+      {unidadeAberta && (
+        <BalaoUnidade
+          key={unidadeAberta.unidade_id}
+          unidade={unidadeAberta}
+          id={idBalao}
+          idBotao={idBotao(unidadeAberta.unidade_id)}
+          fixado={fixada === unidadeAberta.unidade_id}
+        />
+      )}
     </div>
   );
 }

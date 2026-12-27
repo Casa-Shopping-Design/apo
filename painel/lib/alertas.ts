@@ -90,6 +90,17 @@ export function textoAlerta(alerta: AlertaObra, hoje: string = hojeSaoPaulo(new 
   }
 }
 
+// Alerta sem tela própria abre a tela da obra.
+export function destinoAlerta(centroCustoId: string, tela: string): string {
+  return `/obras/${centroCustoId}${tela ? `/${tela}` : ""}`;
+}
+
+// Na tela da obra, o alerta sem tela própria levaria para onde a pessoa já está; aí o link não aparece.
+export function alertaLevaAOutraTela(destino: string, caminhoAtual: string): boolean {
+  const semBarraFinal = caminhoAtual.length > 1 ? caminhoAtual.replace(/\/+$/, "") : caminhoAtual;
+  return destino !== semBarraFinal;
+}
+
 // A ordem da lista é a de tiposAlerta: primeiro o que já está custando caixa, depois o que ameaça o prazo.
 export function ordenarAlertas(alertas: AlertaObra[]): AlertaObra[] {
   const posicao = (tipo: TipoAlerta) => tiposAlerta.indexOf(tipo);

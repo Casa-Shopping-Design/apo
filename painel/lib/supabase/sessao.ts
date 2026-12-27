@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { NextRequest, NextResponse } from "next/server";
+import { subdominioValido } from "../endereco-cliente";
 import { lerConfiguracaoSupabase, opcoesCookieSessao } from "./configuracao";
 import { perfilOperador, sessaoExigeSegundoFator } from "./nivel-acesso";
 
@@ -13,6 +14,8 @@ export type NivelSessao = {
   exigeSegundoFator: boolean | null;
   aal: string | null;
   temFator: boolean;
+  // Subdomínio do cliente ativo, do claim que o hook grava em app_metadata (0056). Nulo com o hook desligado.
+  subdominio: string | null;
 };
 
 type VinculoSessao = Pick<NivelSessao, "perfil" | "perfilLido" | "exigeSegundoFator">;
@@ -32,7 +35,8 @@ export async function lerNivelSessao(supabase: SupabaseClient, conferirNoBanco =
   const claims = data?.claims;
   const usuarioId = claims?.sub ?? null;
   const aal = typeof claims?.aal === "string" ? claims.aal : null;
-  const appMetadata = claims?.app_metadata as { perfil?: unknown; exige_segundo_fator?: unknown } | undefined;
+  const appMetadata = claims?.app_metadata as { perfil?: unknown; exige_segundo_fator?: unknown; subdominio?: unknown } | undefined;
+  const subdominio = usuarioId !== null && subdominioValido(appMetadata?.subdominio) ? appMetadata.subdominio : null;
   let vinculo = await lerVinculo(supabase, usuarioId, appMetadata);
   if (
     conferirNoBanco &&
@@ -47,7 +51,7 @@ export async function lerNivelSessao(supabase: SupabaseClient, conferirNoBanco =
   const precisaConsultarFator =
     usuarioId !== null && sessaoExigeSegundoFator(perfil, perfilLido, exigeSegundoFator) && aal !== "aal2";
   const temFator = precisaConsultarFator ? await temFatorVerificado(supabase) : false;
-  return { usuarioId, perfil, perfilLido, exigeSegundoFator, aal, temFator };
+  return { usuarioId, perfil, perfilLido, exigeSegundoFator, aal, temFator, subdominio };
 }
 
 // Os claims vêm do hook app.claims_jwt. Com o hook desligado o JWT chega sem perfil, e quem responde é
@@ -103,6 +107,13 @@ async function temFatorVerificado(supabase: SupabaseClient): Promise<boolean> {
 // Cookies da sessão do Auth: o token, os pedaços .0, .1 quando ele é grande e o verificador do PKCE.
 export const padraoCookieSessao = /^sb-.+-auth-token(-code-verifier)?(\.\d+)?$/;
 
+// Só o token conta como sinal de que a pessoa já entrou neste navegador; o verificador do PKCE existe sem sessão.
+const padraoCookieToken = /^sb-.+-auth-token(\.\d+)?$/;
+
+export function temCookieSessao(nomesCookies: string[]): boolean {
+  return nomesCookies.some((nome) => padraoCookieToken.test(nome));
+}
+
 export function apagarCookiesSessao(nomesCookies: string[]): CookieRenovado[] {
   return nomesCookies
     .filter((nome) => padraoCookieSessao.test(nome))
@@ -125,7 +136,6 @@ export async function conferirSessaoNoAuth(supabase: SupabaseClient, nomesCookie
 // Renova o token vencido antes de a página renderizar. getClaims valida a assinatura do JWT;
 // aqui só decide redirecionamento, a autorização de dado fica no RLS e em cada rota.
 export async function renovarSessao(request: NextRequest, conferirNoAuth = false): Promise<SessaoRenovada> {
-  const { url, chavePublica } = lerConfiguracaoSupabase();
   const sessao: SessaoRenovada = {
     usuarioId: null,
     perfil: null,
@@ -133,31 +143,55 @@ export async function renovarSessao(request: NextRequest, conferirNoAuth = false
     exigeSegundoFator: null,
     aal: null,
     temFator: false,
+    subdominio: null,
     cookiesRenovados: [],
     cabecalhosSemCache: {},
   };
 
-  const supabase = createServerClient(url, chavePublica, {
+  const supabase = criarClienteDaRequisicao(request, sessao);
+  Object.assign(sessao, await lerNivelSessao(supabase));
+  if (conferirNoAuth && sessao.usuarioId) {
+    const cookiesApagados = await conferirSessaoNoAuth(supabase, request.cookies.getAll().map((cookie) => cookie.name));
+    if (cookiesApagados) {
+      Object.assign(sessao, { usuarioId: null, perfil: null, exigeSegundoFator: null, aal: null, temFator: false, subdominio: null });
+      if (cookiesApagados.length > 0) sessao.cookiesRenovados = cookiesApagados;
+    }
+  }
+  return sessao;
+}
+
+// O cookie novo entra na requisição, para a página já ler o token renovado, e fica guardado para a resposta.
+// Gravação posterior do mesmo cookie substitui a anterior: a troca pelo endereço renova depois da primeira leitura.
+function criarClienteDaRequisicao(request: NextRequest, sessao: SessaoRenovada): SupabaseClient {
+  const { url, chavePublica } = lerConfiguracaoSupabase();
+  return createServerClient(url, chavePublica, {
     cookieOptions: opcoesCookieSessao,
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll(cookiesParaGravar, cabecalhos) {
         cookiesParaGravar.forEach(({ name, value }) => request.cookies.set(name, value));
-        sessao.cookiesRenovados = cookiesParaGravar;
+        const nomesNovos = new Set(cookiesParaGravar.map((cookie) => cookie.name));
+        sessao.cookiesRenovados = [...sessao.cookiesRenovados.filter((cookie) => !nomesNovos.has(cookie.name)), ...cookiesParaGravar];
         sessao.cabecalhosSemCache = cabecalhos;
       },
     },
   });
+}
 
-  Object.assign(sessao, await lerNivelSessao(supabase));
-  if (conferirNoAuth && sessao.usuarioId) {
-    const cookiesApagados = await conferirSessaoNoAuth(supabase, request.cookies.getAll().map((cookie) => cookie.name));
-    if (cookiesApagados) {
-      Object.assign(sessao, { usuarioId: null, perfil: null, exigeSegundoFator: null, aal: null, temFator: false });
-      if (cookiesApagados.length > 0) sessao.cookiesRenovados = cookiesApagados;
-    }
-  }
-  return sessao;
+// Só roda quando o endereço pedido e o claim divergem. app.escolher_tenant_do_endereco confere o vínculo vivo
+// com o JWT de quem pede, e refreshSession troca o JWT por um que o hook já emite com o cliente do endereço.
+// O claim relido precisa bater com o rótulo: com o hook desligado a troca se repetiria a cada requisição.
+// Qualquer falha devolve false e a sessão fica como estava.
+export async function trocarClienteDoEndereco(request: NextRequest, sessao: SessaoRenovada, rotulo: string): Promise<boolean> {
+  const supabase = criarClienteDaRequisicao(request, sessao);
+  const escolha = await supabase.schema("app").rpc("escolher_tenant_do_endereco", { p_subdominio: rotulo });
+  if (escolha.error) return false;
+  const renovacao = await supabase.auth.refreshSession();
+  if (renovacao.error) return false;
+  const nivel = await lerNivelSessao(supabase);
+  if (nivel.usuarioId === null || nivel.subdominio !== rotulo) return false;
+  Object.assign(sessao, nivel);
+  return true;
 }
 
 // Resposta que grava cookie de sessão não pode ficar em cache de CDN, senão o token de um usuário vai para outro.

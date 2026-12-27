@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { lerAlertas, ordenarAlertas, textoAlerta, type AlertaObra } from "../lib/alertas";
+import {
+  alertaLevaAOutraTela,
+  destinoAlerta,
+  lerAlertas,
+  ordenarAlertas,
+  textoAlerta,
+  type AlertaObra,
+} from "../lib/alertas";
 import { formatarMeses } from "../lib/formatar";
 import { lerDesconto, lerRitmo, recortarSerie, ritmoMaisProximo } from "../lib/simulacao";
 
@@ -61,6 +68,27 @@ describe("texto dos alertas", () => {
 
   it("pago à frente do físico em pontos percentuais", () => {
     expect(textoAlerta(alerta({ tipo: "pago_a_frente_do_fisico", valor: 0.2279 })).detalhe).toContain("23 pontos");
+  });
+});
+
+describe("destino do alerta", () => {
+  const estouro = alerta({ tipo: "estouro_orcamento", valor: 1000, referencia: 10000 });
+  const destinoEstouro = destinoAlerta(estouro.centro_custo_id, textoAlerta(estouro).tela);
+
+  it("alerta com tela própria abre a tela dele; sem tela própria, a da obra", () => {
+    expect(destinoAlerta("obra-1", "estoque")).toBe("/obras/obra-1/estoque");
+    expect(destinoEstouro).toBe("/obras/obra-1");
+  });
+
+  it("na tela da obra o estouro de orçamento não leva a lugar nenhum; na visão geral leva à obra", () => {
+    expect(alertaLevaAOutraTela(destinoEstouro, "/obras/obra-1")).toBe(false);
+    expect(alertaLevaAOutraTela(destinoEstouro, "/obras/obra-1/")).toBe(false);
+    expect(alertaLevaAOutraTela(destinoEstouro, "/")).toBe(true);
+    expect(alertaLevaAOutraTela(destinoEstouro, "/obras/obra-2")).toBe(true);
+  });
+
+  it("alerta com tela própria continua com link na tela da obra", () => {
+    expect(alertaLevaAOutraTela(destinoAlerta("obra-1", "vendas"), "/obras/obra-1")).toBe(true);
   });
 });
 

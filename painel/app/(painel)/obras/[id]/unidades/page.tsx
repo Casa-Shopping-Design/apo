@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { AvisoTelaObra, CabecalhoTelaObra } from "@/componentes/CabecalhoTelaObra";
 import { MapaUnidades } from "@/componentes/MapaUnidades";
 import {
   buscarObra,
@@ -47,46 +47,23 @@ async function carregarMapa(centroCustoId: string): Promise<DadosMapa | "erro"> 
   }
 }
 
-function LinkListaObras() {
-  return (
-    <Link href="/unidades" className="self-start text-sm underline decoration-borda underline-offset-4 hover:decoration-current">
-      Ver a lista de obras
-    </Link>
-  );
-}
+const tela = "Mapa de unidades";
 
 export default async function PaginaMapaUnidades({ params, searchParams }: PageProps<"/obras/[id]/unidades">) {
   const [{ id }, { situacao }] = await Promise.all([params, searchParams]);
   const dados = await carregarMapa(id);
 
-  if (dados === "erro") {
-    return (
-      <>
-        <h1 className="font-serif text-[28px] font-semibold">Mapa de unidades</h1>
-        <p role="alert" className="text-alerta">
-          {mensagens.unidades.indisponivel}
-        </p>
-      </>
-    );
-  }
-
-  if (!dados.obra) {
-    return (
-      <>
-        <h1 className="font-serif text-[28px] font-semibold">Mapa de unidades</h1>
-        <p>{mensagens.unidades.obraNaoEncontrada}</p>
-        <LinkListaObras />
-      </>
-    );
-  }
+  if (dados === "erro") return <AvisoTelaObra tela={tela} mensagem={mensagens.unidades.indisponivel} erro />;
+  if (!dados.obra) return <AvisoTelaObra tela={tela} mensagem={mensagens.unidades.obraNaoEncontrada} />;
 
   return (
     <>
-      <header className="flex flex-col gap-1">
-        <p className="text-sm text-suave">Mapa de unidades</p>
-        <h1 className="font-serif text-[28px] leading-tight font-semibold">{dados.obra.nome}</h1>
-        <p className="text-sm text-suave">{dados.total} unidades</p>
-      </header>
+      <CabecalhoTelaObra
+        id={id}
+        tela={tela}
+        obra={dados.obra.nome}
+        nota={dados.total === 1 ? "1 unidade" : `${dados.total} unidades`}
+      />
       {dados.unidades.length < dados.total && (
         <p role="status" className="text-sm text-atencao">
           Mostrando {dados.unidades.length} de {dados.total} unidades. A contagem por situação ao lado vale só para
@@ -104,7 +81,6 @@ export default async function PaginaMapaUnidades({ params, searchParams }: PageP
           semValor={dados.semValor}
         />
       )}
-      <LinkListaObras />
     </>
   );
 }

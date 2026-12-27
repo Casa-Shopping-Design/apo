@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mensagens } from "../lib/mensagens";
 
 // Banco, Auth, cabeçalhos, atualização da rota e redirecionamento simulados. O que se prova: o aceite troca o
-// cliente ativo e renova o JWT antes de ir para a visão geral, a recusa fica na tela, e nenhuma recusa mostra o
-// texto do banco.
+// cliente ativo e renova o JWT antes de ir para a visão geral, a recusa fica na tela, nenhuma recusa mostra o
+// texto do banco, e quem deve o segundo fator não responde convite só com a senha.
 vi.mock("server-only", () => ({}));
 vi.mock("pino", () => ({
   default: Object.assign(() => ({ info: () => {}, warn: () => {}, error: () => {} }), {
@@ -22,12 +22,23 @@ vi.mock("next/headers", () => ({
   headers: async () => new Headers({ "x-id-requisicao": "0b7f6f0e-5a8e-4a57-9d43-0c1f8e2b7a72", "x-forwarded-for": ipCliente }),
 }));
 vi.mock("@/lib/supabase/servidor", () => ({ criarClienteServidor: async () => clienteBanco() }));
+vi.mock("@/lib/supabase/sessao", () => ({ lerNivelSessao: async () => ({ ...sessao }) }));
 
 const ipCliente = "203.0.113.72";
 const idUsuario = "5f0c2a52-8e0b-4f0e-9d7c-2b1b4a6f3c72";
 const tenantConvite = "0e000000-0000-4000-8000-0000000071b0";
 
 type ErroBanco = { code: string; message: string; hint?: string | null } | null;
+
+const sessaoDiretorComFator = {
+  usuarioId: idUsuario,
+  perfil: "diretor" as string | null,
+  perfilLido: true,
+  exigeSegundoFator: true as boolean | null,
+  aal: "aal2" as string | null,
+  temFator: true,
+};
+const sessao = { ...sessaoDiretorComFator };
 
 const estadoTeste = {
   usuarioLogado: true,
@@ -71,6 +82,7 @@ async function acoes() {
 
 beforeEach(() => {
   Object.assign(estadoTeste, { usuarioLogado: true, erros: {}, chamadas: [], renovacoes: 0, atualizacoes: 0, destino: null });
+  Object.assign(sessao, sessaoDiretorComFator);
 });
 
 describe("responderConvite", () => {
@@ -92,6 +104,34 @@ describe("responderConvite", () => {
     expect(estadoTeste.chamadas.map((chamada) => chamada.funcao)).toEqual(["responder_convite"]);
     expect(estadoTeste.renovacoes).toBe(0);
     expect(estadoTeste.atualizacoes).toBe(1);
+  });
+
+  it.each(["aceitar", "recusar"])("diretor só com a senha não consegue %s o convite, e nada chega ao banco", async (resposta) => {
+    sessao.aal = "aal1";
+    const { responderConvite } = await acoes();
+    expect(await responderConvite(estado, formulario({ cliente: tenantConvite, resposta }))).toEqual({
+      erro: mensagens.convites.semSegundoFator,
+      aviso: null,
+    });
+    expect(estadoTeste.chamadas).toEqual([]);
+    expect(estadoTeste.renovacoes).toBe(0);
+    expect(estadoTeste.destino).toBeNull();
+  });
+
+  it("quem ainda não cadastrou o aplicativo também fica na barreira", async () => {
+    Object.assign(sessao, { aal: "aal1", temFator: false });
+    const { responderConvite } = await acoes();
+    expect((await responderConvite(estado, formulario({ cliente: tenantConvite, resposta: "aceitar" }))).erro).toBe(
+      mensagens.convites.semSegundoFator,
+    );
+    expect(estadoTeste.chamadas).toEqual([]);
+  });
+
+  it("perfil sem exigência de segundo fator aceita o convite só com a senha", async () => {
+    Object.assign(sessao, { perfil: "leitura", exigeSegundoFator: false, aal: "aal1", temFator: false });
+    const { responderConvite } = await acoes();
+    await expect(responderConvite(estado, formulario({ cliente: tenantConvite, resposta: "aceitar" }))).rejects.toThrow("NEXT_REDIRECT");
+    expect(estadoTeste.chamadas.map((chamada) => chamada.funcao)).toEqual(["responder_convite", "escolher_tenant"]);
   });
 
   it("sem usuário, cliente fora do formato ou resposta desconhecida não chegam ao banco", async () => {

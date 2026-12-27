@@ -137,7 +137,8 @@ async function executarConvite(formulario: FormData): Promise<EstadoUsuarios> {
     return recusa(convite.resultado === "limite_envio" ? mensagens.usuarios.limiteEnvio : mensagens.usuarios.conviteIndisponivel);
   }
   registrar("info", "convite gravado", { ...campos, resultado: "ok", motivo: convite.resultado, duracao_ms: Date.now() - inicio });
-  return sucesso(mensagens.usuarios.conviteEnviado);
+  const semObra = !perfilVeTodasObras(perfil) && obras.length === 0;
+  return sucesso(semObra ? mensagens.usuarios.conviteEnviadoSemObra : mensagens.usuarios.conviteEnviado);
 }
 
 async function executarCancelamento(formulario: FormData): Promise<EstadoUsuarios> {
@@ -205,7 +206,12 @@ async function executarSituacao(formulario: FormData): Promise<EstadoUsuarios> {
 
   const inicio = Date.now();
   const { error } = await supabase.schema("app").rpc("alterar_situacao_usuario", { p_usuario: usuario, p_situacao: situacao });
-  if (error) return falhaBanco(campos, "situação da conta não alterada", error, inicio);
+  if (error) {
+    const estado = falhaBanco(campos, "situação da conta não alterada", error, inicio);
+    // O gatilho da 0087 recusa com esta dica a reativação de conta que a plataforma bloqueou.
+    const daPlataforma = error.code === "42501" && error.hint === "bloqueio_plataforma";
+    return daPlataforma ? recusa(mensagens.usuarios.bloqueioPlataforma) : estado;
+  }
   registrar("info", situacao === "bloqueado" ? "conta bloqueada" : "conta reativada", {
     ...campos,
     resultado: "ok",

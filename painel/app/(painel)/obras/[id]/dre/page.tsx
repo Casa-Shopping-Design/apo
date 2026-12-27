@@ -8,6 +8,7 @@ import { podeVerConferencia } from "@/lib/consultas/conferencia";
 import { listarDreObra, listarTendenciaMensal, podeVerDre } from "@/lib/consultas/dre";
 import { mensagensOrigem } from "@/lib/consultas/resumo-origem";
 import { buscarObra, idObraValido } from "@/lib/consultas/unidades";
+import { alvoToque } from "@/lib/alvo-toque";
 import { linhaDreComValor, notaDre, prepararLinhasDre } from "@/lib/dre";
 import { mensagens } from "@/lib/mensagens";
 
@@ -54,16 +55,22 @@ export default async function PaginaDreObra({ params }: PageProps<"/obras/[id]/d
       />
       {podeEditar && (
         <p className="print:hidden">
-          <Link href={`/obras/${id}/dre/estudo`} className="text-sm font-medium text-destaque-forte underline decoration-destaque-forte/30 underline-offset-4 hover:decoration-current">
+          <Link
+            href={`/obras/${id}/dre/estudo`}
+            className={`text-sm font-medium text-destaque-forte underline decoration-destaque-forte/30 underline-offset-4 hover:decoration-current ${alvoToque}`}
+          >
             {dados.dre ? "Editar estudo" : "Cadastrar estudo"}
           </Link>
         </p>
       )}
       {dados.dre ? (
         <>
+          {/* A tela imprime deitada (folha-paisagem, regra no globals.css): a tabela não cabe na folha em pé. O
+              gráfico não é redesenhado na impressão; desenhado numa tela mais larga que a folha, ele encolhe até
+              a largura da seção, que é o contêiner da medida. */}
           <section
             aria-labelledby="titulo-tendencia-mensal"
-            className="flex flex-col gap-4 secao"
+            className="folha-paisagem @container flex flex-col gap-4 secao print:[&_.recharts-wrapper]:max-w-[100cqw]"
           >
             <div className="flex flex-col gap-1">
               <h2 id="titulo-tendencia-mensal" className="flex items-center gap-1.5 font-serif text-xl font-semibold">

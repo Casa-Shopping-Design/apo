@@ -10,11 +10,13 @@ const classeCampo =
   "min-h-12 rounded-lg border border-borda bg-superficie px-3.5 text-[15px] text-texto focus-visible:border-destaque-forte";
 
 // chaveDesafio vem do servidor: nula, o formulário é só e-mail e senha; com valor, entra o widget contra robôs.
-export function FormularioEntrar({ chaveDesafio }: { chaveDesafio: string | null }) {
+// voltar é o caminho em que a pessoa estava quando a sessão acabou, já validado pela página e de novo pela ação.
+export function FormularioEntrar({ chaveDesafio, voltar = "/" }: { chaveDesafio: string | null; voltar?: string }) {
   const [estado, acao, enviando] = useActionState(entrar, estadoInicial);
 
   return (
     <form action={acao} className="flex flex-col gap-4.5" noValidate>
+      {voltar !== "/" && <input type="hidden" name="voltar" value={voltar} />}
       <div className="flex flex-col gap-1.5">
         <label htmlFor="email" className="text-sm font-medium">
           E-mail

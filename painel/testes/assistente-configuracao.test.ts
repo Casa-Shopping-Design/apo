@@ -90,7 +90,11 @@ function clienteBanco() {
   };
 }
 
-const bytesPng = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d];
+// Assinatura, bloco IHDR e bloco IEND: o mínimo que a conferência de imagem inteira aceita.
+const bytesPng = [
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01,
+  0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+];
 
 function arquivo(bytes: number[] | Uint8Array, nome: string, tipo: string): File {
   return new File([Uint8Array.from(bytes)], nome, { type: tipo });
@@ -207,6 +211,12 @@ describe("salvarAssistente", () => {
     expect(await salvar({ nome: "Clara", imagem: falso })).toEqual({ erro: mensagens.assistenteConfiguracao.imagemInvalida, aviso: null });
     expect(banco.enviados).toEqual([]);
     expect(banco.gravacoes).toEqual([]);
+  });
+
+  it("assinatura de PNG seguida de lixo é recusada antes do envio", async () => {
+    const corrompida = arquivo([...bytesPng.slice(0, 8), 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16], "foto.png", "image/png");
+    expect(await salvar({ nome: "Clara", imagem: corrompida })).toEqual({ erro: mensagens.assistenteConfiguracao.imagemInvalida, aviso: null });
+    expect(banco.enviados).toEqual([]);
   });
 
   it("arquivo acima de 256 KB é recusado mesmo sendo PNG", async () => {

@@ -16,10 +16,12 @@ import {
   type ResumoCaixa,
 } from "@/lib/caixa";
 import { listarConferenciaCaixa, listarDiasCaixa, listarEmpresasCaixa, listarResumoConciliacao } from "@/lib/consultas/caixa";
+import { alvoToque } from "@/lib/alvo-toque";
 import { lerAcessoEmpresas } from "@/lib/consultas/empresas";
 import { formatarData, formatarPercentual, formatarReal } from "@/lib/formatar";
 import { mensagensCaixa } from "@/lib/mensagens-caixa";
 import { enderecoPendencias } from "@/lib/pendencias-extrato";
+import { correcaoPeriodo, dataLegivel, textoCorrecaoPeriodo } from "@/lib/periodo-filtro";
 
 export const metadata: Metadata = { title: "Caixa diário" };
 
@@ -147,7 +149,9 @@ export default async function PaginaCaixa({ searchParams }: PageProps<"/caixa">)
   if (empresas === null) return <AvisoTelaEmpresa tela={titulo} mensagem={mensagensCaixa.indisponivel} erro />;
   if (empresas.length === 0) return <AvisoTelaEmpresa tela={titulo} mensagem={mensagensCaixa.semExtrato} />;
 
-  const filtro = lerFiltroCaixa(await searchParams, empresas);
+  const busca = await searchParams;
+  const filtro = lerFiltroCaixa(busca, empresas);
+  const correcao = correcaoPeriodo(busca, dataLegivel, filtro.ultimoDia);
   const [dias, meses, conciliacao] = await Promise.all([
     listarDiasCaixa(filtro).catch(() => null),
     listarConferenciaCaixa(filtro.empresaId).catch(() => null),
@@ -160,6 +164,11 @@ export default async function PaginaCaixa({ searchParams }: PageProps<"/caixa">)
       <Cabecalho />
       {/* A chave refaz os campos quando um atalho muda a URL; sem ela o formulário guardaria o valor antigo. */}
       <FiltroCaixa key={`${filtro.empresaId}|${filtro.de}|${filtro.ate}`} filtro={filtro} empresas={empresas} />
+      {correcao && (
+        <p role="status" className="text-sm text-atencao">
+          {textoCorrecaoPeriodo(correcao, formatarData(filtro.de), formatarData(filtro.ate))}
+        </p>
+      )}
       {filtro.periodoAjustado && <p className="text-sm text-atencao">{mensagensCaixa.periodoAjustado}</p>}
       {dias === null ? (
         <p role="alert" className="text-alerta">{mensagensCaixa.indisponivel}</p>
@@ -191,7 +200,7 @@ export default async function PaginaCaixa({ searchParams }: PageProps<"/caixa">)
             <QuadroConciliacaoExtrato empresas={conciliacaoDoFiltro} />
             <Link
               href={enderecoPendencias({ empresaId: filtro.empresaId })}
-              className="w-fit text-sm text-destaque-forte underline decoration-destaque-forte/30 underline-offset-4 hover:decoration-current"
+              className={`w-fit text-sm text-destaque-forte underline decoration-destaque-forte/30 underline-offset-4 hover:decoration-current ${alvoToque}`}
             >
               Ver todos os movimentos sem conciliação
             </Link>

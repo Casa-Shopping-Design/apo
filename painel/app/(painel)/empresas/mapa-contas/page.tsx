@@ -3,6 +3,7 @@ import Link from "next/link";
 import { AvisoTelaEmpresa } from "@/componentes/CabecalhoEmpresa";
 import { ContasAClassificar } from "@/componentes/ContasAClassificar";
 import { FormularioMapaContas, type ContaFormulario } from "@/componentes/FormularioMapaContas";
+import { alvoToque } from "@/lib/alvo-toque";
 import { lerAcessoEmpresas, listarEmpresas } from "@/lib/consultas/empresas";
 import { listarContasAClassificar, listarLinhasConta, listarMapaContas } from "@/lib/consultas/mapa-contas";
 import { nomeExibido } from "@/lib/empresa";
@@ -114,7 +115,7 @@ export default async function PaginaMapaContas({ searchParams }: PageProps<"/emp
   return (
     <>
       <header className="flex flex-col gap-2">
-        <Link href="/empresas" className="w-fit text-sm text-suave underline decoration-borda underline-offset-4 hover:text-texto hover:decoration-current">
+        <Link href="/empresas" className={`w-fit text-sm text-suave underline decoration-borda underline-offset-4 hover:text-texto hover:decoration-current ${alvoToque}`}>
           Voltar para as empresas
         </Link>
         <h1 className="font-serif text-[28px] font-semibold">{tela}</h1>

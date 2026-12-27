@@ -1,4 +1,5 @@
 import { ExplicacaoIndicador } from "@/componentes/ExplicacaoIndicador";
+import { colunaPresa, MolduraTabelaLarga } from "@/componentes/MolduraTabelaLarga";
 import {
   colunasDre,
   percentualComSinal,
@@ -11,7 +12,7 @@ import {
 import { formatarPercentual, formatarReal } from "@/lib/formatar";
 
 // Classes fixas porque o Tailwind só gera a classe que aparece escrita inteira no código.
-const recuoPorNivel = ["pl-3", "pl-7", "pl-11"];
+const recuoPorNivel = ["pl-3", "pl-7 tela-estreita:pl-5", "pl-11 tela-estreita:pl-7"];
 
 const corSituacao: Record<SituacaoDesvio, string> = {
   favoravel: "text-entrada",
@@ -19,7 +20,7 @@ const corSituacao: Record<SituacaoDesvio, string> = {
   neutro: "",
 };
 
-const celula = "px-3 py-2.5 text-right align-top whitespace-nowrap print:px-1 print:py-1";
+const celula = "px-3 py-2.5 text-right align-top print:px-1 print:py-1";
 const fundoEntrada = "bg-fundo print:[print-color-adjust:exact]";
 
 function valorCelula(linha: LinhaTabelaDre, coluna: ColunaDre): string {
@@ -36,6 +37,7 @@ function CelulaDre({ linha, coluna }: { linha: LinhaTabelaDre; coluna: ColunaDre
     celula,
     coluna.chave === "viabilidade" ? fundoEntrada : "",
     ehDesvio ? corSituacao[linha.situacao] : "",
+    coluna.chave === "desvio" ? "print:whitespace-nowrap" : "whitespace-nowrap",
   ].join(" ");
   const situacao = coluna.chave === "desvio" ? textoSituacao(linha.situacao) : null;
   return (
@@ -46,17 +48,18 @@ function CelulaDre({ linha, coluna }: { linha: LinhaTabelaDre; coluna: ColunaDre
   );
 }
 
-// Só leitura. No celular rola para o lado dentro do próprio contêiner, com o nome da linha fixo.
+// Só leitura. Rola para o lado dentro do próprio contêiner, com o nome da linha fixo; em tela estreita ele quebra
+// em linhas para sobrar uma coluna de valor inteira ao lado. O desvio também quebra, para caber na largura das
+// outras colunas. No papel a tabela sai em 7 pt, numa folha deitada, e não se parte entre duas folhas quando
+// cabe em uma.
 export function TabelaDre({ linhas }: { linhas: LinhaTabelaDre[] }) {
   return (
-    <section aria-labelledby="titulo-dre" className="flex flex-col gap-3">
+    <section aria-labelledby="titulo-dre" className="flex flex-col gap-3 print:break-inside-avoid">
       <h2 id="titulo-dre" className="sr-only">
         DRE de viabilidade da obra
       </h2>
-      <p className="text-sm text-suave md:hidden print:hidden">Arraste a tabela para o lado para ver todas as colunas.</p>
-      {/* relative segura dentro da rolagem os textos sr-only, que são absolutos e alargariam a página no celular */}
-      <div className="relative overflow-x-auto quadro print:overflow-visible print:rounded-none print:border-0">
-        <table className="w-full min-w-[1320px] border-collapse text-sm tabular-nums print:min-w-0 print:text-[8pt]">
+      <MolduraTabelaLarga colunasIguais>
+        <table className="w-full min-w-[1320px] border-collapse text-sm tabular-nums print:min-w-0 print:text-[7pt]">
           <caption className="sr-only">
             Cada linha do resultado no estudo de viabilidade, no realizado e na tendência, com o desvio contra o estudo.
           </caption>
@@ -64,7 +67,7 @@ export function TabelaDre({ linhas }: { linhas: LinhaTabelaDre[] }) {
             <tr className="text-suave">
               <th
                 scope="col"
-                className="sticky left-0 z-10 border-b border-borda bg-superficie px-3 py-3 text-left align-bottom font-medium print:static print:px-1"
+                className={`${colunaPresa} border-b border-borda bg-superficie px-3 py-3 text-left align-bottom font-medium print:px-1`}
               >
                 Linha
               </th>
@@ -92,7 +95,7 @@ export function TabelaDre({ linhas }: { linhas: LinhaTabelaDre[] }) {
               >
                 <th
                   scope="row"
-                  className={`sticky left-0 z-10 bg-superficie py-2.5 pr-3 text-left align-top whitespace-nowrap print:static print:py-1 ${
+                  className={`${colunaPresa} bg-superficie py-2.5 pr-3 text-left align-top whitespace-nowrap tela-estreita:whitespace-normal print:py-1 ${
                     recuoPorNivel[linha.nivel] ?? recuoPorNivel[recuoPorNivel.length - 1]
                   } ${linha.linhaDeTotal ? "font-semibold" : "font-normal"}`}
                 >
@@ -108,7 +111,7 @@ export function TabelaDre({ linhas }: { linhas: LinhaTabelaDre[] }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </MolduraTabelaLarga>
     </section>
   );
 }

@@ -3,9 +3,9 @@ export const mensagens = {
   entrar: {
     camposVazios: "Preencha o e-mail e a senha.",
     credenciaisInvalidas: "E-mail ou senha incorretos. Confira e tente de novo.",
-    contaBloqueada: "Esta conta não pode entrar agora. Fale com o diretor da construtora.",
     muitasTentativas: "Muitas tentativas seguidas. Espere alguns minutos e tente de novo.",
     indisponivel: "Não foi possível entrar agora. Tente de novo em alguns minutos.",
+    sessaoExpirada: "Sua sessão terminou. Entre de novo para continuar de onde parou.",
     desafioPendente: "A verificação contra robôs ainda não terminou. Espere a caixa abaixo da senha confirmar e clique em Entrar de novo.",
     desafioRecusado: "A verificação contra robôs não passou. Recarregue a página e tente de novo; se continuar, tente em outro navegador.",
     linkInvalido: "O link do e-mail venceu ou já foi usado. Peça outro em Esqueci a senha.",
@@ -29,6 +29,11 @@ export const mensagens = {
     semSessao: "Sua sessão terminou. Entre de novo ou use Esqueci a senha.",
     muitasTentativas: "Muitas tentativas seguidas. Espere alguns minutos e tente de novo.",
     indisponivel: "Não foi possível salvar a senha agora. Tente de novo em alguns minutos.",
+  },
+  envio: {
+    semConexao: "Sem conexão. Confira a internet e tente de novo.",
+    indisponivel:
+      "Não foi possível concluir agora. Tente de novo em alguns minutos. Se a tela ficou aberta por muito tempo, a sessão pode ter terminado: recarregue a página e entre de novo.",
   },
   posicao: {
     indisponivel: "Não foi possível carregar as obras agora. Recarregue a página em alguns minutos.",
@@ -71,7 +76,8 @@ export const mensagens = {
     semSegundoFator: "Confirme o código do aplicativo autenticador para usar o assistente. Recarregue a página para continuar.",
     falhaRede: "Não foi possível falar com o servidor. Confira a conexão e tente de novo.",
     perguntaInvalida: "Escreva a pergunta com 3 a 500 caracteres.",
-    limite: "Limite de 30 perguntas por hora atingido. Tente de novo mais tarde ou use as perguntas prontas.",
+    limite:
+      "Limite de 30 perguntas por hora atingido, ou ainda há perguntas em andamento. Espere a resposta sair e tente de novo, ou use as perguntas prontas.",
     teto: "A construtora atingiu o limite diário de uso do assistente. As perguntas prontas continuam disponíveis; o assistente volta amanhã.",
     franquia:
       "A construtora usou toda a franquia mensal do assistente do plano contratado. As perguntas prontas continuam disponíveis; o assistente volta no próximo mês.",
@@ -84,6 +90,7 @@ export const mensagens = {
     semDados: "Não encontrei dados para essa pergunta nas obras liberadas para o seu perfil.",
     historicoIndisponivel: "Não foi possível carregar suas últimas perguntas agora. Recarregue a página em alguns minutos.",
     respostaSoTabela: "A resposta está na tabela abaixo, calculada direto dos dados do painel.",
+    numeroDigitado: "Atenção: a conta desta resposta usa um número que não veio do banco. Confira o valor antes de usar.",
   },
   carga: {
     semConferencia: "Atenção: não foi possível conferir a data da última carga. Recarregue a página em alguns minutos.",
@@ -158,6 +165,20 @@ export const mensagens = {
     semAcesso: "Cliente não encontrado ou sem acesso. Recarregue a página e tente de novo.",
     semSegundoFator: "Confirme o código do aplicativo autenticador antes de trocar de cliente. Recarregue a página para continuar.",
     indisponivel: "Não foi possível trocar de cliente agora. Tente de novo em alguns minutos.",
+    outroEndereco: "Este cliente abre em endereço próprio. Você entra de novo lá.",
+  },
+  acesso: {
+    semAcessoAtivoTitulo: "Não há acesso ativo para a sua conta",
+    semAcessoAtivo:
+      "O acesso da sua construtora ao painel pode ter sido suspenso, ou o seu vínculo com ela pode ter sido removido. Tente de novo em alguns minutos; se continuar, fale com o diretor da construtora ou com o suporte do APO.",
+  },
+  endereco: {
+    titulo: "Este endereço não é o da sua construtora",
+    texto: "A sua conta não tem acesso ao painel por este endereço. Os seus dados continuam no endereço da sua construtora.",
+    seuEndereco: "Entre por aqui:",
+    semEndereco: "Peça o endereço certo a quem convidou você para o painel.",
+    tentarDeNovo: "Recebeu acesso a este endereço agora há pouco? Tente abrir de novo.",
+    apiRecusada: "A sua conta não tem acesso por este endereço. Abra o painel pelo endereço da sua construtora.",
   },
   monitor: {
     restrita:
@@ -200,11 +221,14 @@ export const mensagens = {
     proprio: "Você não pode mudar o próprio perfil nem bloquear a própria conta. Peça a outro diretor.",
     ultimoDiretor: "A construtora precisa de pelo menos um diretor ativo. Promova outra pessoa antes.",
     outroCliente: "Esta pessoa também tem acesso a outra construtora no APO, e o bloqueio da conta fica com o suporte.",
+    bloqueioPlataforma: "Esta conta foi bloqueada pelo suporte do APO, e só o suporte reativa. Fale com o suporte.",
     limiteEnvio: "O convite ficou registrado, mas saíram muitos e-mails em pouco tempo. Envie de novo daqui a alguns minutos.",
     limiteConvitesHora: "Muitos convites na última hora. Tente de novo mais tarde.",
     conviteIndisponivel: "O convite ficou registrado, mas o e-mail não saiu agora. Envie de novo em alguns minutos; se continuar, avise o suporte.",
     conviteEnviado:
       "Convite enviado. Quem ainda não tem conta no APO recebe um e-mail para criar a senha. O acesso começa quando a pessoa aceitar o convite no painel, em até 7 dias.",
+    conviteEnviadoSemObra:
+      "Convite enviado sem nenhuma obra marcada. Depois que a pessoa aceitar, libere pelo menos uma obra para ela nesta tela; até lá ela entra e não vê número nenhum.",
     conviteCancelado: "Convite cancelado.",
     perfilAlterado: "Perfil alterado. A pessoa vê a mudança na próxima vez que abrir uma tela.",
     obraLiberada: "Obra liberada.",
@@ -227,6 +251,7 @@ export const mensagens = {
     salvo: "Assistente atualizado. A mudança aparece para todos na próxima tela que abrirem.",
   },
   convites: {
+    semSegundoFator: "Confirme o código do aplicativo autenticador antes de responder ao convite. Recarregue a página para continuar.",
     recusado: "Convite recusado.",
     naoEncontrado: "Este convite venceu ou foi cancelado. Peça outro a quem convidou você.",
     limitePlano: "A construtora chegou ao limite de usuários do plano. Avise quem convidou você.",
@@ -250,5 +275,6 @@ export const mensagens = {
     manutencaoTitulo: "Painel em manutenção",
     manutencao: "Estamos atualizando o painel. Tente de novo em alguns minutos.",
     manutencaoApi: "O painel está em manutenção. Tente de novo em alguns minutos.",
+    origemRecusada: "O pedido veio de outro endereço e foi recusado. Abra o painel pelo endereço da sua construtora e tente de novo.",
   },
 } as const;

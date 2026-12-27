@@ -33,7 +33,8 @@ export function hmacEmail(email: string, segredo: string | undefined = process.e
 
 export function motivoDaRecusa(erro: { code?: string; status?: number }): MotivoEntradaRecusada {
   if (erro.code === "invalid_credentials") return "credenciais_invalidas";
-  // banned_until, gravado pelo bloqueio da tela de usuários (0071).
+  // banned_until, gravado pelo bloqueio da tela de usuários (0071). Só a trilha guarda este motivo: quem tenta
+  // entrar vê a mesma mensagem de credenciais inválidas.
   if (erro.code === "user_banned") return "conta_bloqueada";
   if (erro.code === "captcha_failed") return "desafio_recusado";
   if (erro.status === 429) return "muitas_tentativas";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clienteAtual, idClienteValido, lerClientesUsuario, mostrarSeletorCliente, nomePerfil } from "../lib/cliente-ativo";
+import { clienteAtual, enderecarClientes, idClienteValido, lerClientesUsuario, mostrarSeletorCliente, nomePerfil } from "../lib/cliente-ativo";
 
 const tenantA = "0e000000-0000-4000-8000-0000000047a0";
 const tenantB = "0e000000-0000-4000-8000-0000000047b0";
@@ -11,9 +11,17 @@ describe("lerClientesUsuario", () => {
       { tenant_id: tenantB, razao_social: "Construtora B", perfil: "financeiro", atual: true },
     ]);
     expect(clientes).toEqual([
-      { id: tenantA, razaoSocial: "Construtora A", perfil: "diretor", atual: false },
-      { id: tenantB, razaoSocial: "Construtora B", perfil: "financeiro", atual: true },
+      { id: tenantA, razaoSocial: "Construtora A", perfil: "diretor", atual: false, subdominio: null, endereco: null, trocaAqui: true },
+      { id: tenantB, razaoSocial: "Construtora B", perfil: "financeiro", atual: true, subdominio: null, endereco: null, trocaAqui: true },
     ]);
+  });
+
+  it("traz o subdomínio quando o banco devolve a coluna e ignora o que está fora do formato", () => {
+    const clientes = lerClientesUsuario([
+      { tenant_id: tenantA, razao_social: "Construtora A", perfil: "diretor", atual: false, subdominio: "aurora" },
+      { tenant_id: tenantB, razao_social: "Construtora B", perfil: "financeiro", atual: true, subdominio: "atacante.com/x" },
+    ]);
+    expect(clientes.map((cliente) => cliente.subdominio)).toEqual(["aurora", null]);
   });
 
   it("descarta linha sem id válido e o que não é lista", () => {
@@ -23,7 +31,9 @@ describe("lerClientesUsuario", () => {
   });
 
   it("preenche nome e perfil vazios quando a linha vem incompleta", () => {
-    expect(lerClientesUsuario([{ tenant_id: tenantA }])).toEqual([{ id: tenantA, razaoSocial: "", perfil: "", atual: false }]);
+    expect(lerClientesUsuario([{ tenant_id: tenantA }])).toEqual([
+      { id: tenantA, razaoSocial: "", perfil: "", atual: false, subdominio: null, endereco: null, trocaAqui: true },
+    ]);
   });
 });
 
@@ -43,6 +53,33 @@ describe("clienteAtual e mostrarSeletorCliente", () => {
     expect(mostrarSeletorCliente(clientes)).toBe(true);
     expect(mostrarSeletorCliente(clientes.slice(0, 1))).toBe(false);
     expect(mostrarSeletorCliente([])).toBe(false);
+  });
+});
+
+describe("enderecarClientes", () => {
+  const tenantC = "0e000000-0000-4000-8000-0000000047c0";
+  const clientes = lerClientesUsuario([
+    { tenant_id: tenantA, razao_social: "Construtora A", perfil: "diretor", atual: true, subdominio: "aurora" },
+    { tenant_id: tenantB, razao_social: "Construtora B", perfil: "financeiro", atual: false, subdominio: "vizinha" },
+    { tenant_id: tenantC, razao_social: "Construtora C", perfil: "leitura", atual: false },
+  ]);
+
+  it("em host neutro todos trocam no lugar", () => {
+    const neutro = enderecarClientes(clientes, { rotulo: null, protocolo: "https:", porta: "" }, "apotecs.com.br");
+    expect(neutro.map((cliente) => [cliente.endereco, cliente.trocaAqui])).toEqual([[null, true], [null, true], [null, true]]);
+  });
+
+  it("no endereço de um cliente, o outro abre pelo endereço dele e quem não tem endereço fica sem troca", () => {
+    const noEndereco = enderecarClientes(clientes, { rotulo: "aurora", protocolo: "http:", porta: "3000" }, "localhost");
+    expect(noEndereco.map((cliente) => [cliente.endereco, cliente.trocaAqui])).toEqual([
+      [null, true],
+      ["http://vizinha.localhost:3000", false],
+      [null, false],
+    ]);
+  });
+
+  it("sem domínio base configurado não há rótulo e nada muda", () => {
+    expect(enderecarClientes(clientes, { rotulo: null, protocolo: "https:", porta: "" }, null)).toEqual(clientes);
   });
 });
 

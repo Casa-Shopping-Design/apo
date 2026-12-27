@@ -1,12 +1,14 @@
 import { buscarUltimaCarga, type UltimaCarga } from "@/lib/consultas/carga";
+import { lerFinalidadeTenant } from "@/lib/consultas/perfil";
 import { avaliarEstadoCarga, formatarDataHoraCarga, textoTitulosLidos } from "@/lib/idade-carga";
 import { mensagens } from "@/lib/mensagens";
 
-// Ligado só no projeto da demo, por variável de ambiente pública: o piloto não mostra o aviso.
-const mostrarAvisoDemo = process.env.NEXT_PUBLIC_MOSTRAR_AVISO_DEMO === "1";
+// A variável liga o aviso no projeto inteiro da demo. Num projeto com vários clientes ela fica desligada, e o
+// aviso aparece só para o cliente marcado como demonstração no banco.
+const projetoDemo = process.env.NEXT_PUBLIC_MOSTRAR_AVISO_DEMO === "1";
 
-function AvisoDemo() {
-  if (!mostrarAvisoDemo) return null;
+function AvisoDemo({ mostrar }: { mostrar: boolean }) {
+  if (!mostrar) return null;
   return (
     <p className="text-sm text-alerta" role="note">
       {mensagens.carga.avisoDemo}
@@ -16,6 +18,7 @@ function AvisoDemo() {
 
 // Toda tela do painel passa por aqui: número nenhum aparece sem a data da carga que o produziu.
 export async function CarimboCarga() {
+  const demo = projetoDemo || (await lerFinalidadeTenant()) === "demo";
   let ultimaCarga: UltimaCarga | null;
   try {
     ultimaCarga = await buscarUltimaCarga();
@@ -25,7 +28,7 @@ export async function CarimboCarga() {
         <p className="text-sm text-alerta" role="status">
           {mensagens.carga.semConferencia}
         </p>
-        <AvisoDemo />
+        <AvisoDemo mostrar={demo} />
       </div>
     );
   }
@@ -36,7 +39,7 @@ export async function CarimboCarga() {
         <p className="text-sm text-alerta" role="status">
           {mensagens.carga.semCarga}
         </p>
-        <AvisoDemo />
+        <AvisoDemo mostrar={demo} />
       </div>
     );
   }
@@ -62,7 +65,7 @@ export async function CarimboCarga() {
           {mensagens.carga.carregadaEm} {dataHora}
         </p>
       )}
-      <AvisoDemo />
+      <AvisoDemo mostrar={demo} />
     </div>
   );
 }

@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AvisoTelaEmpresa } from "@/componentes/CabecalhoEmpresa";
 import { ExplicacaoIndicador } from "@/componentes/ExplicacaoIndicador";
 import { MiniaturaTendencia } from "@/componentes/GraficoTendencia";
+import { colunaPresa, MolduraTabelaLarga } from "@/componentes/MolduraTabelaLarga";
+import { alvoToque } from "@/lib/alvo-toque";
 import { listarResumoDre, listarTendenciaCarteira, podeVerDre } from "@/lib/consultas/dre";
 import {
   formatarMesAno,
@@ -49,19 +52,12 @@ const colunas: { rotulo: string; explicacao: ChaveExplicacao }[] = [
   { rotulo: "Margem mês a mês", explicacao: "tendencia_margem_mensal" },
 ];
 
-const celula = "px-3 py-3 text-right align-top whitespace-nowrap";
+const celula = "px-3 py-3 text-right align-top";
 
 // O perfil é conferido antes da leitura; o RLS também esconderia as linhas, mas a tela diz por quê.
 export default async function PaginaDre() {
   const permitido = await podeVerDre().catch(() => false);
-  if (!permitido) {
-    return (
-      <>
-        <h1 className="font-serif text-[28px] font-semibold">{titulo}</h1>
-        <p>{mensagens.dre.restrita}</p>
-      </>
-    );
-  }
+  if (!permitido) return <AvisoTelaEmpresa tela={titulo} mensagem={mensagens.dre.restrita} />;
 
   const [linhas, series] = await Promise.all([carregar(), carregarSeries()]);
 
@@ -90,8 +86,8 @@ export default async function PaginaDre() {
             <h2 id="titulo-resumo-dre" className="sr-only">
               Margem operacional por obra
             </h2>
-            <div className="relative overflow-x-auto quadro">
-              <table className="w-full min-w-[800px] border-collapse text-sm tabular-nums">
+            <MolduraTabelaLarga colunasIguais>
+              <table className="w-full min-w-[800px] border-collapse text-sm tabular-nums tela-estreita:min-w-0">
                 <caption className="sr-only">
                   Margem operacional de cada obra no estudo, na tendência, o desvio em pontos percentuais e a margem da
                   tendência nos últimos meses.
@@ -100,7 +96,7 @@ export default async function PaginaDre() {
                   <tr className="text-suave">
                     <th
                       scope="col"
-                      className="sticky left-0 z-10 border-b border-borda bg-superficie px-3 py-3 text-left align-bottom font-medium"
+                      className={`${colunaPresa} border-b border-borda bg-superficie px-3 py-3 text-left align-bottom font-medium`}
                     >
                       Obra
                     </th>
@@ -108,7 +104,7 @@ export default async function PaginaDre() {
                       <th
                         key={coluna.rotulo}
                         scope="col"
-                        className="border-b border-borda px-3 py-3 text-right align-bottom font-medium"
+                        className={`border-b border-borda px-3 py-3 text-right align-bottom font-medium`}
                       >
                         <span className="inline-flex items-center justify-end gap-1.5">
                           {coluna.rotulo}
@@ -123,11 +119,11 @@ export default async function PaginaDre() {
                     <tr key={linha.centroCustoId} className="border-b border-borda last:border-b-0">
                       <th
                         scope="row"
-                        className="sticky left-0 z-10 bg-superficie px-3 py-3 text-left align-top whitespace-nowrap"
+                        className={`${colunaPresa} bg-superficie px-3 py-3 text-left align-top whitespace-nowrap tela-estreita:whitespace-normal`}
                       >
                         <Link
                           href={`/obras/${linha.centroCustoId}/dre`}
-                          className="font-medium text-destaque-forte underline-offset-4 hover:underline"
+                          className={`font-medium text-destaque-forte underline-offset-4 hover:underline ${alvoToque}`}
                         >
                           {linha.obra}
                         </Link>
@@ -135,8 +131,8 @@ export default async function PaginaDre() {
                           Realizado até {formatarMesAno(linha.competencia)}, estudo versão {linha.estudoVersao}
                         </span>
                       </th>
-                      <td className={celula}>{percentualOuSemBase(linha.margemOperacionalViabilidade)}</td>
-                      <td className={celula}>{percentualOuSemBase(linha.margemOperacionalTendencia)}</td>
+                      <td className={`${celula} whitespace-nowrap`}>{percentualOuSemBase(linha.margemOperacionalViabilidade)}</td>
+                      <td className={`${celula} whitespace-nowrap`}>{percentualOuSemBase(linha.margemOperacionalTendencia)}</td>
                       <td className={`${celula} ${corSituacao[situacaoDesvioMargem(linha.desvioMargemOperacional)]}`}>
                         {textoDesvioPontos(linha.desvioMargemOperacional)}
                       </td>
@@ -151,7 +147,7 @@ export default async function PaginaDre() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </MolduraTabelaLarga>
           </section>
         </>
       )}

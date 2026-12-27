@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { ExplicacaoIndicador } from "@/componentes/ExplicacaoIndicador";
+import { colunaPresa, MolduraTabelaLarga } from "@/componentes/MolduraTabelaLarga";
+import { alvoToque } from "@/lib/alvo-toque";
 import { detalheSemOrcamento, pioresValores, type ColunaComparada, type LinhaComparativo } from "@/lib/comparativo";
 import type { ChaveExplicacao } from "@/lib/explicacoes";
 import { formatarDecimal, formatarPercentual, formatarReal } from "@/lib/formatar";
@@ -113,9 +115,7 @@ export function TabelaComparativo({ linhas }: { linhas: LinhaComparativo[] }) {
       <h2 id="titulo-comparativo" className="sr-only">
         Indicadores por obra
       </h2>
-      <p className="text-sm text-suave md:hidden print:hidden">Arraste a tabela para o lado para ver todas as colunas.</p>
-      {/* relative segura dentro da rolagem os textos sr-only, que são absolutos e alargariam a página no celular */}
-      <div className="relative overflow-x-auto quadro print:overflow-visible print:rounded-none print:border-0">
+      <MolduraTabelaLarga>
         <table className="w-full min-w-[1180px] border-collapse text-sm tabular-nums print:min-w-0 print:text-[8pt]">
           <caption className="sr-only">
             Indicadores de cada obra lado a lado. O pior valor de cada coluna vem marcado.
@@ -124,7 +124,7 @@ export function TabelaComparativo({ linhas }: { linhas: LinhaComparativo[] }) {
             <tr className="text-suave">
               <th
                 scope="col"
-                className="sticky left-0 z-10 border-b border-borda bg-superficie px-3 py-3 text-left align-bottom font-medium print:static print:px-1"
+                className={`${colunaPresa} border-b border-borda bg-superficie px-3 py-3 text-left align-bottom font-medium print:px-1`}
               >
                 Obra
               </th>
@@ -147,11 +147,11 @@ export function TabelaComparativo({ linhas }: { linhas: LinhaComparativo[] }) {
               <tr key={linha.centro_custo_id} className="border-b border-borda last:border-b-0">
                 <th
                   scope="row"
-                  className="sticky left-0 z-10 bg-superficie px-3 py-3 text-left align-top whitespace-nowrap print:static print:px-1 print:py-1"
+                  className={`${colunaPresa} bg-superficie px-3 py-3 text-left align-top whitespace-nowrap print:px-1 print:py-1`}
                 >
                   <Link
                     href={`/obras/${linha.centro_custo_id}`}
-                    className="font-medium text-destaque-forte underline-offset-4 hover:underline print:no-underline"
+                    className={`font-medium text-destaque-forte underline-offset-4 hover:underline print:no-underline ${alvoToque}`}
                   >
                     {linha.obra}
                   </Link>
@@ -171,7 +171,7 @@ export function TabelaComparativo({ linhas }: { linhas: LinhaComparativo[] }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </MolduraTabelaLarga>
     </section>
   );
 }

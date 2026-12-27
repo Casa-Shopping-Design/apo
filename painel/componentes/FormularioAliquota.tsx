@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
 import { salvarAliquota, type EstadoAliquota } from "@/app/(painel)/obras/[id]/dre/estudo/acoes";
+import { useEnvioSemPerda } from "@/lib/envio-sem-perda";
 
 type Propriedades = { centroCustoId: string; aliquota: string; hoje: string; aviso: string };
 
@@ -12,11 +12,12 @@ const classeCampo =
 
 // A alíquota entra em percentual, como a construtora fala ("6,32%"); a Server Action converte em fração.
 export function FormularioAliquota({ centroCustoId, aliquota, hoje, aviso }: Propriedades) {
-  const [estado, acao, enviando] = useActionState(salvarAliquota, estadoInicial);
-  const idAviso = estado.erro ? "erro-aliquota" : estado.sucesso ? "sucesso-aliquota" : undefined;
+  const { estado, acao, aoEnviar, enviando } = useEnvioSemPerda(salvarAliquota, estadoInicial);
+  const sucesso = estado.erro ? null : estado.sucesso;
+  const idAviso = estado.erro ? "erro-aliquota" : sucesso ? "sucesso-aliquota" : undefined;
 
   return (
-    <form action={acao} className="flex flex-col gap-4" noValidate aria-describedby={idAviso}>
+    <form action={acao} onSubmit={aoEnviar} className="flex flex-col gap-4" noValidate aria-describedby={idAviso}>
       <input type="hidden" name="centro_custo_id" value={centroCustoId} />
       <p className="text-sm text-suave">{aviso}</p>
 
@@ -60,16 +61,16 @@ export function FormularioAliquota({ centroCustoId, aliquota, hoje, aviso }: Pro
           {estado.erro}
         </p>
       )}
-      {estado.sucesso && (
+      {sucesso && (
         <p id="sucesso-aliquota" role="status" className="rounded-lg border border-entrada px-3.5 py-2.5 text-sm text-entrada">
-          {estado.sucesso}
+          {sucesso}
         </p>
       )}
 
       <button
         type="submit"
         disabled={enviando}
-        className="min-h-12 w-fit cursor-pointer rounded-lg bg-menu px-6 text-base font-semibold text-menu-texto disabled:cursor-wait disabled:opacity-70"
+        className="min-h-12 w-full cursor-pointer rounded-lg bg-menu px-6 text-base font-semibold text-menu-texto transition-colors enabled:hover:bg-menu-ativo disabled:cursor-wait disabled:bg-trilho disabled:text-suave motion-reduce:transition-none sm:w-fit"
       >
         {enviando ? "Gravando..." : "Gravar alíquota"}
       </button>

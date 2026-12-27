@@ -55,13 +55,29 @@ export function sessaoRecenteDoLink(amr: unknown): boolean {
   return sessaoAbertaPorLink(amr, Math.floor(Date.now() / 1000));
 }
 
-export type ProblemaSenha = "vazia" | "curta" | "longa" | "diferente";
+export type ProblemaSenha = "vazia" | "curta" | "longa" | "diferente" | "obvia";
 
-export function conferirNovaSenha(nova: unknown, confirmacao: unknown): ProblemaSenha | null {
+const palavrasObvias: ReadonlySet<string> = new Set(["password", "senha", "qwerty", "admin", "teste", "abcdef", "abcdefgh"]);
+
+// O tamanho mínimo sozinho deixa passar 123456789012 e aaaaaaaaaaaa. A senha vazada de verdade quem recusa é o
+// Auth, e só no plano que tem essa conferência; aqui ficam de fora as que qualquer um tenta primeiro: uma letra
+// repetida, só algarismos, palavra de sempre com números em volta e o próprio e-mail.
+export function senhaObvia(senha: string, email?: string | null): boolean {
+  const minuscula = senha.toLowerCase();
+  if (new Set(minuscula).size < 5) return true;
+  if (/^\d+$/.test(senha)) return true;
+  if (palavrasObvias.has(minuscula.replace(/[^a-z]/g, ""))) return true;
+  const conta = (email ?? "").trim().toLowerCase();
+  const nomeConta = conta.split("@")[0];
+  return conta.length > 0 && (minuscula.includes(conta) || (nomeConta.length >= 4 && minuscula.includes(nomeConta)));
+}
+
+export function conferirNovaSenha(nova: unknown, confirmacao: unknown, email?: string | null): ProblemaSenha | null {
   if (typeof nova !== "string" || typeof confirmacao !== "string" || !nova) return "vazia";
   if (nova.length < tamanhoMinimoSenha) return "curta";
   if (new TextEncoder().encode(nova).length > bytesMaximosSenha) return "longa";
   if (nova !== confirmacao) return "diferente";
+  if (senhaObvia(nova, email)) return "obvia";
   return null;
 }
 

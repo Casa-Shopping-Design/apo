@@ -198,7 +198,7 @@ describe("POST /auditoria/exportar", () => {
     banco.usuarioLogado = false;
     const resposta = await exportar();
     expect(resposta.status).toBe(303);
-    expect(new URL(resposta.headers.get("location") ?? "").pathname).toBe("/entrar");
+    expect(resposta.headers.get("location")).toBe("/entrar");
     expect(funcoesChamadas()).toEqual([]);
   });
 

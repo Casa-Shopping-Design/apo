@@ -10,7 +10,7 @@ import {
 } from "@/lib/assistente-configuracao";
 import { lerAcessoCarga } from "@/lib/consultas/carga-pedido";
 import { bucketAssistente } from "@/lib/consultas/assistente-configuracao";
-import { caminhoAvatar, validarImagemAvatar, type FormatoAvatar } from "@/lib/imagem-avatar";
+import { caminhoAvatar, imagemInteira, validarImagemAvatar, type FormatoAvatar } from "@/lib/imagem-avatar";
 import { registrar, type CamposLog } from "@/lib/log";
 import { mensagens } from "@/lib/mensagens";
 import { comRegistroAcao, lerContextoRequisicao, rotaAcao } from "@/lib/registro-requisicao";
@@ -40,7 +40,10 @@ async function lerImagem(valor: FormDataEntryValue | null): Promise<ImagemRecebi
   if (!(valor instanceof File) || valor.size === 0) return "sem_imagem";
   const inicio = new Uint8Array(await valor.slice(0, bytesAssinatura).arrayBuffer());
   const resultado = validarImagemAvatar(valor.size, inicio);
-  return resultado.valida ? { arquivo: valor, formato: resultado.formato } : "invalida";
+  if (!resultado.valida) return "invalida";
+  // Só depois do tamanho conferido: o arquivo inteiro cabe em 256 KB.
+  const inteira = imagemInteira(new Uint8Array(await valor.arrayBuffer()), resultado.formato);
+  return inteira ? { arquivo: valor, formato: resultado.formato } : "invalida";
 }
 
 // A Server Action é rota própria: confere usuário, perfil e segundo fator aqui, e a função da 0081 e as

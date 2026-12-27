@@ -1,5 +1,5 @@
-// Leitura do período e dos valores da URL, comum ao monitor e à auditoria: as duas telas filtram por data de
-// São Paulo, paginam por chave e ignoram o que vier fora do formato.
+// Leitura do período e dos valores da URL, comum ao monitor, à auditoria e ao caixa: as telas filtram por data
+// de São Paulo e ignoram o que vier fora do formato; o monitor e a auditoria também paginam por chave.
 
 export type BuscaUrl = Record<string, string | string[] | undefined>;
 
@@ -53,4 +53,32 @@ export function lerPeriodo(busca: BuscaUrl, hoje: string, padraoDias: number, ma
     periodoAjustado = true;
   }
   return { de, ate, periodoAjustado };
+}
+
+export type CorrecaoPeriodo = "invertido" | "recusado";
+
+// O que a leitura do período troca no pedido da URL, para a tela avisar em vez de corrigir calada. Serve a dia
+// (aaaa-mm-dd) e a mês (aaaa-mm), que comparam certo como texto. aceita diz se a tela usaria o valor sozinho;
+// fimPadrao é o fim que vale quando a URL não traz "ate".
+export function correcaoPeriodo(
+  busca: BuscaUrl,
+  aceita: (valor: string) => boolean,
+  fimPadrao: string,
+): CorrecaoPeriodo | null {
+  const de = umValor(busca, "de");
+  const ate = umValor(busca, "ate");
+  if ((de && !aceita(de)) || (ate && !aceita(ate))) return "recusado";
+  return de && de > (ate || fimPadrao) ? "invertido" : null;
+}
+
+export function dataLegivel(texto: string): boolean {
+  return dataValida(texto) !== null;
+}
+
+// inicio e fim chegam como a tela escreve o período que ficou valendo (dia ou mês por extenso).
+export function textoCorrecaoPeriodo(correcao: CorrecaoPeriodo, inicio: string, fim: string): string {
+  const mostrado = inicio === fim ? `só ${fim}` : `de ${inicio} a ${fim}`;
+  return correcao === "invertido"
+    ? `O início do período pedido veio depois do fim. A tela mostra ${mostrado}.`
+    : `O período pedido tem data que esta tela não aceita. A tela mostra ${mostrado}.`;
 }

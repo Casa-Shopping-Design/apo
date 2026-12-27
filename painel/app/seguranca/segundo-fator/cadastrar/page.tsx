@@ -15,7 +15,7 @@ export default async function PaginaCadastrarSegundoFator() {
   return (
     <>
       <div className="flex flex-col gap-2">
-        <h1 className="font-serif text-3xl font-semibold">Cadastrar aplicativo autenticador</h1>
+        <h1 className="font-serif text-[28px] font-semibold">Cadastrar aplicativo autenticador</h1>
         <p className="text-[15px] leading-relaxed text-suave">
           O seu perfil exige um segundo fator. Instale um aplicativo autenticador no celular (Google Authenticator,
           Microsoft Authenticator ou outro que gere códigos de seis dígitos) e siga os passos abaixo.

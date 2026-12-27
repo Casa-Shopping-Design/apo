@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { perfilVeDre } from "../lib/dre";
 import { gruposMenu, itemAtivo } from "../lib/menu";
 
 const resumo = (perfil: string | null) =>
@@ -33,12 +34,19 @@ describe("gruposMenu", () => {
     ]);
   });
 
-  it.each(["gerente_obra", "comercial", null])("%s fica só com Obras e Análise", (perfil) => {
+  it.each(["gerente_obra", "comercial", null])("%s fica só com Obras e Análise, sem a DRE que a tela recusaria", (perfil) => {
     expect(resumo(perfil)).toEqual([
-      ["Obras", ["/", "/dre", "/obras", "/unidades"]],
+      ["Obras", ["/", "/obras", "/unidades"]],
       ["Análise", ["/assistente"]],
     ]);
   });
+
+  it.each(["diretor", "financeiro", "leitura", "gerente_obra", "comercial", "operador", null])(
+    "%s vê a DRE de viabilidade no menu só quando a tela abre para o perfil",
+    (perfil) => {
+      expect(destinos(perfil).includes("/dre")).toBe(perfilVeDre(perfil));
+    },
+  );
 
   it("o operador da plataforma vê só a administração, sem dado de negócio", () => {
     expect(resumo("operador")).toEqual([["Administração", ["/carga", "/monitor", "/auditoria"]]]);

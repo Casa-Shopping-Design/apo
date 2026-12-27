@@ -14,8 +14,8 @@ import {
   sistemaResposta,
   type FormatoColunaLivre,
 } from "@/lib/assistente/prompt";
+import { formatarValor } from "@/lib/assistente/formato-valor";
 import type { LinhaResposta } from "@/lib/consultas/perguntas-prontas";
-import { formatarData, formatarPercentual, formatarReal } from "@/lib/formatar";
 import { mensagens } from "@/lib/mensagens";
 import type { ColunaResposta } from "@/lib/perguntas-prontas";
 
@@ -24,8 +24,6 @@ export type RespostaRedigida = { texto: string; uso: UsoModelo };
 export type TabelaResposta = { colunas: ColunaResposta[]; linhas: LinhaResposta[] };
 
 const usoZerado: UsoModelo = { tokensEntrada: 0, tokensSaida: 0, custoEstimado: 0 };
-const formatoInteiro = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
-const formatoDecimal = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
 const referencia = /\{\{(\d+)\.([a-z_][a-z0-9_]*)\}\}/g;
 
 export const maximoCaracteresResposta = 600;
@@ -56,26 +54,6 @@ function textoLivreAceito(semReferencias: string): boolean {
   return !algarismo.test(semReferencias) && !numeroPorExtenso.test(semReferencias) && !endereco.test(semReferencias);
 }
 
-export function formatarValor(valor: unknown, formato: FormatoColunaLivre): string {
-  if (valor === null || valor === undefined || valor === "") return "sem valor";
-  switch (formato) {
-    case "real":
-      return formatarReal(Number(valor));
-    case "inteiro":
-      return formatoInteiro.format(Number(valor));
-    case "decimal":
-      return formatoDecimal.format(Number(valor));
-    case "percentual":
-      return formatarPercentual(Number(valor));
-    case "data":
-      return formatarData(String(valor));
-    case "mes":
-      return formatarData(String(valor)).slice(3);
-    case "texto":
-      return String(valor);
-  }
-}
-
 function rotular(chave: string): string {
   const texto = chave.replace(/_/g, " ");
   return texto.charAt(0).toUpperCase() + texto.slice(1);
@@ -89,8 +67,12 @@ export function montarTabela(linhas: readonly LinhaConsulta[], formatos: readonl
   formatos.forEach(({ coluna, formato }) => {
     if (presentes.has(coluna) && !formatoPorColuna.has(coluna)) formatoPorColuna.set(coluna, formato);
   });
+  // Coluna que o modelo não classificou: número sai no formato decimal brasileiro, e não cru como o banco
+  // devolve (40955703.05); o resto segue como texto.
   presentes.forEach((coluna) => {
-    if (!formatoPorColuna.has(coluna)) formatoPorColuna.set(coluna, "texto");
+    if (formatoPorColuna.has(coluna)) return;
+    const numerica = linhas.some((linha) => typeof linha[coluna] === "number");
+    formatoPorColuna.set(coluna, numerica ? "decimal" : "texto");
   });
 
   // Decimal não existe na tabela das perguntas prontas: segue já formatado, como texto.
@@ -104,7 +86,9 @@ export function montarTabela(linhas: readonly LinhaConsulta[], formatos: readonl
     formatoPorColuna.forEach((formato, chave) => {
       const valor = linha[chave];
       if (formato === "decimal") celulas[chave] = formatarValor(valor, formato);
-      else celulas[chave] = typeof valor === "number" || valor === null ? valor : String(valor ?? "");
+      else if (typeof valor === "number" || valor === null) celulas[chave] = valor;
+      // Vetor e linha inteira viram JSON: String() mostraria "[object Object]".
+      else celulas[chave] = typeof valor === "object" ? JSON.stringify(valor) : String(valor ?? "");
     });
     return celulas;
   });
@@ -124,7 +108,8 @@ export function preencherReferencias(
   let valida = true;
   const texto = modelo.replace(referencia, (_trecho, indice: string, coluna: string) => {
     const linha = linhas[Number(indice)];
-    if (!linha || !(coluna in linha)) {
+    // hasOwn e não in: {{0.constructor}} acharia a chave no protótipo e escreveria o código da função na resposta.
+    if (!linha || !Object.hasOwn(linha, coluna)) {
       valida = false;
       return "";
     }

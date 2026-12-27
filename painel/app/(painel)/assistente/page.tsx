@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import { AvatarAssistente } from "@/componentes/AvatarAssistente";
 import { PerguntaLivre } from "@/componentes/PerguntaLivre";
 import { RespostaPergunta } from "@/componentes/RespostaPergunta";
+import { TrazerParaVista } from "@/componentes/TrazerParaVista";
 import { lerConfiguracaoAssistente } from "@/lib/consultas/assistente-configuracao";
 import { listarHistorico, type Historico } from "@/lib/consultas/historico-assistente";
 import {
   responderPerguntaPronta,
   type RespostaPerguntaPronta,
 } from "@/lib/consultas/perguntas-prontas";
+import { agruparPorAssunto, type GrupoPerguntas } from "@/lib/assuntos-perguntas";
 import { lerFinalidadeTenant, lerPerfilAtual } from "@/lib/consultas/perfil";
 import { mensagens } from "@/lib/mensagens";
 import { buscarPerguntaPronta, perguntasProntasDoPerfil, type IdPerguntaPronta } from "@/lib/perguntas-prontas";
@@ -60,15 +62,69 @@ function HistoricoPerguntas({ historico }: { historico: Historico | null }) {
                   `, ${registro.linhas_devolvidas === 1 ? "1 linha" : `${registro.linhas_devolvidas} linhas`}`}
               </p>
               {historico.diretor && registro.sql_executado && (
-                <details className="mt-2">
-                  <summary className="cursor-pointer text-sm font-medium">Ver a consulta</summary>
-                  <pre className="mt-2 overflow-x-auto text-xs whitespace-pre-wrap">{registro.sql_executado}</pre>
+                <details className="not-open:-mb-3">
+                  <summary className="w-fit cursor-pointer py-3 text-sm font-medium">Ver a consulta</summary>
+                  <pre className="overflow-x-auto text-xs whitespace-pre-wrap">{registro.sql_executado}</pre>
                 </details>
               )}
             </li>
           ))}
         </ul>
       )}
+    </section>
+  );
+}
+
+// Um grupo por assunto, recolhido: no celular a lista inteira passaria de trinta botões em fila. Abre o grupo
+// da pergunta escolhida ou, sem escolha, o primeiro, para a tela já mostrar exemplos do que dá para perguntar.
+function PerguntasProntas({
+  grupos,
+  idEscolhida,
+}: {
+  grupos: GrupoPerguntas<{ id: IdPerguntaPronta; pergunta: string }>[];
+  idEscolhida: IdPerguntaPronta | undefined;
+}) {
+  if (grupos.length === 0) return null;
+  const assuntoAberto =
+    grupos.find((grupo) => grupo.perguntas.some((opcao) => opcao.id === idEscolhida))?.assunto ?? grupos[0].assunto;
+  return (
+    <section aria-labelledby="titulo-perguntas-prontas" className="flex flex-col gap-3">
+      <h2 id="titulo-perguntas-prontas" className="font-serif text-xl font-semibold">
+        Perguntas prontas
+      </h2>
+      <form action="/assistente#resposta" method="get" className="flex flex-col gap-2">
+        {grupos.map((grupo) => (
+          <details key={grupo.assunto} open={grupo.assunto === assuntoAberto} className="rounded-lg border border-borda bg-superficie">
+            <summary className="cursor-pointer px-4 py-2.5 font-semibold">
+              {grupo.rotulo}{" "}
+              <span className="font-normal text-suave">
+                ({grupo.perguntas.length === 1 ? "1 pergunta" : `${grupo.perguntas.length} perguntas`})
+              </span>
+            </summary>
+            <div className="grid gap-2 px-4 pb-4 md:grid-cols-2">
+              {grupo.perguntas.map((opcao) => {
+                const escolhida = opcao.id === idEscolhida;
+                return (
+                  <button
+                    key={opcao.id}
+                    type="submit"
+                    name="pergunta"
+                    value={opcao.id}
+                    aria-pressed={escolhida}
+                    className={`min-h-12 cursor-pointer rounded-lg border px-4 py-2.5 text-left text-[15px] ${
+                      escolhida
+                        ? "border-menu bg-menu font-semibold text-menu-texto"
+                        : "border-borda bg-superficie hover:border-texto"
+                    }`}
+                  >
+                    {opcao.pergunta}
+                  </button>
+                );
+              })}
+            </div>
+          </details>
+        ))}
+      </form>
     </section>
   );
 }
@@ -86,7 +142,7 @@ export default async function PaginaAssistente({
     lerPerfilAtual().catch(() => null),
     lerFinalidadeTenant().catch(() => null),
   ]);
-  const perguntasDoPerfil = perguntasProntasDoPerfil(perfil, finalidade);
+  const grupos = agruparPorAssunto(perguntasProntasDoPerfil(perfil, finalidade));
   const pergunta = buscarPerguntaPronta(idTexto, perfil, finalidade);
   const [resposta, historico, configuracao] = await Promise.all([
     pergunta ? responder(pergunta.id) : null,
@@ -105,56 +161,38 @@ export default async function PaginaAssistente({
           </div>
         </div>
         <p className="max-w-2xl text-suave">
-          Escolha uma pergunta pronta ou escreva a sua. A resposta sai direto das tabelas do painel, só com as obras
-          liberadas para o seu perfil.
+          Escreva a sua pergunta ou escolha uma das prontas, logo abaixo. A resposta sai direto das tabelas do
+          painel, só com as obras liberadas para o seu perfil.
         </p>
       </header>
 
-      <form action="/assistente" method="get" className="flex flex-col gap-3">
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 font-semibold">Perguntas prontas</legend>
-          <div className="grid gap-2 md:grid-cols-2">
-            {perguntasDoPerfil.map((opcao) => {
-              const escolhida = opcao.id === pergunta?.id;
-              return (
-                <button
-                  key={opcao.id}
-                  type="submit"
-                  name="pergunta"
-                  value={opcao.id}
-                  aria-pressed={escolhida}
-                  className={`min-h-12 cursor-pointer rounded-lg border px-4 py-2.5 text-left text-[15px] ${
-                    escolhida
-                      ? "border-menu bg-menu font-semibold text-menu-texto"
-                      : "border-borda bg-superficie hover:border-texto"
-                  }`}
-                >
-                  {opcao.pergunta}
-                </button>
-              );
-            })}
-          </div>
-        </fieldset>
-      </form>
-
-      {idTexto !== undefined && !pergunta && <p role="alert">{mensagens.assistente.perguntaDesconhecida}</p>}
-
-      {pergunta && !resposta && (
-        <p role="alert" className="text-alerta">
-          {mensagens.assistente.indisponivel}
-        </p>
-      )}
-
-      {pergunta && resposta && (
-        <RespostaPergunta
-          pergunta={pergunta}
-          linhas={resposta.linhas}
-          consultadoEm={resposta.consultadoEm}
-          limiteLinhas={limiteLinhasConsulta}
-        />
-      )}
-
       <PerguntaLivre limiteLinhas={limiteLinhasConsulta} semDados={mensagens.assistente.semDados} />
+
+      {/* A resposta da pergunta pronta fica acima da lista: o envio recarrega a tela e a âncora traz a pessoa
+          para cá, sem precisar passar pelas perguntas de novo. */}
+      {idTexto !== undefined && (
+        <div id="resposta" className="flex flex-col gap-3">
+          <TrazerParaVista idAlvo="resposta" chave={idTexto} />
+          {!pergunta && <p role="alert">{mensagens.assistente.perguntaDesconhecida}</p>}
+
+          {pergunta && !resposta && (
+            <p role="alert" className="text-alerta">
+              {mensagens.assistente.indisponivel}
+            </p>
+          )}
+
+          {pergunta && resposta && (
+            <RespostaPergunta
+              pergunta={pergunta}
+              linhas={resposta.linhas}
+              consultadoEm={resposta.consultadoEm}
+              limiteLinhas={limiteLinhasConsulta}
+            />
+          )}
+        </div>
+      )}
+
+      <PerguntasProntas grupos={grupos} idEscolhida={pergunta?.id} />
 
       <HistoricoPerguntas historico={historico} />
     </>

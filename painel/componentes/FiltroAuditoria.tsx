@@ -2,7 +2,7 @@ import type { ClienteCarga } from "@/lib/carga-pedido";
 import { eventosTrilha, rotuloEvento, type FiltroAuditoria as Filtro, type Pessoa } from "@/lib/trilha-auditoria";
 
 const classeCampo =
-  "min-h-11 rounded-lg border border-borda bg-superficie px-3 text-[15px] text-texto focus-visible:border-destaque-forte";
+  "min-h-11 w-full rounded-lg border border-borda bg-superficie px-3 text-[15px] text-texto focus-visible:border-destaque-forte sm:w-auto sm:max-w-56";
 
 function Campo({ id, rotulo, children }: { id: string; rotulo: string; children: React.ReactNode }) {
   return (
@@ -16,7 +16,8 @@ function Campo({ id, rotulo, children }: { id: string; rotulo: string; children:
 }
 
 // Dois formulários: o do filtro é GET e deixa tudo na URL; o da exportação é POST, porque exportar grava um
-// evento na trilha, e leva o filtro que está na tela em campos ocultos.
+// evento na trilha, e leva o filtro que está na tela em campos ocultos. No celular os campos empilham com a
+// largura toda; de sm em diante ficam lado a lado.
 export function FiltroAuditoria({
   filtro,
   pessoas,
@@ -27,8 +28,8 @@ export function FiltroAuditoria({
   clientes: ClienteCarga[] | null;
 }) {
   return (
-    <div className="flex flex-wrap items-end gap-4">
-      <form method="get" action="/auditoria" className="flex flex-wrap items-end gap-4">
+    <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end">
+      <form method="get" action="/auditoria" className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end">
         <Campo id="de" rotulo="De">
           <input id="de" name="de" type="date" defaultValue={filtro.de} className={classeCampo} />
         </Campo>
@@ -69,7 +70,10 @@ export function FiltroAuditoria({
             </select>
           </Campo>
         )}
-        <button type="submit" className="min-h-11 cursor-pointer rounded-lg bg-menu px-5 text-base font-semibold text-menu-texto">
+        <button
+          type="submit"
+          className="min-h-11 cursor-pointer rounded-lg bg-menu px-5 text-base font-semibold text-menu-texto transition-colors hover:bg-menu-ativo motion-reduce:transition-none"
+        >
           Filtrar
         </button>
       </form>
@@ -81,7 +85,7 @@ export function FiltroAuditoria({
         {filtro.cliente && <input type="hidden" name="cliente" value={filtro.cliente} />}
         <button
           type="submit"
-          className="min-h-11 cursor-pointer rounded-lg border border-borda px-5 text-[15px] font-semibold hover:border-texto"
+          className="min-h-11 w-full cursor-pointer rounded-lg border border-borda bg-superficie px-5 text-[15px] font-semibold transition-colors hover:border-texto hover:bg-fundo motion-reduce:transition-none sm:w-auto"
         >
           Exportar CSV
         </button>

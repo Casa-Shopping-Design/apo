@@ -15,7 +15,7 @@ export default async function LayoutSeguranca({ children }: LayoutProps<"/segura
     <MolduraAcesso nota="Diretor e financeiro confirmam a entrada com um código do aplicativo autenticador do celular, para que uma senha vazada não abra o caixa da construtora.">
       {children}
       <form action="/sair" method="post">
-        <button type="submit" className="cursor-pointer text-sm text-suave underline decoration-borda underline-offset-4 hover:text-texto hover:decoration-current">
+        <button type="submit" className="cursor-pointer text-sm text-suave underline decoration-borda underline-offset-4 hover:text-texto hover:decoration-current pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:w-fit pointer-coarse:items-center">
           Sair desta conta
         </button>
       </form>

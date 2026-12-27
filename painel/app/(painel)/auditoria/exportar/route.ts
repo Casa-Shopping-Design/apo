@@ -1,6 +1,8 @@
 import { listarAuditoriaParaExportar, listarPessoasAuditoria, lerPapelOperador } from "@/lib/consultas/auditoria";
 import { lerAcessoCarga, listarClientesOperador } from "@/lib/consultas/carga-pedido";
 import { registrar, type CamposLog } from "@/lib/log";
+import { mensagens } from "@/lib/mensagens";
+import { requisicaoDeOutraOrigem } from "@/lib/origem-requisicao";
 import { hojeSaoPaulo } from "@/lib/periodo-filtro";
 import { lerIdRequisicao, lerIpCliente, registrarRequisicaoPainel } from "@/lib/registro-requisicao";
 import { caminhosAcesso } from "@/lib/supabase/nivel-acesso";
@@ -20,8 +22,14 @@ const rotaPainel = "/auditoria/exportar";
 
 type CamposBase = Pick<CamposLog, "id_requisicao" | "rota" | "user_id" | "tenant_id">;
 
-function voltarComFalha(request: Request, filtro: FiltroAuditoria, falha: FalhaExportacao): Response {
-  return Response.redirect(new URL(`${enderecoAuditoria(filtro)}&falha=${falha}`, request.url), 303);
+// Location relativo: fora da Vercel request.url traz o endereço em que o servidor escuta, e o redirecionamento
+// absoluto tiraria a pessoa do endereço do cliente.
+function redirecionar(caminho: string): Response {
+  return new Response(null, { status: 303, headers: { location: caminho } });
+}
+
+function voltarComFalha(filtro: FiltroAuditoria, falha: FalhaExportacao): Response {
+  return redirecionar(`${enderecoAuditoria(filtro)}&falha=${falha}`);
 }
 
 // Só os campos de texto do formulário; arquivo enviado no lugar de um campo é ignorado.
@@ -34,12 +42,15 @@ function camposDoFormulario(formulario: FormData): Record<string, string> {
 }
 
 // Exporta a trilha no filtro da tela. POST de formulário, porque grava: o evento de exportação entra na trilha
-// antes de qualquer linha ser lida, e se o banco recusar o registro não há arquivo. A rota fica fora de /api,
+// antes de qualquer linha ser lida, e se o banco recusar o registro não há arquivo. O POST disparado do endereço
+// de outro cliente é recusado antes de gravar. A rota fica fora de /api,
 // então o proxy já barrou quem não entrou; usuário, perfil e segundo fator são conferidos aqui de novo, e o
 // banco confere pela terceira vez em registrar_exportacao_auditoria e no RLS de cada linha.
 export async function POST(request: Request): Promise<Response> {
   const inicio = performance.now();
-  const resposta = await exportar(request);
+  const resposta = requisicaoDeOutraOrigem(request)
+    ? Response.json({ ok: false, erro: mensagens.paginas.origemRecusada }, { status: 403 })
+    : await exportar(request);
   registrarRequisicaoPainel({
     sistema: "painel_api",
     direcao: "entrada",
@@ -59,14 +70,14 @@ async function exportar(request: Request): Promise<Response> {
 
   const supabase = await criarClienteServidor();
   const { data: dadosUsuario } = await supabase.auth.getUser();
-  if (!dadosUsuario.user) return Response.redirect(new URL(caminhosAcesso.entrar, request.url), 303);
+  if (!dadosUsuario.user) return redirecionar(caminhosAcesso.entrar);
   campos.user_id = dadosUsuario.user.id;
 
   const acesso = await lerAcessoCarga();
   const papel = acesso.operador ? await lerPapelOperador() : null;
   if (!sessaoVeAuditoria(acesso.perfil, acesso.aal, papel)) {
     registrar("warn", "exportação da auditoria fora do perfil ou sem segundo fator", { ...campos, resultado: "negado" });
-    return voltarComFalha(request, filtro, "sem_permissao");
+    return voltarComFalha(filtro, "sem_permissao");
   }
   const cliente = acesso.operador ? filtro.cliente : null;
   campos.tenant_id = acesso.operador ? cliente : acesso.tenantId;
@@ -79,7 +90,7 @@ async function exportar(request: Request): Promise<Response> {
   if (registro.error) {
     const codigo = registro.error.code;
     registrar("warn", "exportação da auditoria sem registro", { ...campos, resultado: codigo === "42501" ? "negado" : "erro", codigo_erro: codigo });
-    return voltarComFalha(request, filtro, codigo === "PT429" ? "muitas" : codigo === "42501" || codigo === "PT401" ? "sem_permissao" : "indisponivel");
+    return voltarComFalha(filtro, codigo === "PT429" ? "muitas" : codigo === "42501" || codigo === "PT401" ? "sem_permissao" : "indisponivel");
   }
 
   try {
@@ -104,6 +115,6 @@ async function exportar(request: Request): Promise<Response> {
     });
   } catch {
     registrar("error", "exportação da auditoria falhou ao ler as linhas", { ...campos, resultado: "erro" });
-    return voltarComFalha(request, filtro, "indisponivel");
+    return voltarComFalha(filtro, "indisponivel");
   }
 }

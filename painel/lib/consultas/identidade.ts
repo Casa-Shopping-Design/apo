@@ -1,6 +1,8 @@
 import "server-only";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { clienteAtual, lerClientesUsuario, nomePerfil, type ClienteUsuario } from "@/lib/cliente-ativo";
+import { clienteAtual, enderecarClientes, lerClientesUsuario, nomePerfil, type ClienteUsuario } from "@/lib/cliente-ativo";
+import { cabecalhoOrigemPedida, lerDominioBase, lerOrigemPedida } from "@/lib/endereco-cliente";
 import { criarClienteServidor } from "@/lib/supabase/servidor";
 
 export type Identidade = { usuarioId: string; perfil: string; construtora: string; clientes: ClienteUsuario[] };
@@ -14,7 +16,9 @@ export async function exigirIdentidade(): Promise<Identidade> {
   if (!dadosUsuario.user) redirect("/entrar");
 
   const { data } = await supabase.schema("app").rpc("listar_clientes_usuario");
-  const clientes = lerClientesUsuario(data);
+  const dominioBase = lerDominioBase();
+  const origem = lerOrigemPedida((await headers()).get(cabecalhoOrigemPedida), dominioBase);
+  const clientes = enderecarClientes(lerClientesUsuario(data), origem, dominioBase);
   const atual = clienteAtual(clientes);
 
   return {

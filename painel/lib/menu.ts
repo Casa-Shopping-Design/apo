@@ -1,6 +1,7 @@
 import { perfilConfiguraAssistente } from "./assistente-configuracao";
 import { perfilVeCarga, perfilVeMonitor } from "./carga-pedido";
 import { perfilVeConferencia } from "./consultas/resumo-origem";
+import { perfilVeDre } from "./dre";
 import { perfilVeEmpresas } from "./empresa";
 import { perfilOperador } from "./supabase/nivel-acesso";
 import { perfilVeAuditoria } from "./trilha-auditoria";
@@ -24,12 +25,10 @@ export type ItemMenu = { rotulo: string; destino: string; icone: NomeIconeMenu }
 
 export type GrupoMenu = { chave: string; titulo: string; itens: ItemMenu[] };
 
-const itensObra: ItemMenu[] = [
-  { rotulo: "Visão geral", destino: "/", icone: "visao-geral" },
-  { rotulo: "DRE de viabilidade", destino: "/dre", icone: "dre" },
-  { rotulo: "Obras", destino: "/obras", icone: "obras" },
-  { rotulo: "Mapa de unidades", destino: "/unidades", icone: "unidades" },
-];
+const itemVisaoGeral: ItemMenu = { rotulo: "Visão geral", destino: "/", icone: "visao-geral" };
+const itemDre: ItemMenu = { rotulo: "DRE de viabilidade", destino: "/dre", icone: "dre" };
+const itemObras: ItemMenu = { rotulo: "Obras", destino: "/obras", icone: "obras" };
+const itemUnidades: ItemMenu = { rotulo: "Mapa de unidades", destino: "/unidades", icone: "unidades" };
 
 const itemEmpresas: ItemMenu = { rotulo: "Empresas", destino: "/empresas", icone: "empresas" };
 const itemCaixa: ItemMenu = { rotulo: "Caixa diário", destino: "/caixa", icone: "caixa" };
@@ -46,7 +45,11 @@ function montarGrupos(perfil: string | null): GrupoMenu[] {
     return [{ chave: "administracao", titulo: "Administração", itens: [itemCarga, itemMonitor, itemAuditoria] }];
   }
   return [
-    { chave: "obras", titulo: "Obras", itens: itensObra },
+    {
+      chave: "obras",
+      titulo: "Obras",
+      itens: [itemVisaoGeral, ...(perfilVeDre(perfil) ? [itemDre] : []), itemObras, itemUnidades],
+    },
     { chave: "contabilidade", titulo: "Contabilidade", itens: perfilVeEmpresas(perfil) ? [itemEmpresas, itemCaixa] : [] },
     {
       chave: "analise",
@@ -67,9 +70,10 @@ function montarGrupos(perfil: string | null): GrupoMenu[] {
   ];
 }
 
-// perfil é o código cru (diretor, financeiro, leitura, gerente_obra, operador). Esconder o item não protege a
-// rota: cada tela confere o perfil de novo e o RLS filtra as linhas. O operador da plataforma não lê dado de
-// negócio, então para ele o menu tem só a carga, o monitor e a auditoria. Grupo sem item some.
+// perfil é o código cru (diretor, financeiro, leitura, gerente_obra, comercial, operador). Esconder o item não
+// protege a rota: cada tela confere o perfil de novo e o RLS filtra as linhas. O item some para quem a tela
+// recusaria, pela mesma função que a tela usa. O operador da plataforma não lê dado de negócio, então para ele o
+// menu tem só a carga, o monitor e a auditoria. Grupo sem item some.
 export function gruposMenu(perfil: string | null): GrupoMenu[] {
   return montarGrupos(perfil).filter((grupo) => grupo.itens.length > 0);
 }

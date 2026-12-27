@@ -14,6 +14,7 @@ import { buscarCobertura, buscarEstoqueObra, listarEstoqueTipologia, listarVsoOb
 import { listarFluxoMensal } from "@/lib/consultas/fluxo";
 import { buscarPosicaoObra } from "@/lib/consultas/posicao";
 import { contarUnidadesSemValor, idObraValido } from "@/lib/consultas/unidades";
+import { alvoToque } from "@/lib/alvo-toque";
 import { semPendenciaDeValor, type UnidadesSemValor } from "@/lib/unidades-sem-preco";
 import { formatarData } from "@/lib/formatar";
 import { mensagens } from "@/lib/mensagens";
@@ -57,12 +58,14 @@ export default async function PaginaRelatorioObra({ params }: PageProps<"/obras/
   const hoje = new Date().toISOString();
 
   // Largura de folha A4 também na tela: o gráfico mede a largura quando desenha e não redesenha na impressão.
+  // No papel o relatório sai a 92% e com menos espaço entre os blocos: no tamanho da tela o último bloco
+  // enchia a terceira folha e o rodapé ia sozinho para uma quarta.
   return (
-    <div className="mx-auto flex w-full max-w-[700px] flex-col gap-7">
+    <div className="mx-auto flex w-full max-w-[700px] flex-col gap-7 print:mx-0 print:gap-4 print:[zoom:0.92]">
       <header className="flex flex-col gap-3">
         <Link
           href={`/obras/${id}`}
-          className="w-fit text-sm text-suave underline decoration-borda underline-offset-4 hover:text-texto hover:decoration-current print:hidden"
+          className={`w-fit text-sm text-suave underline decoration-borda underline-offset-4 hover:text-texto hover:decoration-current print:hidden ${alvoToque}`}
         >
           Voltar para a obra
         </Link>
@@ -70,7 +73,7 @@ export default async function PaginaRelatorioObra({ params }: PageProps<"/obras/
           <div className="flex flex-col gap-1">
             <p className="text-sm text-suave">{tela}</p>
             <h1 className="font-serif text-[28px] leading-tight font-semibold">{posicao.obra}</h1>
-            <p className="text-sm text-suave">Emitido em {formatarData(hoje)}. A data dos dados está no rodapé.</p>
+            <p className="text-sm text-suave">Emitido em {formatarData(hoje)}. A data da carga dos dados está no topo e no rodapé.</p>
           </div>
           <BotaoImprimir />
         </div>
