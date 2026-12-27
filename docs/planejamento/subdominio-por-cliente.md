@@ -25,9 +25,10 @@ O subdomínio guarda só letras minúsculas, dígitos e hífen, de 3 a 30 caract
 
 - da plataforma: `www`, `app`, `api`, `admin`, `demo`, `status`, `suporte`, `ajuda`, `entrar`, `login`, `teste`, `staging`, `preview`, `dev`, `test`, `prod`, `producao`, `homolog`, `cdn`, `static`, `docs`, `blog`;
 - de e-mail e DNS: `mail`, `email`, `mta-sts`, `autodiscover`, `autoconfig`, `smtp`, `imap`, `pop`, `webmail`, `ftp`, `ns1`, `ns2`;
-- que se passariam pela plataforma: `apo`, `apotecs`, `painel`, `portal`, `auth`, `sso`, `conta`, `seguranca`, `support`, `help`, `sistema`.
+- que se passariam pela plataforma: `apo`, `apotecs`, `painel`, `portal`, `auth`, `sso`, `conta`, `seguranca`, `support`, `help`, `sistema`;
+- que os provedores de envio de e-mail pedem no DNS (migration 0086): `send`, `bounce`, `links`, `click`, `em`.
 
-A regra mora na migration 0056, e o teste `supabase/tests/subdominio_tenant.sql` confere a lista inteira. O JWT só carrega o subdomínio novo depois da renovação do token, em até uma hora. Por isso, subdomínio de cliente que saiu não é dado a outro cliente no mesmo dia.
+A regra mora nas migrations 0056 e 0086. O teste `supabase/tests/subdominio_tenant.sql` confere a lista da 0056 inteira, e `supabase/tests/endereco_cliente.sql`, os nomes da 0086. O JWT só carrega o subdomínio novo depois da renovação do token, em até uma hora. Por isso, subdomínio de cliente que saiu não é dado a outro cliente no mesmo dia.
 
 ## DNS
 
@@ -47,6 +48,8 @@ Recomendação: a opção 1 até uns dez clientes, e a 2 quando o cadastro de cl
 - O plano Hobby é para uso não comercial, então o projeto de produção nasce no Pro (decisão 9 de `estrutura-saas.md`).
 
 ## Supabase Auth do projeto de produção
+
+Os itens de Redirect URLs com curinga e de modelo com `{{ .RedirectTo }}` abaixo foram revistos na seção "Situação em 24/12/2026", no fim deste documento. Leia aquela seção antes de configurar.
 
 - Redirect URLs: `https://*.apotecs.com.br/**`. O `*` cobre um nível de subdomínio, então `cliente.apotecs.com.br` entra e `a.b.apotecs.com.br` não. A demo não entra nessa lista, porque está em outro projeto.
 - Site URL: `https://apotecs.com.br`. Ela só vale quando o pedido não traz `redirectTo`.
@@ -112,3 +115,41 @@ Os passos 3 e 4 mexem em gancho de JWT e em função `security definer`. Pela re
 - Se o plano Pro da Vercel muda o limite de 50 domínios por projeto.
 - O comportamento do `*` das Redirect URLs com subdomínio de dois níveis vem da regra de separadores da documentação do Supabase, não de teste.
 - Preços dos planos Pro na data da contratação.
+
+## Situação em 24/12/2026
+
+Os passos 3, 4 e parte do 5 da ordem de execução estão no código. Nenhum cliente tem endereço próprio em produção ainda, porque o DNS e a Vercel não foram mexidos.
+
+Entregue no banco (migration 0086, teste `supabase/tests/endereco_cliente.sql`):
+
+- `public.nome_cliente_do_endereco(subdominio)` devolve só a razão social de cliente ativo, e `anon` executa. Endereço desconhecido, suspenso ou inativo devolvem o mesmo nulo.
+- `app.escolher_tenant_do_endereco(subdominio)` troca o cliente ativo de quem tem vínculo com o cliente daquele endereço. Sem vínculo e endereço inexistente recebem o mesmo erro de `app.escolher_tenant`.
+- `app.listar_clientes_usuario` devolve também o subdomínio de cada cliente.
+- Cinco nomes novos nos reservados, os de envio de e-mail.
+
+Entregue no painel:
+
+- O proxy compara o host com o claim `subdominio` do JWT quando a variável `PAINEL_DOMINIO_BASE` existe. Sem a variável, o painel ignora o endereço. Os endereços `app`, `www` e `demo` ficam fora da conferência.
+- Página de endereço errado, com o link para o endereço do cliente do usuário.
+- Nome do cliente na tela de entrar, lido pela função acima.
+
+Entregue nos scripts:
+
+- `scripts/cadastrar_cliente.py --subdominio NOME` grava o endereço do cliente. O formato é conferido antes de ir ao banco, e nome repetido ou reservado volta com a orientação de escolher outro.
+- O resumo semanal monta o link de cada destinatário como `https://<subdominio>.<PAINEL_DOMINIO_BASE>` quando o tenant tem subdomínio e a variável existe. Fora disso continua valendo `PAINEL_URL_BASE`. Isso muda o que a seção "Carga, resumo, webhooks e monitor" previa: `PAINEL_URL_BASE` não foi trocada, e tenant sem subdomínio segue recebendo, porque a demo não tem subdomínio.
+
+Não entrou: `cadastrar_webhooks.py` continua recebendo o endereço por `--url-painel`, e a raiz `apotecs.com.br` não tem página própria.
+
+Continua com o João:
+
+1. DNS: um `CNAME` por cliente no Registro.br, como na decisão 1.
+2. Domínio de cada cliente em Domains do projeto de produção na Vercel.
+3. Variável `PAINEL_DOMINIO_BASE=apotecs.com.br` no projeto de produção da Vercel, só no servidor. É ela que liga a conferência de endereço. O resumo semanal lê a variável de mesmo nome nas variables do repositório no GitHub; enquanto ela não existir lá, o e-mail sai com o `PAINEL_URL_BASE`.
+4. Redirect URLs do Auth com o endereço exato de cada cliente (`https://cliente.apotecs.com.br/**`), sem curinga.
+5. Decidir se o link dos e-mails de convite e de troca de senha fica em host fixo.
+
+### Risco no link dos e-mails do Auth
+
+A seção "Supabase Auth do projeto de produção" propunha `https://*.apotecs.com.br/**` nas Redirect URLs e `{{ .RedirectTo }}` nos modelos de e-mail. A auditoria de 24/12 achou um problema nessa combinação. Qualquer pessoa chama `/auth/v1/recover` com o e-mail de um usuário e escolhe o `redirect_to`. Com o curinga liberado, ela escolhe para qual subdomínio vai o link, e o `token_hash` de troca de senha chega a esse host quando o usuário clica. Basta um subdomínio que não seja nosso, por exemplo um `CNAME` esquecido de cliente que saiu ou um nome apontado para um provedor, para o token cair em mão errada.
+
+Recomendação: manter `{{ .SiteURL }}` nos modelos (`supabase/templates/convite.html` e `recuperar-senha.html` já estão assim), com a Site URL num host fixo da plataforma, e listar nas Redirect URLs só endereços exatos. O usuário confirma o link no host fixo e segue para o endereço do cliente dele depois de entrar. O custo é o e-mail não mostrar o endereço do cliente no link.

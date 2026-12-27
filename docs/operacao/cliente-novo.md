@@ -8,7 +8,7 @@ Três pessoas participam. O cliente cria o usuário de API no ERP dele. O João 
 
 Hoje todo cliente entra pela mesma página, https://app.apotecs.com.br/entrar. O login grava no JWT o `tenant_id` do vínculo do usuário, e o RLS mostra só os dados daquele cliente. Quem tem conta em um cliente não enxerga outro, qualquer que seja o endereço.
 
-O endereço próprio por cliente (`<cliente>.apotecs.com.br`) está planejado em `docs/planejamento/subdominio-por-cliente.md`. A coluna `app.tenant.subdominio` e o claim no login já existem (migration 0056). Ainda faltam o proxy do painel comparar o endereço com o claim, o nome do cliente na tela de entrar e o resumo semanal montar o link pelo subdomínio. Até lá, não cadastre subdomínio para cliente: o endereço funcionaria, mas sem a checagem do proxy.
+O cliente também pode ter endereço próprio, `<cliente>.apotecs.com.br` (`docs/planejamento/subdominio-por-cliente.md`). Desde a migration 0086 o painel confere o endereço: a tela de entrar mostra o nome do cliente, e quem entra no endereço de outro cliente vê uma página com o link do endereço certo. A conferência só vale com a variável `PAINEL_DOMINIO_BASE=apotecs.com.br` no projeto de produção da Vercel. Sem ela, não cadastre subdomínio: o endereço abriria sem conferência nenhuma. O cadastro está no passo 4.
 
 ## Antes de começar
 
@@ -72,6 +72,23 @@ python scripts/cadastrar_cliente.py --conta-origem CONTA_ORIGEM --razao-social "
 ```
 
 `COTA_DO_PACOTE` é o número de chamadas REST por dia do pacote do cliente; sem ele, o padrão é 1000. Rodar de novo com os mesmos argumentos não muda nada, e argumento omitido mantém o valor que já está no banco. Os demais ajustes (`--inicio-contabil`, `--empresas-contabeis`, `--indexador-correcao`, `--janela-inicial-dias`) aparecem em `python scripts/cadastrar_cliente.py --help`. Os dois comandos usam o Python do `.venv` do projeto, que já tem o `psycopg`.
+
+### Endereço próprio do cliente
+
+Opcional, e só depois de `PAINEL_DOMINIO_BASE` estar no projeto de produção da Vercel. O nome tem de 3 a 30 caracteres, só letras minúsculas, dígitos e hífen, começa por letra, não termina em hífen e não tem dois hifens seguidos. Nome de outro cliente e nome reservado (lista em `docs/planejamento/subdominio-por-cliente.md`) são recusados pelo banco.
+
+1. Gravar o subdomínio:
+
+```bash
+python scripts/cadastrar_cliente.py --conta-origem CONTA_ORIGEM --subdominio NOME
+```
+
+2. No projeto de produção da Vercel, Settings, Domains, adicionar `NOME.apotecs.com.br` e anotar o destino do `CNAME` que a página mostra.
+3. No Registro.br, criar o `CNAME` de `NOME` para esse destino e esperar a Vercel emitir o certificado.
+4. No Supabase de produção, Authentication, URL Configuration, acrescentar `https://NOME.apotecs.com.br/**` em Redirect URLs. Endereço exato, sem curinga; o motivo está no fim de `docs/planejamento/subdominio-por-cliente.md`.
+5. Conferir: `https://NOME.apotecs.com.br/entrar` mostra a razão social do cliente, um usuário do cliente entra e vê os dados, e um usuário de outro cliente cai na página de endereço errado.
+
+Quem já estava logado continua com o token antigo por até uma hora; sair e entrar de novo resolve. Trocar o subdomínio de um cliente repete os passos 2 a 4 para o nome novo e tira o antigo do Registro.br e da Vercel no mesmo dia. O resumo semanal só leva o endereço do cliente com a variável `PAINEL_DOMINIO_BASE` criada nas variables do repositório no GitHub; sem ela o link é o do `PAINEL_URL_BASE`.
 
 ## 5. Diretor
 
@@ -154,4 +171,4 @@ Pedido preso em `reservado`: o controlador expira pedido sem batimento há mais 
 
 ## O que ainda é manual
 
-Cadastro do cliente, criação do primeiro diretor e aprovação da carga passam pelo terminal e pelo Dashboard. Dá conta dos primeiros clientes. Os outros usuários já saem da tela Usuários. Antes de crescer, entram o proxy do subdomínio e, mais adiante, uma tela de cadastro de cliente que substitua os passos 3 a 5.
+Cadastro do cliente, criação do primeiro diretor e aprovação da carga passam pelo terminal e pelo Dashboard. Dá conta dos primeiros clientes. Os outros usuários já saem da tela Usuários. O endereço próprio também é manual: uma linha de comando, um `CNAME`, um domínio na Vercel e uma Redirect URL por cliente. Antes de crescer, entra uma tela de cadastro de cliente que substitua os passos 3 a 5.

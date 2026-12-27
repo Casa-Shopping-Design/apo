@@ -39,6 +39,7 @@ DIRETOR_B = "0a000000-0000-4000-8000-0000000005d2"
 SEM_CONFIRMAR = "0a000000-0000-4000-8000-000000000501"
 EMAIL_GERENTE = "gerente.resumo@teste.invalid"
 PAINEL = "https://painel.teste.invalid"
+DOMINIO = "clientes.teste.invalid"
 SEGUNDA = date(2026, 10, 5)
 AGORA = datetime(2026, 10, 5, 7, 0, tzinfo=email.FUSO)
 PALETA = {cor.lower() for cor in (email.COR_FUNDO, email.COR_SUPERFICIE, email.COR_TEXTO, email.COR_SUAVE,
@@ -58,9 +59,9 @@ def obra(centro_custo_id, nome, tenant=TENANT_A, alertas=(), **campos):
     return ResumoObra(tenant_id=tenant, centro_custo_id=centro_custo_id, obra=nome, alertas=tuple(alertas), **valores)
 
 
-def destinatario(user_id, perfil, tenant=TENANT_A, vinculadas=(), endereco="pessoa@teste.invalid"):
+def destinatario(user_id, perfil, tenant=TENANT_A, vinculadas=(), endereco="pessoa@teste.invalid", subdominio=None):
     return Destinatario(user_id=user_id, tenant_id=tenant, perfil=perfil, email=endereco,
-                        obras_vinculadas=frozenset(vinculadas))
+                        obras_vinculadas=frozenset(vinculadas), subdominio=subdominio)
 
 
 class TesteFormatacao(unittest.TestCase):
@@ -268,7 +269,7 @@ class TesteEnvio(unittest.TestCase):
         gerente = destinatario(GERENTE_A, "gerente_obra", vinculadas=[OBRA_A1], endereco=EMAIL_GERENTE)
         coleta = Coleta(pacotes=[Pacote(gerente, [obra(OBRA_A1, "Obra Sigilosa")])], destinatarios=2, sem_obra=1)
         ambiente = {"RESEND_API_KEY": "re_chave_teste", "RESUMO_REMETENTE": "Painel <resumo@teste.invalid>",
-                    "PAINEL_URL_BASE": PAINEL}
+                    "PAINEL_URL_BASE": PAINEL, "PAINEL_DOMINIO_BASE": ""}
         enviados = []
         saida = io.StringIO()
         with tempfile.TemporaryDirectory() as pasta, mock.patch.dict(os.environ, ambiente), \
@@ -292,10 +293,73 @@ class TesteEnvio(unittest.TestCase):
             self.assertNotIn(segredo, log)
 
     def test_envio_exige_https(self):
-        ambiente = {"RESEND_API_KEY": "x", "RESUMO_REMETENTE": "y", "PAINEL_URL_BASE": "http://painel.invalid"}
+        ambiente = {"RESEND_API_KEY": "x", "RESUMO_REMETENTE": "y", "PAINEL_URL_BASE": "http://painel.invalid",
+                    "PAINEL_DOMINIO_BASE": ""}
         with mock.patch.dict(os.environ, ambiente), mock.patch.object(enviar_resumo_semanal, "load_dotenv"), \
                 contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
             enviar_resumo_semanal.main(["--enviar"])
+
+
+class TesteEnderecoDoCliente(unittest.TestCase):
+    """O link de cada e-mail: endereço do cliente quando há subdomínio e domínio base; senão o endereço único."""
+
+    def test_regra_do_link(self):
+        com = destinatario(DIRETOR_A, "diretor", subdominio="construtora-a")
+        sem = destinatario(DIRETOR_B, "diretor", tenant=TENANT_B)
+        endereco = enviar_resumo_semanal.endereco_do_painel
+        self.assertEqual(endereco(com, PAINEL, DOMINIO), f"https://construtora-a.{DOMINIO}")
+        self.assertEqual(endereco(sem, PAINEL, DOMINIO), PAINEL)
+        self.assertEqual(endereco(com, PAINEL, None), PAINEL)
+        self.assertEqual(endereco(sem, PAINEL, None), PAINEL)
+
+    def test_dominio_base_vazio_desliga_e_malformado_para_o_envio(self):
+        ler = enviar_resumo_semanal.ler_painel_dominio_base
+        for vazio in ("", "   "):
+            with mock.patch.dict(os.environ, {"PAINEL_DOMINIO_BASE": vazio}):
+                self.assertIsNone(ler())
+        with mock.patch.dict(os.environ, {"PAINEL_DOMINIO_BASE": " Clientes.Teste.Invalid "}):
+            self.assertEqual(ler(), DOMINIO)
+        malformados = ("https://painel.teste.invalid", "painel.teste.invalid/", "painel.teste.invalid:443",
+                       ".painel.teste.invalid", "*.painel.teste.invalid", "invalid", "painel..invalid",
+                       "painel.teste.invalid\nx.invalid", "a@painel.teste.invalid")
+        for malformado in malformados:
+            saida = io.StringIO()
+            with mock.patch.dict(os.environ, {"PAINEL_DOMINIO_BASE": malformado}), \
+                    contextlib.redirect_stdout(saida), self.assertRaises(SystemExit, msg=malformado):
+                ler()
+            self.assertEqual(json.loads(saida.getvalue())["variavel"], "PAINEL_DOMINIO_BASE")
+            self.assertNotIn(malformado.strip(), saida.getvalue())
+
+    def test_cada_destinatario_recebe_o_link_do_proprio_cliente(self):
+        periodo = periodo_do_resumo(SEGUNDA)
+        com = destinatario(DIRETOR_A, "diretor", endereco="diretor.a@teste.invalid", subdominio="construtora-a")
+        sem = destinatario(DIRETOR_B, "diretor", tenant=TENANT_B, endereco="diretor.b@teste.invalid")
+        coleta = Coleta(pacotes=[Pacote(com, [obra(OBRA_A1, "Obra A1")]),
+                                 Pacote(sem, [obra(OBRA_B1, "Obra B1", tenant=TENANT_B)])], destinatarios=2)
+        ambiente = {"RESEND_API_KEY": "re_chave_teste", "RESUMO_REMETENTE": "Painel <resumo@teste.invalid>",
+                    "PAINEL_URL_BASE": PAINEL, "PAINEL_DOMINIO_BASE": DOMINIO}
+        enviados = {}
+        saida = io.StringIO()
+        with mock.patch.dict(os.environ, ambiente), mock.patch.object(enviar_resumo_semanal, "load_dotenv"), \
+                mock.patch.object(enviar_resumo_semanal, "coletar_do_banco", return_value=coleta), \
+                mock.patch.object(enviar_resumo_semanal, "enviar_pelo_resend",
+                                  side_effect=lambda *args: enviados.update({args[2]: args})), \
+                mock.patch.object(enviar_resumo_semanal.time, "sleep"), contextlib.redirect_stdout(saida):
+            codigo = enviar_resumo_semanal.main(["--enviar"])
+        self.assertEqual(codigo, 0)
+        proprio = f"https://construtora-a.{DOMINIO}"
+        _, _, _, _, html_com, texto_com, _ = enviados["diretor.a@teste.invalid"]
+        self.assertIn(f'href="{proprio}"', html_com)
+        self.assertIn(f"{proprio}/obras/{OBRA_A1}", html_com)
+        self.assertIn(f"Abrir o painel: {proprio}", texto_com)
+        self.assertNotIn(PAINEL, html_com + texto_com)
+        _, _, _, _, html_sem, texto_sem, _ = enviados["diretor.b@teste.invalid"]
+        self.assertIn(f'href="{PAINEL}"', html_sem)
+        self.assertIn(f"Abrir o painel: {PAINEL}", texto_sem)
+        self.assertNotIn(DOMINIO, html_sem + texto_sem)
+        registro = json.loads(saida.getvalue())
+        self.assertEqual((registro["enviados"], registro["com_endereco_proprio"]), (2, 1))
+        self.assertNotIn("construtora-a", saida.getvalue())
 
 
 def banco_local():
@@ -362,6 +426,17 @@ class TesteBancoLocal(unittest.TestCase):
         a1 = pacotes[(GERENTE_A, TENANT_A)].obras[0]
         self.assertEqual((a1.vendas_semana, a1.valor_vendas_semana), (1, Decimal("500000")))
         self.assertEqual(self.conexao.execute("select current_user").fetchone()[0], "postgres")
+
+    def test_destinatario_traz_o_subdominio_do_proprio_tenant(self):
+        self.conexao.execute("update app.tenant set subdominio = 'resumo-porta-a' where id = %s", (TENANT_A,))
+        pacotes = self.pacotes_de_teste(coletar(self.conexao, periodo_do_resumo(SEGUNDA)))
+        subdominios = {chave: p.destinatario.subdominio for chave, p in pacotes.items()}
+        self.assertEqual(subdominios, {
+            (DIRETOR_A, TENANT_A): "resumo-porta-a",
+            (FINANCEIRO_A, TENANT_A): "resumo-porta-a",
+            (GERENTE_A, TENANT_A): "resumo-porta-a",
+            (DIRETOR_B, TENANT_B): None,
+        })
 
     def test_rls_confere_o_filtro(self):
         gerente = destinatario(GERENTE_A, "gerente_obra", vinculadas=[OBRA_A1, OBRA_B1])

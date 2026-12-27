@@ -1,9 +1,10 @@
-"""Cadastro de cliente (cadastrar_cliente.py): argumentos, idempotência, dois clientes lado a lado e o vínculo
-do diretor só quando a conta já existe em auth.users.
+"""Cadastro de cliente (cadastrar_cliente.py): argumentos, idempotência, dois clientes lado a lado, o vínculo
+do diretor só quando a conta já existe em auth.users e o subdomínio do endereço do cliente.
 
 Os casos com banco rodam contra o Supabase local; os tenants e a conta de teste são apagados no fim.
 """
 
+import argparse
 import io
 import sys
 import unittest
@@ -15,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from teste_carregar_origem import banco_local  # noqa: E402
-from cadastrar_cliente import cadastrar, ler_argumentos  # noqa: E402
+from cadastrar_cliente import cadastrar, explicar_erro_banco, ler_argumentos, validar_subdominio  # noqa: E402
 
 
 class TesteArgumentos(unittest.TestCase):
@@ -33,6 +34,21 @@ class TesteArgumentos(unittest.TestCase):
         with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             ler_argumentos(["--conta-origem", "ok", "--cnpj", "123"])
 
+    def test_subdominio_segue_o_formato_do_banco(self):
+        self.assertIsNone(ler_argumentos(["--conta-origem", "basecliente"]).subdominio)
+        argumentos = ler_argumentos(["--conta-origem", "basecliente", "--subdominio", " Construtora-A1 "])
+        self.assertEqual(argumentos.subdominio, "construtora-a1")
+        for aceito in ("abc", "a" * 30, "obra-2"):
+            self.assertEqual(validar_subdominio(aceito), aceito)
+        recusados = ("", "ab", "a" * 31, "1construtora", "construtora-", "-construtora", "constru.tora",
+                     "cons--trutora", "xn--pple-43d", "construção", "constru tora", "_acme", "abc\ndef")
+        for recusado in recusados:
+            with self.assertRaises(argparse.ArgumentTypeError, msg=recusado):
+                validar_subdominio(recusado)
+        with redirect_stderr(io.StringIO()) as erro, self.assertRaises(SystemExit):
+            ler_argumentos(["--conta-origem", "basecliente", "--subdominio", "ab"])
+        self.assertIn("de 3 a 30 caracteres", erro.getvalue())
+
 
 @unittest.skipUnless(banco_local(), "DATABASE_URL local não definida")
 class TesteCadastroNoBanco(unittest.TestCase):
@@ -44,6 +60,7 @@ class TesteCadastroNoBanco(unittest.TestCase):
         self.email = f"diretor.{self.sufixo}@teste.invalid"
 
     def tearDown(self):
+        self.conexao.rollback()
         self.conexao.execute("delete from app.tenant where conta_origem like %s", (f"teste-{self.sufixo}%",))
         self.conexao.execute("delete from auth.users where email = %s", (self.email,))
         self.conexao.commit()
@@ -113,6 +130,58 @@ class TesteCadastroNoBanco(unittest.TestCase):
             (usuario, self.tenant_id())).fetchone()[0], "diretor")
         linhas = self.cadastrar("--diretor-email", self.email)
         self.assertTrue(any(linha == "diretor: já estava vinculado" for linha in linhas))
+
+    def subdominio(self, conta=None):
+        return self.conexao.execute("select subdominio from app.tenant where conta_origem = %s",
+                                    (conta or self.conta,)).fetchone()[0]
+
+    def test_subdominio_e_gravado_mantido_e_trocado(self):
+        primeiro, segundo = f"porta-{self.sufixo}", f"portao-{self.sufixo}"
+        linhas = self.cadastrar("--razao-social", "Cliente A", "--subdominio", primeiro)
+        self.assertEqual(self.subdominio(), primeiro)
+        self.assertTrue(any(linha.startswith(f"subdomínio: {primeiro} gravado; falta o CNAME") for linha in linhas))
+
+        linhas = self.cadastrar("--cota-diaria-rest", "300")
+        self.assertEqual(self.subdominio(), primeiro)
+        self.assertFalse(any(linha.startswith("subdomínio") for linha in linhas))
+
+        linhas = self.cadastrar("--subdominio", primeiro)
+        self.assertIn(f"subdomínio: {primeiro}, já estava gravado", linhas)
+
+        linhas = self.cadastrar("--subdominio", segundo)
+        self.assertEqual(self.subdominio(), segundo)
+        self.assertTrue(any(f"era {primeiro}" in linha and "Registro.br" in linha for linha in linhas))
+
+    def test_subdominio_de_outro_cliente_e_reservado_dizem_o_que_fazer(self):
+        import psycopg
+        ocupado = f"porta-{self.sufixo}"
+        self.cadastrar("--razao-social", "Cliente A", "--subdominio", ocupado)
+        with self.assertRaises(psycopg.errors.UniqueViolation) as repetido:
+            cadastrar(self.conexao, ler_argumentos(["--conta-origem", f"{self.conta}-b", "--razao-social", "Cliente B",
+                                                    "--subdominio", ocupado]))
+        self.conexao.rollback()
+        mensagem = explicar_erro_banco(repetido.exception)
+        self.assertIn("já é de outro cliente", mensagem)
+        self.assertIn("--subdominio", mensagem)
+        self.assertNotIn(ocupado, mensagem)
+        self.assertIsNone(self.conexao.execute(
+            "select id from app.tenant where conta_origem = %s", (f"{self.conta}-b",)).fetchone())
+
+        for reservado in ("painel", "bounce"):
+            with self.assertRaises(psycopg.errors.CheckViolation) as recusa:
+                self.cadastrar("--subdominio", reservado)
+            self.conexao.rollback()
+            self.assertIn("reservado", explicar_erro_banco(recusa.exception))
+        self.assertEqual(self.subdominio(), ocupado)
+
+    def test_erro_de_outra_regra_continua_citando_a_regra(self):
+        import psycopg
+        with self.assertRaises(psycopg.errors.CheckViolation) as recusa:
+            self.cadastrar("--razao-social", "Cliente A", "--cota-diaria-rest", "0")
+        self.conexao.rollback()
+        mensagem = explicar_erro_banco(recusa.exception)
+        self.assertIn("valor fora do permitido pela tabela", mensagem)
+        self.assertNotIn("subdomínio", mensagem)
 
 
 if __name__ == "__main__":

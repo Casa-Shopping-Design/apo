@@ -22,6 +22,7 @@ class Destinatario:
     perfil: str
     email: str
     obras_vinculadas: frozenset
+    subdominio: str | None = None
 
 
 @dataclass(frozen=True)
@@ -67,8 +68,9 @@ def periodo_do_resumo(hoje):
     return Periodo(hoje=hoje, inicio_semana=hoje - timedelta(days=7), mes_atual=mes_atual, mes_anterior=mes_anterior)
 
 
+# O subdomínio do tenant vem na mesma consulta, pela junção que já existe: nenhuma busca a mais por destinatário.
 SQL_DESTINATARIOS = """
-select ut.user_id::text, ut.tenant_id::text, ut.perfil, u.email::text,
+select ut.user_id::text, ut.tenant_id::text, ut.perfil, u.email::text, t.subdominio,
   coalesce(array_agg(ucc.centro_custo_id::text) filter (where ucc.centro_custo_id is not null), '{}') as vinculadas
 from app.usuario_tenant ut
 join app.tenant t on t.id = ut.tenant_id and t.status = 'ativo'
@@ -79,7 +81,7 @@ where ut.perfil = any (%(perfis)s)
   and u.email_confirmed_at is not null
   and u.deleted_at is null
   and (u.banned_until is null or u.banned_until < now())
-group by 1, 2, 3, 4
+group by 1, 2, 3, 4, 5
 order by 2, 1
 """
 
@@ -137,8 +139,8 @@ def ler_destinatarios(conexao):
         cur.execute(SQL_DESTINATARIOS, {"perfis": sorted(PERFIS_DESTINATARIOS)})
         return [
             Destinatario(user_id=user_id, tenant_id=tenant_id, perfil=perfil, email=email,
-                         obras_vinculadas=frozenset(vinculadas))
-            for user_id, tenant_id, perfil, email, vinculadas in cur.fetchall()
+                         obras_vinculadas=frozenset(vinculadas), subdominio=subdominio)
+            for user_id, tenant_id, perfil, email, subdominio, vinculadas in cur.fetchall()
         ]
 
 

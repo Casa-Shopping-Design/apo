@@ -142,6 +142,9 @@ Antes de apagar, desligue o agendamento da carga desse cliente e guarde o que o 
 | GitHub, secrets do repositório | `RESEND_API_KEY` | Chave do Resend com permissão só de envio, usada pelo resumo semanal |
 | GitHub, secrets do repositório | `RESUMO_REMETENTE` | Remetente do resumo, no domínio verificado no Resend |
 | GitHub, secrets do repositório | `PAINEL_URL_BASE` | Endereço do painel em produção, com https, para o link do e-mail |
+| GitHub, variables do repositório | `PAINEL_DOMINIO_BASE` | Domínio base dos endereços de cliente (`apotecs.com.br`). Com ele, o link do e-mail de quem tem subdomínio vai para `https://<subdominio>.<domínio>`; vazio, vale o `PAINEL_URL_BASE` |
+| Vercel, projeto de produção | `PAINEL_DOMINIO_BASE` | O mesmo domínio, só no servidor. Liga a conferência entre o endereço e o cliente da sessão; vazio, o painel ignora o endereço |
+| Vercel | `NEXT_PUBLIC_IDENTIFICACAO_FORNECEDOR` | Nome empresarial, CNPJ e contato de quem fornece o painel, mostrados no rodapé de toda tela; vazio, a linha não aparece |
 | Vercel | `SENTRY_DSN` | Sentry no servidor |
 | Vercel | `NEXT_PUBLIC_SENTRY_DSN` | Sentry no navegador; o DSN só permite enviar eventos |
 
