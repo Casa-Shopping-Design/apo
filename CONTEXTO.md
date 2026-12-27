@@ -113,3 +113,5 @@ Sem commit, no worktree `project-scope-31c6ef`: a 0035 (realizado contábil das 
 Falta, nesta ordem: commit das etapas 7, 8 e 14; `supabase db push` da 0035 antes do merge; merge; Carga noturna por `workflow_dispatch`; conferência e medições no hospedado (seção 9 de `docs/operacao/publicar-demo.md` e `docs/relatorios/ensaio-demo-16-10.md`); ensaio do roteiro `docs/planejamento/roteiro-demo-16-10.md` do começo ao fim. Seguem pendentes trocar a senha do banco, desligar o cadastro livre e confirmar a `ASSISTENTE_CHAVE_ASSINATURA` nas duas pontas.
 
 Demo em 16/10/2026.
+
+Situação em 27/12/2026. Varredura de layout, ergonomia e segurança feita numa sessão em nuvem: rodapé de fim de página em toda tela, telas sem estouro no celular, endereço por cliente no painel (migration 0086, desligado enquanto `PAINEL_DOMINIO_BASE` estiver vazia), endurecimento de segurança (0087) e limite de perguntas simultâneas do assistente (0088). O que mudou, os testes e o que falta para publicar estão em `docs/relatorios/varredura-layout-seguranca-27-12.md`.
