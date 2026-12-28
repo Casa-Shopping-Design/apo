@@ -81,4 +81,5 @@ Geral:
 ## Fluxo
 
 - Claude não faz commit nem push. Entrega os arquivos e os comandos; João commita.
+- Nenhuma mensagem de commit leva `Co-Authored-By` nem `Claude-Session`, inclusive quando o commit é feito a pedido de João e quando a sessão roda na nuvem, que não herda a configuração da máquina dele.
 - Antes de entregar, conferir a mudança contra as seções acima e dizer o que foi verificado.
